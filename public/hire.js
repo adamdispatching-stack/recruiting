@@ -38,7 +38,7 @@
         <td><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a><div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}${a.viaBot ? ' · via the bot' : ''}</div>${a.unread ? `<div class="small"><b class="hiunread">${plural(a.unread, 'new message')}</b></div>` : ''}</td>
         <td>${stBadge(a.status)}${a.closed ? '<div class="small mut">Invitation ended</div>' : ''}${a.below && a.below.length ? `<div class="small hilow">Below the minimum: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : ''}${a.invented ? '<div class="small hilow">Stated something not given</div>' : ''}</td>
         <td class="hiscore">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
-        <td class="n">${a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">open</span>' : '<span class="none">–</span>'}</td>
+        <td class="n">${a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">open</span>' : a.stage2 === 'blocked' ? '<span class="small hilow" title="Started twice without finishing">stuck</span>' : '<span class="none">–</span>'}</td>
         ${cats.map((k) => `<td class="n">${a.cats && a.cats[k] !== null ? (a.below.includes(k) ? `<b class="hilow">${a.cats[k]}</b>` : a.cats[k]) : '<span class="none">–</span>'}</td>`).join('')}
         <td class="small hisumc"><div class="hisum" title="${esc(a.summary || '')}">${esc(a.summary || (a.submittedAt ? '' : `Draft saved ${when(a.savedAt)}`))}</div></td>
         <td class="small">${a.submittedAt ? esc(day(a.submittedAt)) : ''}${a.notes ? `<div class="mut">${plural(a.notes, 'note')}</div>` : ''}</td></tr>`; };
@@ -176,7 +176,9 @@ ${esc(b.text)}</p>`
   function stage2Html() {
     const st = A.stage2State, r = A.stage2, pl = P.stage2Plan;
     if (st === 'wait') return '<p class="hint">The computer test opens for this applicant when you set the status to Shortlisted (or Interview). They take it on the same link, on a computer, in the office or at home.</p>';
-    if (st === 'open') return `<p class="hint lead">Open, not taken yet. About ${pl.minutes} minutes on a computer: typing, copy and paste, mouse, comparing two lists, decisions by a rule with interruptions. The applicant uses the same link or code as before.</p>
+    if (st === 'blocked') return `<div class="hiwarn">Started twice without finishing (first start ${esc(when(A.stage2StartedAt))}), so it is closed. Each start had new content. If they had a real problem, open it again: they get one more start with new content.</div>
+      <div class="hiacts"><button class="btn primary sm" data-act="hiS2Again">Let them take it again</button></div>`;
+    if (st === 'open') return `${A.stage2Starts ? `<div class="hiwarn">Started ${esc(when(A.stage2StartedAt))}, not finished yet. They may still be working on it; if it stopped, they can start once more, with new content.</div>` : ''}<p class="hint lead">Open, not taken yet. About ${pl.minutes} minutes on a computer: typing, copy and paste, mouse, finding a load on a load board, comparing two lists, and giving out loads while answering drivers. Every applicant gets their own content. The applicant uses the same link or code as before.</p>
       <div class="hiacts">${A.intake && A.intake.tgId ? `<button class="btn primary sm" data-act="hiTell2">${A.intake.stage2Told ? 'Tell them again through the bot' : 'Tell them through the bot'}</button>` : ''}<button class="btn ${A.intake && A.intake.tgId ? 'plain' : 'primary'} sm" data-act="hiCopy2">Copy the Telegram message</button>${A.intake && A.intake.stage2Told ? `<span class="small mut">The bot told them ${esc(when(A.intake.stage2Told))}</span>` : ''}</div>`;
     const f = r.facts, k = f.keyboard;
     const says = {
@@ -184,14 +186,15 @@ ${esc(b.text)}</p>`
       mouse: `${f.mouse.hits} of ${f.mouse.of} targets${f.mouse.averageMs ? `, ${(f.mouse.averageMs / 1000).toFixed(2)} s each` : ''}, ${plural(f.mouse.misses, 'click')} beside.`,
       attention: `Found ${f.attention.found} of ${f.attention.of} differences, ${f.attention.wrong} wrong${f.attention.seconds !== null ? `, in ${f.attention.seconds} s` : ''}.`,
       decide: `${f.decide.right} of ${f.decide.of} right, ${f.decide.unanswered} out of time${f.decide.averageSeconds !== null ? `, ${f.decide.averageSeconds} s each` : ''}.`,
-      multi: `${f.multi.answeredInTime} of ${f.multi.of} driver messages answered in time.`
+      find: `${f.find.right} of ${f.find.of} details right${f.find.seconds !== null ? ` in ${f.find.seconds} s` : ''}, ${f.find.usedCtrlF ? 'used Ctrl+F' : 'searched by eye, no Ctrl+F'}${f.find.wrongRow ? '. Took the rate from a look-alike load' : ''}.`,
+      multi: `${f.multi.answeredRight} of ${f.multi.of} driver questions answered right in time${f.multi.wrong ? `, ${f.multi.wrong} wrong` : ''}${f.multi.missed ? `, ${f.multi.missed} missed` : ''}.`
     };
     return `<div class="hi2top"><div class="hitotal ${scoreCls(r.total)}"><b>${r.total}</b><span>of 100</span></div>
         <div><p class="small mut">Taken ${esc(when(r.at))}${r.screen && r.screen.w ? `, screen ${r.screen.w}×${r.screen.h}` : ''}</p>
         <label class="fld">Where was it taken?<select data-ch="hiS2Where"><option value="">Not marked</option><option value="office"${r.where === 'office' ? ' selected' : ''}>In the office (someone watched)</option><option value="home"${r.where === 'home' ? ' selected' : ''}>At home</option></select></label></div></div>
       ${r.below ? `<div class="hiwarn">Below the minimum of ${pl.minimum} for the computer test.</div>` : ''}
       ${r.where !== 'office' ? '<p class="hint">A test taken at home is measured by the applicant\'s own browser. Treat it as a good signal, not proof; the office run is the one to trust.</p>' : ''}
-      ${r.screen && r.screen.starts > 1 ? `<div class="hiwarn">The test was started ${r.screen.starts} times on this computer before it was finished, so they may have seen the parts before.</div>` : ''}
+      ${r.starts > 1 ? `<div class="hiwarn">Started ${r.starts} times before it was finished. The finished try had new content, but they had already seen the kind of tasks once.</div>` : ''}
       ${r.tooFast && r.tooFast.length ? `<div class="hiwarn">Faster than a person can do by hand: ${esc(r.tooFast.join(', '))}. These numbers were probably not made with a keyboard and a mouse. Have the test taken again in the office.</div>` : ''}
       ${r.screen && r.screen.touch ? '<p class="hint">The device has a touch screen. If the mouse result looks too good, ask how they did it.</p>' : ''}
       <table class="mini hibreak"><thead><tr><th>Part</th><th class="n">Weight</th><th>Score</th><th>What happened</th></tr></thead><tbody>${Object.keys(pl.weights).map((x) => `<tr><td>${esc(pl.parts[x])}</td><td class="n">${pl.weights[x]}%</td><td class="hiscore">${bar(r.parts[x])}</td><td class="small">${esc(says[x])}</td></tr>`).join('')}</tbody></table>

@@ -18,13 +18,15 @@ const M2 = { truck: '418', city: 'Columbus, Ohio', door: '27', time: '3:40 PM', 
 const MEMORY = { 'DEMO weak': { truck: '481', city: 'Ohio', door: '', time: '4 PM', trailer: '', fuel: '30' }, 'DEMO low computer': { ...M2, trailer: '5390' }, 'DEMO shortlisted': { ...M2, door: '' } };
 const BACKGROUND = { 'DEMO strong': ['About 8 years, every day', 'Sometimes, strategy games'], 'DEMO interview': ['6 years, at university and at work', 'No'], 'DEMO hired': ['10 years', 'Football games with friends'], 'DEMO low computer': ['Mostly my phone. A laptop a few times', 'No'], 'DEMO weak': ['2 years', 'Yes, shooters'] };
 const H2 = require('../src/hire2');
-const right2 = H2.DEF.decide.rounds.map(H2.rightIn);
-const STAGE2 = {
-  'DEMO interview': { where: 'office', results: { typing: { typed: H2.DEF.typing.text, ms: 41000 }, copy: { values: H2.DEF.copy.items.map((x) => x.value), ms: 24000, pastes: 3, keyPastes: 3 }, mouse: { hits: 12, misses: 1, avgMs: 780 },
-    diff: { picked: [1, 3, 6, 8, 9], ms: 52000 }, decide: { answers: right2, ms: right2.map(() => 5200), acks: [1400, 1900, 1200, 2100] }, screen: { w: 1920, h: 1080, starts: 1 } } },
-  'DEMO hired': { where: 'home', results: { typing: { typed: H2.DEF.typing.text.replace('Loading', 'Loadng').replace('9:30', '9.30'), ms: 78000 }, copy: { values: ['NW-77410-KX', '2750 Industrial Pkwy, Atlanta, GA 30318', '+1 (404) 555-0124'], ms: 71000, pastes: 2, keyPastes: 0, typedChars: 18 }, mouse: { hits: 12, misses: 4, avgMs: 1180 },
-    diff: { picked: [1, 3, 8, 4], ms: 75000 }, decide: { answers: right2.map((a, i) => (i === 3 ? 1 : i === 7 ? null : a)), ms: right2.map(() => 8900), acks: [3200, null, 4100, 2600] }, screen: { w: 1366, h: 768, starts: 2 } } }
-};
+// two demo computer tests, each on its own content: one strong in the office, one weaker at home
+const demo2 = (seed, weak) => { const d = H2.make(seed), best = d.decide.rounds.map(H2.rightIn), row = d.find.rows.find((x) => x[0] === d.find.ask), diffs = d.diff.rows.map((x, i) => (x[0] !== x[1] ? i : -1)).filter((i) => i >= 0);
+  const other = d.find.rows.find((x) => x[0] !== d.find.ask);
+  return weak ? { typing: { typed: d.typing.text.replace('will take', 'wil take').replace('tomorrow', 'tommorow'), ms: 78000 }, copy: { values: [d.copy.items[0].value, d.copy.items[1].value, d.copy.items[2].value.slice(0, -1) + '0'], ms: 71000, pastes: 2, keyPastes: 0, typedChars: 18 }, mouse: { hits: 12, misses: 4, avgMs: 1180 },
+    find: { values: [row[1].split(',')[0], row[3], other[4]], ms: 96000, ctrlF: false }, diff: { picked: [...diffs.slice(0, 3), diffs.includes(4) ? 5 : 4], ms: 75000 },
+    decide: { answers: best.map((a, i) => (i === 3 ? (a === 'sup' ? 0 : 'sup') : i === 7 ? null : a)), ms: best.map(() => 8900), replies: d.decide.questions.map((q, i) => (i === 1 ? null : { pick: i === 2 ? (q.right + 1) % 3 : q.right, ms: 9000 })) }, screen: { w: 1366, h: 768, starts: 2 } }
+    : { typing: { typed: d.typing.text, ms: 41000 }, copy: { values: d.copy.items.map((x) => x.value), ms: 24000, pastes: 3, keyPastes: 3 }, mouse: { hits: 12, misses: 1, avgMs: 780 },
+      find: { values: [row[1], row[3], row[4]], ms: 31000, ctrlF: true }, diff: { picked: diffs, ms: 52000 }, decide: { answers: best, ms: best.map(() => 5200), replies: d.decide.questions.map((q) => ({ pick: q.right, ms: 6000 })) }, screen: { w: 1920, h: 1080, starts: 1 } }; };
+const STAGE2 = { 'DEMO interview': { where: 'office', seed: 4242, results: demo2(4242, false) }, 'DEMO hired': { where: 'home', seed: 777, results: demo2(777, true) } };
 const PEOPLE = [
   { label: 'DEMO strong', status: 'Needs review', contact: { name: 'Amira Haddad', telegram: '@amira_h', email: 'amira@example.com', city: 'Yunusobod' }, t1: T1,
     t2: { marcus: 'Better can mean more money, fewer miles, or a load that takes him toward home. He said this morning he wants to be in Nashville by Friday, and Dallas takes him the other way. I reply: "Marcus, what matters most for this one: the pay, or getting you toward Nashville for Friday? Tell me and I will look for that."',
@@ -103,7 +105,7 @@ const PEOPLE = [
       now() - make_interval(hours => $9, mins => 24), now() - make_interval(hours => $9), now() - make_interval(hours => $9))`,
       [inv.id, p.status, JSON.stringify(H.cleanContact(p.contact)), JSON.stringify(answers), JSON.stringify(H.autoCheck(answers)), p.ai ? JSON.stringify(p.ai) : null,
         JSON.stringify((p.notes || []).map((text) => ({ by: 'Local admin', at: new Date().toISOString(), text }))), JSON.stringify(p.interview || {}), ++n * 5]);
-    const s2 = STAGE2[p.label]; if (s2) await db.q(`UPDATE hire_apps SET stage2 = $2::jsonb, stage2_at = now() - interval '2 hours', stage2_where = $3 WHERE invite_id = $1`, [inv.id, JSON.stringify(H2.clean(s2.results)), s2.where]);
+    const s2 = STAGE2[p.label]; if (s2) await db.q(`UPDATE hire_apps SET stage2 = $2::jsonb, stage2_at = now() - interval '2 hours', stage2_where = $3, stage2_seed = $4, stage2_starts = $5, stage2_started_at = now() - interval '2 hours 10 minutes' WHERE invite_id = $1`, [inv.id, JSON.stringify(H2.clean(s2.results)), s2.where, s2.seed, s2.where === 'home' ? 2 : 1]);
     if (p.label === 'DEMO shortlisted') { // a demo conversation through the bot (the bot is off locally, so sending shows its refusal)
       await db.q(`DELETE FROM hire_tg WHERE tg_id = 990000001`);
       await db.q(`INSERT INTO hire_tg (tg_id, chat_id, step, invite_id) VALUES (990000001, 990000001, 'done', $1)`, [inv.id]);

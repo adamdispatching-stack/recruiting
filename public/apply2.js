@@ -1,20 +1,22 @@
-// Stage 2 of the dispatcher application: a short test on a computer (keyboard, mouse, attention, decisions by a rule,
-// interruptions). This page only measures: what was typed and clicked, and how long it took. The raw results go to
-// the server once, and the score is worked out there.
+// Stage 2 of the dispatcher application: a short test on a computer (keyboard, mouse, finding a load, attention,
+// decisions by a rule while drivers write in). Each applicant gets their own content from the server. This page only
+// measures: what was typed and clicked, and how long it took. The raw results go to the server once, and the score
+// is worked out there.
 window.Stage2 = (() => {
   const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const now = () => performance.now();
 
   function run(root, def, send) {
-    let starts = 1; try { starts = (+localStorage.getItem('s2starts') || 0) + 1; localStorage.setItem('s2starts', starts); } catch (e) { /* private window */ }
-    const R = { typing: {}, copy: {}, mouse: {}, diff: {}, decide: {}, screen: { w: screen.width, h: screen.height, touch: navigator.maxTouchPoints > 0, starts } };
+    const R = { typing: {}, copy: {}, mouse: {}, find: {}, diff: {}, decide: {}, screen: { w: screen.width, h: screen.height, touch: navigator.maxTouchPoints > 0 } };
+    // leaving in the middle uses up this try: the browser asks before the page is closed or reloaded
+    const guard = (e) => { e.preventDefault(); e.returnValue = ''; }; window.addEventListener('beforeunload', guard);
     const $ = (q) => root.querySelector(q);
-    const frame = (n, title, text, body) => `<div class="ap ap2"><div class="aptop"><div class="row"><b>Computer test</b><span class="save">Part ${n} of 5</span></div>
-      <div class="apbar"><i style="width:${n * 20}%"></i></div></div><h2>${esc(title)}</h2><p>${esc(text)}</p>${body}</div>`;
+    const parts = [typing, copy, mouse, find, diff, decide]; const N = parts.length; let at = -1;
+    const frame = (n, title, text, body) => `<div class="ap ap2"><div class="aptop"><div class="row"><b>Computer test</b><span class="save">Part ${n} of ${N}</span></div>
+      <div class="apbar"><i style="width:${Math.round(n * 100 / N)}%"></i></div></div><h2>${esc(title)}</h2><p>${esc(text)}</p>${body}</div>`;
     // every part opens with its instructions; the clock runs only after Start
     const ready = (n, title, text, go) => { root.innerHTML = frame(n, title, text, `<button class="btn primary" id="go">Start part ${n}</button>`); $('#go').onclick = go; window.scrollTo(0, 0); };
-    const parts = [typing, copy, mouse, diff, decide]; let at = -1;
-    const next = () => { at++; if (at >= parts.length) return finish(); parts[at](); };
+    const next = () => { at++; if (at >= N) return finish(); parts[at](); };
 
     function typing() {
       ready(1, 'Type a message', 'You will see a short message. Type it exactly as written, as fast as you can without mistakes. The clock starts with your first key.', () => {
@@ -59,10 +61,27 @@ window.Stage2 = (() => {
       });
     }
 
+    function find() {
+      const f = def.find;
+      ready(4, 'Find a load', 'A broker calls about one load. You will see a load board with many loads. Find the load and fill in its details, as fast as you can. Use any way you like to find it.', () => {
+        root.innerHTML = frame(4, 'Find a load', '', `<div class="apmsg"><b>The broker on the phone</b>"Hi, I am calling about load ${esc(f.ask)}. Where does it pick up, at what time, and what is the rate?"</div>
+          <div class="apcard s2find"><label class="apfld"><span>Pickup city</span><input type="text" data-i="0" maxlength="60" autocomplete="off" spellcheck="false"></label>
+            <label class="apfld"><span>Pickup day and time</span><input type="text" data-i="1" maxlength="60" autocomplete="off" spellcheck="false"></label>
+            <label class="apfld"><span>Rate</span><input type="text" data-i="2" maxlength="60" autocomplete="off" spellcheck="false"></label>
+            <button class="btn primary" id="done">Done</button></div>
+          <div class="s2board"><table><thead><tr><th>Load</th><th>From</th><th>To</th><th>Pickup</th><th>Rate</th><th>Miles</th></tr></thead>
+            <tbody>${f.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+        const t0 = now(); let ctrlF = false;
+        const onKey = (e) => { if (((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'f') || e.key === 'F3') ctrlF = true; };
+        document.addEventListener('keydown', onKey, true);
+        $('#done').onclick = () => { document.removeEventListener('keydown', onKey, true); R.find = { values: [...root.querySelectorAll('.s2find input')].map((x) => x.value), ms: now() - t0, ctrlF }; next(); };
+      });
+    }
+
     function diff() {
       const d = def.diff;
-      ready(4, 'Compare two lists', `Two lists of loads should be the same, but some rows are not. Click every row where the left and the right side differ. You have ${d.seconds} seconds. A wrong click costs a point.`, () => {
-        root.innerHTML = frame(4, 'Compare two lists', 'Click every row where the two sides are not the same. Click again to undo.',
+      ready(5, 'Compare two lists', `Two lists of loads should be the same, but some rows are not. Click every row where the left and the right side differ. You have ${d.seconds} seconds. A wrong click costs a point.`, () => {
+        root.innerHTML = frame(5, 'Compare two lists', 'Click every row where the two sides are not the same. Click again to undo.',
           `<div class="s2head"><span>List A &nbsp;·&nbsp; List B</span><b id="clock">${d.seconds} s</b></div>
            <div class="s2diff">${d.rows.map((r, i) => `<button class="s2rowd" data-i="${i}"><span>${esc(r[0])}</span><span>${esc(r[1])}</span></button>`).join('')}</div>
            <div class="s2row"><button class="btn primary" id="done">Done</button></div>`);
@@ -74,27 +93,32 @@ window.Stage2 = (() => {
       });
     }
 
+    // the loads come one by one, and drivers write in between; the load clock never stops for them
     function decide() {
-      const d = def.decide, N = d.rounds.length;
-      ready(5, 'Give out the loads', `${N} loads, one at a time, ${d.seconds} seconds each. The rule: ${d.rule} Sometimes a message from a driver pops up while you decide: press OK on it quickly and keep going.`, () => {
-        root.innerHTML = frame(5, 'Give out the loads', d.rule, '<div id="round"></div><div id="pop"></div>');
-        const box = $('#round'), pop = $('#pop'); const answers = [], ms = [], acks = d.interrupts.map(() => null); let i = 0;
-        const popup = (k) => {
-          const t = now(); let open = true; const shut = () => { if (!open) return; open = false; clearTimeout(to); pop.innerHTML = ''; };
-          pop.innerHTML = '<div class="s2pop" role="alertdialog"><b>Message from a driver</b><p>Are you there? Press OK.</p><button class="btn primary">OK</button></div>';
-          const to = setTimeout(shut, d.ack * 1000);
-          pop.querySelector('button').onclick = () => { if (open) acks[k] = now() - t; shut(); };
+      const d = def.decide, n = d.rounds.length;
+      ready(6, 'Give out the loads', `${n} loads, one at a time, ${d.seconds} seconds each. The rule: ${d.rule} While you work, drivers will write to you with questions. Answer them from "Today's notes" (you have ${d.ack} seconds for each). The loads do not wait while you answer.`, () => {
+        root.innerHTML = frame(6, 'Give out the loads', d.rule, `<div class="s2work"><div id="round"></div>
+          <div class="s2side"><div class="apcard s2notes"><h3>Today's notes</h3><ul class="aplist">${d.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+            <div class="apcard s2chat"><h3>Driver chat</h3><div id="chat"><p class="mut small">No messages.</p></div></div></div></div>`);
+        const box = $('#round'), chat = $('#chat'); const answers = [], ms = [], replies = d.questions.map(() => null); const open = new Set(); let i = 0, roundsDone = false;
+        const drawChat = () => {
+          chat.innerHTML = open.size ? [...open].map((k) => { const q = d.questions[k]; return `<div class="s2msg" data-k="${k}"><b>${esc(q.from)}</b><p>${esc(q.q)}</p><div class="s2opts">${q.options.map((o, j) => `<button class="btn plain sm" data-q="${k}" data-o="${j}">${esc(o)}</button>`).join('')}</div></div>`; }).join('') : '<p class="mut small">No messages.</p>';
+          chat.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => close(+b.dataset.q, +b.dataset.o); });
         };
+        const timers = {}, opened = {};
+        const ask = (k) => { opened[k] = now(); open.add(k); drawChat(); timers[k] = setTimeout(() => close(k, null), d.ack * 1000); };
+        const close = (k, o) => { if (!open.has(k)) return; clearTimeout(timers[k]); open.delete(k); replies[k] = { pick: o, ms: o === null ? null : now() - opened[k] }; drawChat(); if (roundsDone && !open.size) done(); };
+        const done = () => { R.decide = { answers, ms, replies }; next(); };
         const round = () => {
-          if (i >= N) { pop.innerHTML = ''; R.decide = { answers, ms, acks }; return next(); }
+          if (i >= n) { roundsDone = true; if (!open.size) return done(); box.innerHTML = '<div class="apcard"><p><b>All loads are given out.</b> Answer the driver before you finish.</p></div>'; return; }
           const r = d.rounds[i], t0 = now(); let over = false;
-          box.innerHTML = `<div class="apcard"><div class="s2head"><span>Load ${i + 1} of ${N}</span><b>Pickup in ${r.due} minutes</b></div><div class="s2bar"><i style="animation-duration:${d.seconds}s"></i></div>
+          box.innerHTML = `<div class="apcard"><div class="s2head"><span>Load ${i + 1} of ${n}</span><b>Pickup in ${r.due} minutes</b></div><div class="s2bar"><i style="animation-duration:${d.seconds}s"></i></div>
             <div class="s2drivers">${r.drivers.map((x, j) => `<button class="s2drv" data-a="${j}"><b>${esc(x[0])}</b><span>${x[1]} minutes away</span><em class="${x[2] ? 'free' : 'busy'}">${x[2] ? 'Free' : 'Busy'}</em></button>`).join('')}
             <button class="s2drv sup" data-a="sup"><b>Tell the supervisor</b><span>No free driver can make it</span></button></div></div>`;
           const end = (a) => { if (over) return; over = true; clearTimeout(to); answers[i] = a; ms[i] = a === null ? null : now() - t0; i++; round(); };
           const to = setTimeout(() => end(null), d.seconds * 1000);
           box.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => end(b.dataset.a === 'sup' ? 'sup' : +b.dataset.a); });
-          const k = d.interrupts.indexOf(i - 1); if (k >= 0) setTimeout(() => popup(k), 1500);
+          const k = d.interrupts.indexOf(i); if (k >= 0 && k < d.questions.length) setTimeout(() => ask(k), 1500);
         };
         round();
       });
@@ -102,7 +126,7 @@ window.Stage2 = (() => {
 
     async function finish() {
       root.innerHTML = '<div class="ap ap2"><div class="apcard done"><h1>Sending your results…</h1></div></div>';
-      try { await send(R); try { localStorage.removeItem('s2starts'); } catch (e) { /* nothing to clear */ } }
+      try { await send(R); window.removeEventListener('beforeunload', guard); }
       catch (e) {
         root.innerHTML = `<div class="ap ap2"><div class="apcard done"><h1>Not sent yet</h1><p>${esc(e.message)}</p><p>Check your connection. Your results are kept on this page.</p><button class="btn primary" id="again">Send again</button></div></div>`;
         $('#again').onclick = finish;
@@ -110,9 +134,9 @@ window.Stage2 = (() => {
     }
 
     root.innerHTML = `<div class="ap ap2"><div class="aptop"><div class="row"><b>Computer test</b><span class="save">Stage 2</span></div></div>
-      <h1>Stage 2: the computer test</h1><p>About ${def.minutes} minutes, five short parts. Each part explains itself before its clock starts.</p>
-      <div class="apcard"><ul class="aplist"><li>Use a real keyboard and a mouse.</li><li>Typing a message.</li><li>Moving data from one place to another.</li><li>Clicking targets.</li><li>Comparing two lists.</li><li>Giving out loads by a rule, with interruptions.</li></ul></div>
-      <div class="apcard apsoft"><p class="aptext">The test can be taken once. Do not close or reload this page until you see that your results were sent. Do it alone, in a quiet place.</p></div>
+      <h1>Stage 2: the computer test</h1><p>About ${def.minutes} minutes, ${N} short parts. Each part explains itself before its clock starts.</p>
+      <div class="apcard"><ul class="aplist"><li>Use a real keyboard and a mouse.</li><li>Typing a message.</li><li>Moving data from one place to another.</li><li>Clicking targets.</li><li>Finding a load on a load board.</li><li>Comparing two lists.</li><li>Giving out loads by a rule while drivers write to you.</li></ul></div>
+      <div class="apcard apsoft"><p class="aptext">Do not close or reload this page until you see that your results were sent. If the test stops in the middle, you can start once more, with new tasks; after that only the recruiter can open it again. Do it alone, in a quiet place.</p></div>
       <button class="btn primary" id="go">I am ready</button></div>`;
     $('#go').onclick = next; window.scrollTo(0, 0);
   }

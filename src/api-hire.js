@@ -27,11 +27,12 @@ const STATE = `CASE WHEN a.submitted_at IS NOT NULL THEN 'submitted' WHEN i.revo
 const refOf = (id) => 'DH-' + String(id).padStart(4, '0');
 // stage 2 opens for an applicant the recruiter moved on (Shortlisted or later) and is taken once
 const PASSED = ['Shortlisted', 'Interview', 'Hired'];
-const stage2State = (a) => (a.stage2_at ? 'done' : PASSED.includes(a.status) ? 'open' : 'wait');
-const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (a.contact || {}).name || '', stage2: stage2State(a), stage2Minutes: H2.DEF.minutes });
+const stage2State = (a) => (a.stage2_at ? 'done' : !PASSED.includes(a.status) ? 'wait' : (a.stage2_starts || 0) >= H2.MAX_STARTS ? 'blocked' : 'open');
+// the applicant's own computer test, made the first time it is opened
+const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (a.contact || {}).name || '', stage2: stage2State(a), stage2Minutes: H2.MINUTES, stage2Starts: a.stage2_starts || 0 });
 const role = () => { const h = db.settings.hire || {}; return { title: h.title || 'Dispatcher / Fleet Support', minutes: +h.minutes || 30, shift: h.shift || '', tz: h.tz || '', pay: h.pay || '', terms: h.terms || '', equipment: h.equipment || '', office: h.office || '', about: h.about || '' }; };
 // the tasks as the applicant sees them (never the expected answers)
-const paper = () => ({ rules: H.RULES, tasks: H.TASKS, contactFields: H.CONTACT, taskKeys: H.TASK_KEYS, stage2Minutes: H2.DEF.minutes });
+const paper = () => ({ rules: H.RULES, tasks: H.TASKS, contactFields: H.CONTACT, taskKeys: H.TASK_KEYS, stage2Minutes: H2.MINUTES });
 
 // a brake on guessing codes: 12 wrong tries per 15 minutes per address
 const tries = new Map();
@@ -96,7 +97,7 @@ module.exports = (app) => {
   app.post('/api/apply/open', wrap(async (req, res) => {
     const inv = await invited(req, res); if (!inv) return;
     const a = inv.app_id ? (await q(`SELECT * FROM hire_apps WHERE id = $1`, [inv.app_id])).rows[0] : null;
-    if (a && a.submitted_at) return res.json({ submitted: true, receipt: receipt(a), role: role(), ...(stage2State(a) === 'open' ? { stage2: H2.DEF } : {}) });
+    if (a && a.submitted_at) return res.json({ submitted: true, receipt: receipt(a), role: role(), ...(stage2State(a) === 'open' ? { stage2: { minutes: H2.MINUTES, starts: a.stage2_starts || 0 } } : {}) });
     if (!inv.opened_at) { await q(`UPDATE hire_invites SET opened_at = now() WHERE id = $1 AND opened_at IS NULL`, [inv.id]); await q(`UPDATE hire_apps SET started_at = now() WHERE invite_id = $1 AND answers = '{}'::jsonb`, [inv.id]); } // the clock of a bot registration starts when the test is first opened
     res.json({ submitted: false, role: role(), ...paper(), expiresAt: inv.expires_at, started: !!(a && Object.keys(a.answers || {}).length),
       certificate: a ? (await q(`SELECT name FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null : null,
@@ -149,11 +150,28 @@ module.exports = (app) => {
     res.json({ ok: true, name });
   }));
 
+  // stage 2 starts: counted on the server, and only now is the content handed out. Every start gets new content, so a
+  // restart (after a crash or on purpose) never shows the same tasks twice. The check is in the UPDATE, so of two
+  // starts at the same moment each is counted.
+  app.post('/api/apply/stage2/start', wrap(async (req, res) => {
+    const inv = await invited(req, res); if (!inv) return;
+    const r = await q(`UPDATE hire_apps SET stage2_starts = stage2_starts + 1, stage2_started_at = COALESCE(stage2_started_at, now()), stage2_seed = $2
+      WHERE invite_id = $1 AND submitted_at IS NOT NULL AND stage2_at IS NULL AND status = ANY($3) AND stage2_starts < $4 RETURNING id, contact, stage2_seed, stage2_starts`,
+      [inv.id, require('crypto').randomInt(1, 2147483646), PASSED, H2.MAX_STARTS]);
+    if (!r.rows[0]) {
+      const a = (await q(`SELECT * FROM hire_apps WHERE invite_id = $1`, [inv.id])).rows[0];
+      if (a && stage2State(a) === 'blocked') return res.status(409).json({ error: 'The computer test was already started twice without finishing. Write to the recruiter in the bot chat to ask for another try.', code: 'blocked' });
+      return res.status(409).json({ error: 'The computer test is not open for this application, or was already taken.', code: 'stage2' });
+    }
+    const a = r.rows[0];
+    res.json({ test: H2.forPage(H2.defOf(a.stage2_seed)), starts: a.stage2_starts, maxStarts: H2.MAX_STARTS });
+  }));
+
   // stage 2, the computer test: the results arrive once. The check is in the UPDATE itself, so of two sends one wins.
   app.post('/api/apply/stage2', wrap(async (req, res) => {
     const inv = await invited(req, res, { max: 60000 }); if (!inv) return;
     const results = H2.clean(req.body.results);
-    const r = await q(`UPDATE hire_apps SET stage2 = $2::jsonb, stage2_at = now() WHERE invite_id = $1 AND submitted_at IS NOT NULL AND stage2_at IS NULL AND status = ANY($3) RETURNING id, contact`, [inv.id, JSON.stringify(results), PASSED]);
+    const r = await q(`UPDATE hire_apps SET stage2 = $2::jsonb, stage2_at = now() WHERE invite_id = $1 AND submitted_at IS NOT NULL AND stage2_at IS NULL AND stage2_starts > 0 AND status = ANY($3) RETURNING id, contact`, [inv.id, JSON.stringify(results), PASSED]);
     if (!r.rows[0]) return res.status(409).json({ error: 'The computer test is not open for this application, or was already taken.', code: 'stage2' });
     res.json({ ok: true });
     const admins = (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows;
@@ -256,12 +274,12 @@ module.exports = (app) => {
       mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
       chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
-      voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a) };
+      voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a), stage2Starts: a.stage2_starts || 0, stage2StartedAt: a.stage2_started_at || null };
   };
   app.get('/api/hire/apps/:id', admin, wrap(async (req, res) => {
     const a = await full(+req.params.id || 0); if (!a) return res.status(404).json({ error: 'Application not found' });
-    res.json({ app: a, role: role(), tasks: H.TASKS, rules: H.RULES, criteria: H.CRITERIA, levels: H.LEVELS, cats: H.CATS, weights: H.WEIGHTS, minimum: H.MINIMUM, statuses: H.STATUSES, interviewPlan: H.INTERVIEW, taskKeys: H.TASK_KEYS, stage2Minutes: H2.DEF.minutes, contactFields: H.CONTACT,
-      stage2Plan: { parts: H2.PARTS, weights: H2.WEIGHTS, minimum: H2.MINIMUM, minutes: H2.DEF.minutes } });
+    res.json({ app: a, role: role(), tasks: H.TASKS, rules: H.RULES, criteria: H.CRITERIA, levels: H.LEVELS, cats: H.CATS, weights: H.WEIGHTS, minimum: H.MINIMUM, statuses: H.STATUSES, interviewPlan: H.INTERVIEW, taskKeys: H.TASK_KEYS, stage2Minutes: H2.MINUTES, contactFields: H.CONTACT,
+      stage2Plan: { parts: H2.PARTS, weights: H2.WEIGHTS, minimum: H2.MINIMUM, minutes: H2.MINUTES } });
   }));
   // the IELTS certificate a candidate sent to the bot. It is somebody's upload: served as a file of its own kind, sandboxed.
   app.get('/api/hire/apps/:id/certificate', admin, wrap(async (req, res) => {
@@ -275,7 +293,7 @@ module.exports = (app) => {
     if (!a) return res.status(404).json({ error: 'No such application' });
     if (stage2State(a) !== 'open' || !a.submitted_at) return res.status(400).json({ error: 'The computer test is not open for this applicant.' });
     const first = String((a.contact || {}).name || '').split(' ')[0].replace(/[<>&]/g, '');
-    const sent = await require('./tg/hire').tell(a.id, `🎉 ${first ? first + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.DEF.minutes} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, type your code at ${require('./tg/hire').site()}/apply\n\nIt can be taken once, so start when you have quiet time.`);
+    const sent = await require('./tg/hire').tell(a.id, `🎉 ${first ? first + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.MINUTES} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, type your code at ${require('./tg/hire').site()}/apply\n\nIt can be taken once, so start when you have quiet time.`);
     if (!sent) return res.status(400).json({ error: 'This applicant did not come through the bot, or the bot is off. Copy the message and send it yourself.' });
     await q(`UPDATE hire_apps SET intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object('stage2Told', now()) WHERE id = $1`, [a.id]);
     await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(a.id)}: told through the bot that the computer test is open`);
@@ -320,7 +338,7 @@ module.exports = (app) => {
     }
     // where the computer test was taken (the office is supervised, home is not), or let them take it again
     if (b.stage2Where !== undefined) await q(`UPDATE hire_apps SET stage2_where = $2 WHERE id = $1`, [id, ['office', 'home'].includes(b.stage2Where) ? b.stage2Where : null]);
-    if (b.stage2Again === true) { await q(`UPDATE hire_apps SET stage2 = NULL, stage2_at = NULL WHERE id = $1`, [id]); await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: computer test opened again`); }
+    if (b.stage2Again === true) { await q(`UPDATE hire_apps SET stage2 = NULL, stage2_at = NULL, stage2_seed = NULL, stage2_starts = 0, stage2_started_at = NULL WHERE id = $1`, [id]); /* a new attempt gets new content */ await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: computer test opened again`); }
     if (b.interview && typeof b.interview === 'object') {
       const cur = a.interview || {}; const iv = { items: { ...(cur.items || {}) }, overall: cur.overall || '', at: cur.at || null, by: cur.by || null };
       for (const it of H.INTERVIEW.items) { const x = (b.interview.items || {})[it.key]; if (!x) continue; const lv = x.level === null || x.level === undefined ? null : Number(x.level);

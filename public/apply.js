@@ -157,15 +157,16 @@
     const r = S.d.receipt;
     const first = r.name ? ', ' + esc(r.name.split(' ')[0]) : '';
     const head = r.stage2 === 'open' ? `<h1>You passed stage 1</h1><p>Well done${first}. Next is stage 2, a short test on a computer.</p>`
+      : r.stage2 === 'blocked' ? `<h1>The computer test was not finished</h1><p>It was started twice without finishing, so it is closed for now. If something went wrong, write to the recruiter in the Telegram bot chat to ask for another try.</p>`
       : r.stage2 === 'done' ? `<h1>Computer test finished</h1><p>Thank you${first}. Your results are with the recruiter, who will write to you on Telegram about the interview.</p>`
         : `<h1>Application received</h1><p>Thank you${first}. Your answers are locked and with the recruiter.</p>`;
     const next = r.stage2 === 'open' ? (S.d.stage2 && onComputer()
-      ? `<div class="apcard"><h3>Stage 2: the computer test</h3><p>About ${r.stage2Minutes} minutes. You need a keyboard and a mouse. It can be taken once, so start when you have quiet time.</p>${S.error ? `<div class="apwarn" role="alert">${esc(S.error)}</div>` : ''}<button class="btn primary" data-s2="1" style="width:100%">Start the computer test</button></div>`
+      ? `<div class="apcard"><h3>Stage 2: the computer test</h3><p>About ${r.stage2Minutes} minutes. You need a keyboard and a mouse. Start when you have quiet time: once it starts, finish it in one go.</p>${S.d.stage2.starts ? '<div class="apnote">You started the test before and did not finish. You can start once more; it will have new tasks. This is the last try.</div>' : ''}${S.error ? `<div class="apwarn" role="alert">${esc(S.error)}</div>` : ''}<button class="btn primary" data-s2="1" style="width:100%">Start the computer test</button></div>`
       : '<div class="apcard"><h3>Stage 2: the computer test</h3><p>This test needs a computer or laptop with a keyboard and a mouse. Open this same link there (your code works too), or take it in our office when the recruiter invites you.</p></div>')
-      : r.stage2 === 'done' ? '' : '<p>Keep this reference number. The recruiter will write to you on Telegram. If you pass, stage 2 opens on this same link.</p>';
+      : r.stage2 === 'done' || r.stage2 === 'blocked' ? '' : '<p>Keep this reference number. The recruiter will write to you on Telegram. If you pass, stage 2 opens on this same link.</p>';
     root.innerHTML = `<div class="ap">${top('Dispatcher application')}<div class="apcard done"><div class="tick" aria-hidden="true">✓</div>${head}
       <div class="ref">${esc(r.ref)}</div><p class="mut">Submitted ${esc(dateOf(r.submittedAt))}</p>${next}</div>
-      <div class="apcard"><h3>The three stages</h3>${stages(r.stage2 === 'done' ? 3 : r.stage2 === 'open' ? 2 : 1.5, r.stage2Minutes)}</div></div>`;
+      <div class="apcard"><h3>The three stages</h3>${stages(r.stage2 === 'done' ? 3 : r.stage2 === 'open' || r.stage2 === 'blocked' ? 2 : 1.5, r.stage2Minutes)}</div></div>`;
     document.title = r.stage2 === 'open' ? 'Stage 2: computer test' : 'Application received';
   }
 
@@ -213,7 +214,11 @@
       S.answers[V.k][V.f.key] = 'skipped'; V.msg = ''; S.gaps = []; drawVoice(); return save();
     }
     if (b.dataset.s2) {
-      return window.Stage2.run(root, S.d.stage2, async (results) => { await post('/api/apply/stage2', { key: S.key, results }); S.d = { ...S.d, stage2: null, receipt: { ...S.d.receipt, stage2: 'done' } }; draw(); });
+      b.disabled = true; b.textContent = 'Starting…'; let st;
+      try { st = await post('/api/apply/stage2/start', { key: S.key }); }
+      catch (err) { S.error = err.message; if (err.data && err.data.code === 'blocked') S.d.receipt = { ...S.d.receipt, stage2: 'blocked' }; return draw(); }
+      S.error = '';
+      return window.Stage2.run(root, st.test, async (results) => { await post('/api/apply/stage2', { key: S.key, results }); S.d = { ...S.d, stage2: null, receipt: { ...S.d.receipt, stage2: 'done' } }; draw(); });
     }
     if (b.dataset.step) { S.step = +b.dataset.step; S.fix = true; S.confirm = false; S.error = ''; draw(); return save(); } // "Change" on the review screen
     if (!b.dataset.go) return;

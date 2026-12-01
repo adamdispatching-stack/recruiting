@@ -95,7 +95,7 @@ details.aprules li{margin-bottom:6px}
 .aprec i{width:12px;height:12px;border-radius:50%;background:var(--red);animation:aprec 1s infinite}
 @keyframes aprec{50%{opacity:.25}}
 /* stage 2: the computer test */
-.ap2{max-width:860px}
+.ap2{max-width:1040px}
 .s2text{font-size:18px;line-height:1.6;user-select:none;-webkit-user-select:none}
 .s2area{width:100%;margin:0 0 12px;padding:12px;border:1.5px solid #9AA8A1;border-radius:10px;font:inherit;font-size:18px;line-height:1.6}
 .s2row{margin:4px 0 16px}
@@ -120,3 +120,17 @@ details.aprules li{margin-bottom:6px}
 .s2pop p{margin:4px 0 12px}
 
 .apfld select{width:100%;padding:12px;border:1.5px solid #9AA8A1;border-radius:10px;background:#fff;font:inherit;font-size:16px;color:inherit}
+/* stage 2: the load board, and the loads with the driver chat beside them */
+.s2find{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:12px;align-items:end;position:sticky;top:0;z-index:5}
+.s2find .apfld{margin:0}
+.s2board{max-height:420px;overflow-y:auto;margin:0 0 16px;border:1.5px solid #D5DCD8;border-radius:12px;background:#fff}
+.s2board table{width:100%;border-collapse:collapse;font-size:14.5px}
+.s2board th{position:sticky;top:0;background:#F4F6F5;text-align:left;padding:8px 10px;font-size:13px}
+.s2board td{padding:7px 10px;border-top:1px solid #EEF1EF;font-family:ui-monospace,Consolas,monospace;white-space:nowrap}
+.s2work{display:grid;grid-template-columns:1fr 300px;gap:14px;align-items:start}
+.s2work .s2drivers{grid-template-columns:repeat(2,1fr)}
+.s2notes h3,.s2chat h3{margin:0 0 8px;font-size:15px}
+.s2msg{margin:0 0 10px;padding:10px 12px;border-radius:4px 12px 12px 12px;background:var(--blue-t);animation:s2in .25s}
+.s2msg p{margin:2px 0 8px}
+.s2opts{display:flex;flex-wrap:wrap;gap:6px}
+@keyframes s2in{from{opacity:0;transform:translateY(6px)}}

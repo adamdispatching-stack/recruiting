@@ -702,6 +702,11 @@ async function migrate() {
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2 JSONB;
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_at TIMESTAMPTZ;
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_where TEXT;
+    -- the number each applicant's own computer test is made from (so shared answers do not help)
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_seed INT;
+    -- how many times the computer test was started, and when first (a restart gets new content; two starts at most)
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_starts INT NOT NULL DEFAULT 0;
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_started_at TIMESTAMPTZ;
     -- candidates who registered with the Telegram bot: where they are in the questions, and their invitation
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS intake JSONB;
     CREATE TABLE IF NOT EXISTS hire_tg (

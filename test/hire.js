@@ -137,24 +137,53 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(mem === '001110', `the memory questions are checked one by one, and a wrong number is not right (${mem})`);
 
     // ---------- stage 2, the computer test ----------
-    const H2 = require('../src/hire2'); const best = H2.DEF.decide.rounds.map(H2.rightIn);
-    const perfect = { typing: { typed: H2.DEF.typing.text, ms: 30000 }, copy: { values: H2.DEF.copy.items.map((x) => x.value), ms: 20000, pastes: 3, keyPastes: 3 }, mouse: { hits: 12, misses: 0, avgMs: 600 }, diff: { picked: [1, 3, 6, 8, 9], ms: 40000 }, decide: { answers: best, ms: best.map(() => 4000), acks: [900, 900, 900, 900] }, screen: { w: 1920, h: 1080 } };
+    const H2 = require('../src/hire2');
+    // what someone who does everything right and at a human pace would send, for a given test
+    const perfectFor = (d) => { const best = d.decide.rounds.map(H2.rightIn), row = d.find.rows.find((x) => x[0] === d.find.ask);
+      return { typing: { typed: d.typing.text, ms: 30000 }, copy: { values: d.copy.items.map((x) => x.value), ms: 20000, pastes: 3, keyPastes: 3 }, mouse: { hits: 12, misses: 0, avgMs: 600 },
+        find: { values: [row[1].split(',')[0], row[3], row[4]], ms: 20000, ctrlF: true }, diff: { picked: d.diff.rows.map((x, i) => (x[0] !== x[1] ? i : -1)).filter((i) => i >= 0), ms: 40000 },
+        decide: { answers: best, ms: best.map(() => 4000), replies: d.decide.questions.map((q) => ({ pick: q.right, ms: 5000 })) }, screen: { w: 1920, h: 1080 } }; };
+    const perfect = perfectFor(H2.DEF), best = H2.DEF.decide.rounds.map(H2.rightIn);
     ok(H2.score(perfect).total === 100 && H2.score(perfect).tooFast.length === 0 && H2.score({ ...perfect, typing: { typed: H2.DEF.typing.text, ms: 1500 }, mouse: { hits: 12, misses: 0, avgMs: 120 } }).tooFast.length === 2 && H2.score({}).total === 0 && best.includes('sup') && best.some((x) => x !== 'sup'), 'the computer test scores from 0 to 100');
-    const slow = H2.score({ ...perfect, typing: { typed: H2.DEF.typing.text, ms: 400000 }, copy: { ...perfect.copy, pastes: 0, keyPastes: 0, ms: 95000 }, decide: { answers: best.map(() => 0), ms: [], acks: [] } });
+    const slow = H2.score({ ...perfect, typing: { typed: H2.DEF.typing.text, ms: 400000 }, copy: { ...perfect.copy, pastes: 0, keyPastes: 0, ms: 95000 }, decide: { answers: best.map(() => 0), ms: [], replies: [] } });
     ok(slow.parts.keyboard < 30 && slow.parts.decide < 50 && slow.parts.multi === 0 && slow.below && slow.facts.keyboard.usedCtrlV === false, `slow typing, no copy-paste and wrong decisions show in the parts (${JSON.stringify(slow.parts)})`);
+    // each applicant gets their own content, and it is always rebuilt the same from its number
+    const a1 = H2.make(11), a2 = H2.make(12);
+    ok(a1.typing.text !== a2.typing.text && a1.find.ask !== a2.find.ask && JSON.stringify(a1.diff) !== JSON.stringify(a2.diff) && JSON.stringify(H2.make(11)) === JSON.stringify(a1) && H2.score(perfectFor(a1), a2).total < 60, 'every applicant gets different content, and answers from someone else\'s test do not score');
+    let fine = true; for (let sd = 1; sd <= 300; sd++) { const d = H2.make(sd); const b = d.decide.rounds.map(H2.rightIn); const sc = H2.score(perfectFor(d), d);
+      if (sc.total !== 100 || d.diff.rows.filter((x) => x[0] !== x[1]).length !== 5 || new Set(d.find.rows.map((x) => x[0])).size !== 30 || !b.includes('sup') || d.decide.questions.some((q) => q.options[q.right] === undefined || new Set(q.options).size !== 3)) { fine = false; console.log('bad seed', sd, sc.total); break; } }
+    ok(fine, 'three hundred different tests all hold together: five differences, thirty different loads, an answer for every question, full marks possible');
+    const mixed = H2.score({ ...perfect, find: { values: ['x', 'y', perfect.find.values[2]], ms: 60000, ctrlF: false }, decide: { ...perfect.decide, replies: [{ pick: (H2.DEF.decide.questions[0].right + 1) % 3, ms: 3000 }, null, { pick: H2.DEF.decide.questions[2].right, ms: 25000 }, { pick: H2.DEF.decide.questions[3].right, ms: 4000 }] } });
+    ok(mixed.facts.find.right === 1 && !mixed.facts.find.usedCtrlF && mixed.facts.multi.answeredRight === 1 && mixed.facts.multi.wrong === 1 && mixed.facts.multi.missed === 2 && mixed.parts.multi === 25, `finding the load and answering drivers are scored part by part (${JSON.stringify(mixed.facts.find)} ${JSON.stringify(mixed.facts.multi)})`);
+    ok(!JSON.stringify(H2.forPage(H2.DEF)).includes('"right"'), 'the page is not told which answer to a driver is right');
     ok((await N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: perfect } })).status === 409, 'the computer test cannot be sent before the recruiter moves the applicant on');
 
     // ---------- status, notes, interview ----------
     ok((await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { status: 'In progress' } })).status === 400 && (await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { status: 'Promoted' } })).status === 400, 'a submitted application cannot go back to In progress, and unknown statuses are refused');
     r = await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { status: 'Shortlisted' } }); ok(r.app.status === 'Shortlisted' && r.app.stage2State === 'open' && r.app.stage2 === null, 'the status is the recruiter\'s to set, and Shortlisted opens the computer test');
-    r = await N('/api/apply/open', { method: 'POST', body: { key: inv.token } }); ok(r.receipt.stage2 === 'open' && r.stage2 && r.stage2.decide.rounds.length === 10 && !r.tasks, 'the same link now offers the computer test');
-    const twice = await Promise.all([1, 2, 3].map(() => N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: { ...perfect, junk: 'x'.repeat(500) } } })));
+    r = await N('/api/apply/open', { method: 'POST', body: { key: inv.token } }); ok(r.receipt.stage2 === 'open' && r.stage2 && r.stage2.starts === 0 && !r.stage2.decide && !r.tasks, 'the same link now offers the computer test, without showing its tasks before it starts');
+    ok((await N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: perfectFor(H2.DEF) } })).status === 409, 'results for a test that was never started are refused');
+    const seedNow = async () => (await pg.query('SELECT stage2_seed, stage2_starts FROM hire_apps WHERE id = $1', [app.id])).rows[0];
+    const st1 = await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } }); const s1 = await seedNow();
+    ok(st1.status === 200 && st1.starts === 1 && s1.stage2_starts === 1 && JSON.stringify(st1.test) === JSON.stringify(H2.forPage(H2.defOf(s1.stage2_seed))) && st1.test.find.rows.length === 30, 'starting is recorded on the server, and only then are this applicant\'s own tasks handed out');
+    r = await N('/api/apply/open', { method: 'POST', body: { key: inv.token } }); ok(r.receipt.stage2 === 'open' && r.stage2.starts === 1 && !r.stage2.decide, 'reloading the page shows that it was started, not the tasks');
+    const st2 = await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } }); const s2r = await seedNow();
+    ok(st2.status === 200 && st2.starts === 2 && s2r.stage2_seed !== s1.stage2_seed && st2.test.find.ask !== st1.test.find.ask && st2.test.typing.text !== st1.test.typing.text, 'a restart is counted and gets new tasks, so the first try does not help');
+    const st3 = await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } });
+    ok(st3.status === 409 && st3.code === 'blocked' && (await N('/api/apply/open', { method: 'POST', body: { key: inv.token } })).receipt.stage2 === 'blocked' && (await A('/api/hire/apps/' + app.id)).app.stage2State === 'blocked' && (await A('/api/hire')).apps.find((a) => a.id === app.id).stage2 === 'blocked', 'a third start is refused, and both the applicant and the recruiter see it is stuck');
+    ok((await N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: perfectFor(H2.defOf(s1.stage2_seed)) } })).status === 200 && (await A('/api/hire/apps/' + app.id)).app.stage2.total < 60, 'answers made for the first try score low on the second');
+    await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { stage2Again: true } });
+    ok((await seedNow()).stage2_starts === 0 && (await N('/api/apply/open', { method: 'POST', body: { key: inv.token } })).receipt.stage2 === 'open', 'the recruiter can open it again, with the starts set back');
+    await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } }); await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } });
+    const mine = H2.defOf((await seedNow()).stage2_seed);
+    const twice = await Promise.all([1, 2, 3].map(() => N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: { ...perfectFor(mine), junk: 'x'.repeat(500) } } })));
     ok(twice.filter((x) => x.status === 200).length === 1 && twice.filter((x) => x.status === 409).length === 2, 'of three sends of the computer test exactly one is taken');
-    r = await A('/api/hire/apps/' + app.id); ok(r.app.stage2State === 'done' && r.app.stage2.total === 100 && r.app.stage2.facts.keyboard.usedCtrlV && r.stage2Plan.weights.keyboard === 30 && !JSON.stringify((await pg.query('SELECT stage2 FROM hire_apps WHERE id = $1', [app.id])).rows[0]).includes('junk'), 'the recruiter sees its score and what happened, and only the measured results are stored');
+    r = await A('/api/hire/apps/' + app.id); ok(r.app.stage2State === 'done' && r.app.stage2.total === 100 && r.app.stage2.facts.keyboard.usedCtrlV && r.stage2Plan.weights.keyboard === 25 && r.stage2Plan.weights.find === 20 && r.app.stage2.facts.find.usedCtrlF && r.app.stage2.starts === 2 && !JSON.stringify((await pg.query('SELECT stage2 FROM hire_apps WHERE id = $1', [app.id])).rows[0]).includes('junk'), 'the recruiter sees its score and what happened, and only the measured results are stored');
     r = await A('/api/hire'); ok(r.apps.find((a) => a.id === app.id).stage2Total === 100 && r.apps.find((a) => a.id === app.id).total === 73, 'the list shows it next to the stage 1 score, which it does not change');
     r = await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { stage2Where: 'office' } }); ok(r.app.stage2.where === 'office', 'where it was taken is the recruiter\'s note');
     r = await N('/api/apply/open', { method: 'POST', body: { key: inv.token } }); ok(r.receipt.stage2 === 'done' && !r.stage2 && !JSON.stringify(r).includes('"total"'), 'the applicant sees that it is done, not the score');
     r = await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { stage2Again: true } }); ok(r.app.stage2State === 'open' && r.app.stage2 === null, 'the recruiter can open it again');
+    r = await N('/api/apply/stage2/start', { method: 'POST', body: { key: inv.token } }); ok(r.status === 200 && r.starts === 1 && r.test.find.ask !== mine.find.ask, 'and the new attempt starts fresh, with new content');
     await N('/api/apply/stage2', { method: 'POST', body: { key: inv.token, results: perfect } });
     r = await A(`/api/hire/apps/${app.id}/notes`, { method: 'POST', body: { text: 'Call on Friday' } }); ok(r.app.notes.length === 1 && r.app.notes[0].by === 'Admin', 'a private note is kept with who wrote it');
     r = await A('/api/hire/apps/' + app.id, { method: 'PATCH', body: { interview: { items: { first: { notes: 'Called the riders', level: 3 }, revise: { notes: 'Told riders at once', level: 2 }, hack: { notes: 'x', level: 3 } }, overall: 'Calm' } } });
