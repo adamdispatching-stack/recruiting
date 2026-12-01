@@ -232,7 +232,6 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(!!link1 && !!code1 && /Stage 1/.test(t.text) && /stage 2/.test(t.text), 'right after the phone number the bot gives the personal link, the code, and names the stages');
     await sleep(1500);
     ok((await pg.query("SELECT count(*)::int n FROM hire_invites WHERE label LIKE 'Telegram:%'")).rows[0].n === 1 && tg.sent.filter((x) => +x.chat_id === 701 && /apply#/.test(x.text)).length === 1, 'sending the number twice makes one registration');
-    seen[701] = tg.sent.filter((x) => +x.chat_id === 701).length; // the second number got the short pointer
     ok(!JSON.stringify((await pg.query("SELECT * FROM hire_invites WHERE label LIKE 'Telegram:%'")).rows[0]).includes(link1) && (await pg.query("SELECT count(*)::int n FROM tg_messages WHERE text LIKE '%555 44 33%' OR text LIKE '%Bek Candidate%'")).rows[0].n === 0, 'only hashes are stored, and the answers are not kept as chat messages');
     r = await N('/api/apply/open', { method: 'POST', body: { key: link1 } });
     ok(r.status === 200 && !r.started && r.contact.name === 'Bek Candidate' && /@cand701/.test(r.contact.telegram) && /998905554433/.test(r.contact.telegram) && r.contact.city === '' && r.certificate === null, 'the link opens the test with the name and phone filled in, the rest to write');
@@ -245,7 +244,19 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(bek.viaBot && bek.total === null && r.app.intake.phone === '+998905554433' && r.app.certificate.name === 'IELTS _b_.pdf', 'the recruiter sees the registration and the certificate');
     const cf = await fetch(BASE + `/api/hire/apps/${bek.id}/certificate`, { headers: { Cookie: adminCookie } });
     ok(cf.status === 200 && cf.headers.get('content-type') === 'application/pdf' && /sandbox/.test(cf.headers.get('content-security-policy')) && (await cf.text()).startsWith('%PDF'), 'and can open it');
-    tgSay(701, 'when do I start?'); t = await reply(701); ok(/I am a bot/.test(t.text), 'a question to the bot gets a short pointer, not silence');
+    // ---------- talking with the applicant through the bot ----------
+    tgSay(701, 'when do I start?'); t = await reply(701); ok(/passed to the recruiter/.test(t.text), 'what the applicant writes is passed to the recruiter, and they are told so');
+    tgSay(701, 'and is there <b>parking</b>?'); await sleep(1500);
+    ok(tg.sent.filter((x) => +x.chat_id === 701 && /passed to the recruiter/.test(x.text)).length === 1, 'the receipt is said once, not after every message');
+    seen[701] = tg.sent.filter((x) => +x.chat_id === 701).length;
+    r = await A('/api/hire'); ok(r.apps.find((a) => a.name === 'Bek Candidate').unread === 2, 'the list shows two new messages');
+    r = await A('/api/hire/apps/' + bek.id); const ins = r.app.messages.filter((m) => m.dir === 'in');
+    ok(r.app.chat && ins.length === 2 && ins[1].text === 'and is there <b>parking</b>?' && r.app.messages.some((m) => m.dir === 'bot' && /personal link/.test(m.text)) && !JSON.stringify(r.app.messages).includes(link1), 'the conversation is on the applicant\'s page, with what the bot did (without the link itself)');
+    await A(`/api/hire/apps/${bek.id}/read`, { method: 'POST' }); ok((await A('/api/hire')).apps.find((a) => a.name === 'Bek Candidate').unread === 0, 'opened, they count as read');
+    r = await A(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: 'Hi Bek, yes. Come <tomorrow> at 10 & bring your passport.' } }); t = await reply(701);
+    ok(r.status === 200 && t.text === 'Hi Bek, yes. Come &lt;tomorrow&gt; at 10 &amp; bring your passport.' && r.app.messages.slice(-1)[0].dir === 'out' && r.app.messages.slice(-1)[0].by_name === 'Admin', 'the recruiter writes to the applicant through the bot, as plain text, and it is kept with who wrote it');
+    ok((await A(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: '  ' } })).status === 400 && (await A(`/api/hire/apps/${app.id}/messages`, { method: 'POST', body: { text: 'Hello' } })).status === 400, 'an empty message, or one to an applicant without a bot chat, is refused');
+    ok((await R(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: 'x' } })).status === 403 && (await N(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: 'x' } })).status === 401 && (await R(`/api/hire/apps/${bek.id}/read`, { method: 'POST' })).status === 403, 'only admins write to applicants');
     tgSay(701, '/start job'); t = await reply(701); const link2 = (/apply#([\w-]{30,})/.exec(t.text) || [])[1];
     ok(!!link2 && link2 !== link1 && (await N('/api/apply/open', { method: 'POST', body: { key: link1 } })).status === 404 && (await N('/api/apply/open', { method: 'POST', body: { key: code1 } })).status === 404 && (await N('/api/apply/open', { method: 'POST', body: { key: link2 } })).status === 200, 'asking again gives a new link and the old link and code stop working');
     ok((await A(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 400, 'the bot cannot announce the computer test before it is open');
@@ -264,11 +275,11 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok((await R(`/api/hire/apps/${bek.id}/certificate`)).status === 403 && (await N(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 401, 'the certificate and the bot message are for admins only');
 
     // ---------- the job as applicants see it ----------
-    await A('/api/hire/role', { method: 'PUT', body: { title: 'Night Dispatcher', shift: '6 PM to 6 AM', tz: 'US Eastern', pay: '$700 a month', equipment: 'Laptop and headset', minutes: 15, expireDays: 4 } });
+    await A('/api/hire/role', { method: 'PUT', body: { title: 'Night Dispatcher', shift: '6 PM to 6 AM', tz: 'US Eastern', pay: '$700 a month', equipment: 'Laptop and headset', office: 'Korzinka Labzak, Tashkent', minutes: 15, expireDays: 4 } });
     r = await A('/api/hire/invites', { method: 'POST', body: { label: 'Role check' } });
     ok(Math.abs((new Date(r.invites[0].expiresAt) - Date.now()) / 864e5 - 4) < 0.1, 'a new invitation stays open for the days set');
     r = await N('/api/apply/open', { method: 'POST', body: { key: r.invites[0].token } });
-    ok(r.role.title === 'Night Dispatcher' && r.role.shift === '6 PM to 6 AM' && r.role.tz === 'US Eastern' && r.role.pay === '$700 a month' && r.role.equipment === 'Laptop and headset', 'applicants see the shift, time zone, pay and equipment the recruiter set');
+    ok(r.role.title === 'Night Dispatcher' && r.role.shift === '6 PM to 6 AM' && r.role.tz === 'US Eastern' && r.role.pay === '$700 a month' && r.role.equipment === 'Laptop and headset' && r.role.office === 'Korzinka Labzak, Tashkent', 'applicants see the shift, time zone, pay, office and equipment the recruiter set');
     r = await fetch(BASE + '/apply'); const page = await r.text(); ok(r.status === 200 && /apply\.js/.test(page) && !/app\.js/.test(page), 'the application page opens without a sign-in, on its own');
 
     // ---------- guessing codes ----------

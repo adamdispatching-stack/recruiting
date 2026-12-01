@@ -26,6 +26,8 @@ const BUTTONS = {};
 const say = (chatId, html, buttons) => bot().send(chatId, html, buttons ? { buttons } : {});
 const ask = (chatId, step, before = '') => say(chatId, (before ? before + '\n\n' : '') + ASK[step], BUTTONS[step]);
 const row = async (tgId) => (await q(`SELECT * FROM hire_tg WHERE tg_id = $1`, [tgId])).rows[0];
+const keep = (appId, dir, text, by = null) => q(`INSERT INTO hire_msgs (app_id, dir, text, by_name, read_at) VALUES ($1, $2, $3, $4, CASE WHEN $2 = 'in' THEN NULL ELSE now() END)`, [appId, dir, String(text).slice(0, 4000), by]);
+const plain = (html) => String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const move = (tgId, step, data) => q(`UPDATE hire_tg SET step = $2, data = $3::jsonb, updated_at = now() WHERE tg_id = $1`, [tgId, step, JSON.stringify(data)]);
 
 // the link and the code, as a message
@@ -58,7 +60,8 @@ async function again(r, chatId) {
   const token = db.token(), code = api().newCode();
   await q(`UPDATE hire_invites SET token_hash = $2, code_hash = $3 WHERE id = $1`, [i.id, sha(token), api().hashCode(code)]);
   await move(r.tg_id, 'done', { ...r.data, links: n + 1 });
-  return say(chatId, linkText(token, code, i.expires_at, true));
+  await say(chatId, linkText(token, code, i.expires_at, true));
+  if (i.app_id) await keep(i.app_id, 'bot', 'Asked again and got a new link to the test (the old one stopped working).');
 }
 
 // both answers are in: the invitation, and the application with the name and phone already in it
@@ -81,7 +84,8 @@ async function finish(r, chatId, data) {
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
   if (!inv) return;
-  return say(chatId, linkText(token, code, inv.expires_at, false));
+  await say(chatId, linkText(token, code, inv.expires_at, false));
+  const app = (await q(`SELECT id FROM hire_apps WHERE invite_id = $1`, [inv.id])).rows[0]; if (app) await keep(app.id, 'bot', 'Registered and got the personal link to the test.');
 }
 
 // one answer moves the registration one step on
@@ -108,9 +112,19 @@ async function privateMessage(m, me) {
   if (START.test(text)) { await begin(m); return true; }
   if (/^\//.test(text) && !/^\/cancel\b/.test(text)) return false; // the bot's other commands
   const r = await row(m.from.id); if (!r) return false;
-  if (r.step === 'done') { // a candidate writing to the bot afterwards: say once what it can do, and leave staff alone
+  if (r.step === 'done') { // a candidate writing afterwards: kept with the application, for the recruiter to read and answer
     if (bot().isStaff(me) || /^\/cancel\b/.test(text)) return false;
-    await say(m.chat.id, 'I am a bot and cannot answer questions here. Your link to the test is in my message above. If you lost it, send /start job and I will make a new one.');
+    const app = r.invite_id ? (await q(`SELECT id, contact FROM hire_apps WHERE invite_id = $1`, [r.invite_id])).rows[0] : null;
+    if (!app) return false;
+    if (text && '+' + text.replace(/\D/g, '') === (r.data || {}).phone) return true; // the phone number sent twice while registering
+    const what = text || m.caption || '';
+    const kind = m.voice ? 'a voice message' : m.photo ? 'a photo' : m.document ? 'a file' : m.video || m.video_note ? 'a video' : m.sticker ? 'a sticker' : '';
+    await keep(app.id, 'in', [what, kind ? `(sent ${kind}, which the website does not show)` : ''].filter(Boolean).join(' ') || '(an empty message)');
+    const admins = (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows;
+    for (const u of admins) await db.notify(db.pool, u.id, 'hire', `${(app.contact || {}).name || 'An applicant'} wrote: ${String(what || kind).slice(0, 80)}`, `#/hiring?app=${app.id}`, { merge: true }).catch(() => {});
+    // one short receipt a day, so they know it arrived without the bot chattering
+    const recent = (await q(`SELECT 1 FROM hire_msgs WHERE app_id = $1 AND dir = 'bot' AND text LIKE 'Told them%' AND created_at > now() - interval '12 hours'`, [app.id])).rows[0];
+    if (!recent) { await say(m.chat.id, 'Your message is passed to the recruiter. The answer will come here.'); await keep(app.id, 'bot', 'Told them the message was passed on.'); }
     return true;
   }
   if (/^\/cancel\b/.test(text)) { await q(`DELETE FROM hire_tg WHERE tg_id = $1 AND invite_id IS NULL`, [m.from.id]); await say(m.chat.id, 'Stopped. To begin again, send /start job.'); return true; }
@@ -141,9 +155,18 @@ async function tell(appId, html) {
   if (!bot().on()) return false;
   const r = (await q(`SELECT t.chat_id FROM hire_tg t JOIN hire_apps a ON a.invite_id = t.invite_id WHERE a.id = $1`, [appId])).rows[0];
   if (!r) return false;
-  try { await say(r.chat_id, html); return true; } catch (e) { console.error('hire tell', e.message); return false; }
+  try { await say(r.chat_id, html); await keep(appId, 'bot', plain(html)); return true; } catch (e) { console.error('hire tell', e.message); return false; }
+}
+// the recruiter's own message: sent as plain text (nothing in it is read as formatting), kept with who wrote it
+async function sendTo(appId, text, byName) {
+  if (!bot().on()) return { error: 'The Telegram bot is off on this server.' };
+  const r = (await q(`SELECT t.chat_id FROM hire_tg t JOIN hire_apps a ON a.invite_id = t.invite_id WHERE a.id = $1`, [appId])).rows[0];
+  if (!r) return { error: 'This applicant did not come through the bot, so there is no chat to write to.' };
+  try { await say(r.chat_id, esc(text)); }
+  catch (e) { return { error: /blocked|deactivated|chat not found/i.test(e.message) ? 'Not delivered: the applicant blocked the bot or deleted the chat.' : 'Not delivered: ' + e.message }; }
+  await keep(appId, 'out', text, byName); return { ok: true };
 }
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, plainStart, tell, shareLink, open, site };
+module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site };

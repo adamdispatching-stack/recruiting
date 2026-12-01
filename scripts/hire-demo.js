@@ -104,6 +104,13 @@ const PEOPLE = [
       [inv.id, p.status, JSON.stringify(H.cleanContact(p.contact)), JSON.stringify(answers), JSON.stringify(H.autoCheck(answers)), p.ai ? JSON.stringify(p.ai) : null,
         JSON.stringify((p.notes || []).map((text) => ({ by: 'Local admin', at: new Date().toISOString(), text }))), JSON.stringify(p.interview || {}), ++n * 5]);
     const s2 = STAGE2[p.label]; if (s2) await db.q(`UPDATE hire_apps SET stage2 = $2::jsonb, stage2_at = now() - interval '2 hours', stage2_where = $3 WHERE invite_id = $1`, [inv.id, JSON.stringify(H2.clean(s2.results)), s2.where]);
+    if (p.label === 'DEMO shortlisted') { // a demo conversation through the bot (the bot is off locally, so sending shows its refusal)
+      await db.q(`DELETE FROM hire_tg WHERE tg_id = 990000001`);
+      await db.q(`INSERT INTO hire_tg (tg_id, chat_id, step, invite_id) VALUES (990000001, 990000001, 'done', $1)`, [inv.id]);
+      const id = (await db.q(`SELECT id FROM hire_apps WHERE invite_id = $1`, [inv.id])).rows[0].id;
+      for (const [dir, text, by] of [['bot', 'Registered and got the personal link to the test.'], ['in', 'Hello, is the office near the metro?'], ['bot', 'Told them the message was passed on.'], ['out', 'Hi Diego! Yes, 5 minutes from the metro.', 'Local admin'], ['in', 'Great, thank you. When will I know about the next step?']])
+        await db.q(`INSERT INTO hire_msgs (app_id, dir, text, by_name, read_at) VALUES ($1, $2, $3, $4, CASE WHEN $2 = 'in' AND $3 LIKE 'Great%' THEN NULL ELSE now() END)`, [id, dir, text, by || null]);
+    }
     if (p.label === 'DEMO shortlisted') out.push(['Passed stage 1: the computer test is open (open this one on the computer, not the phone)', inv]);
     if (p.label === 'DEMO strong') out.push(['A locked submission (shows the receipt, cannot be changed)', inv]);
   }

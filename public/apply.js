@@ -114,7 +114,7 @@
     const steps = (text) => `<ul class="apsteps">${String(text).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const k = l.indexOf(': '); return k > 0 && k < 40 ? `<li><span>${esc(l.slice(0, k))}</span><b>${esc(l.slice(k + 2))}</b></li>` : `<li class="note">${esc(l)}</li>`; }).join('')}</ul>`;
     return `<h1>${esc(r.title)}</h1><p>No dispatch experience is needed. We are looking for people who think before they act, notice details, solve problems when a plan fails, and follow things through.</p>
             ${r.shift ? `<div class="apcard"><h3>Shifts${r.tz ? ` <span class="aptz">${esc(r.tz)}</span>` : ''}</h3>${steps(r.shift)}</div>` : ''}
-      ${r.equipment ? `<div class="apcard"><h3>Where you work</h3><p class="aptext">${esc(r.equipment)}</p></div>` : ''}
+      ${r.equipment || r.office ? `<div class="apcard"><h3>Where you work</h3>${r.office ? `<p class="aptext"><b>Office:</b> ${esc(r.office)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.office)}" target="_blank" rel="noopener">Open on the map</a></p>` : ''}${r.equipment ? `<p class="aptext">${esc(r.equipment)}</p>` : ''}</div>` : ''}
       ${r.pay ? `<div class="apcard"><h3>Pay</h3>${steps(r.pay)}</div>` : ''}
       ${r.terms ? `<div class="apcard apsoft"><h3>Good to know before you start</h3><p class="aptext">${esc(r.terms)}</p></div>` : ''}
       ${r.about ? `<details class="apcard apabout"><summary><h3>About us and the role</h3></summary><p class="aptext">${esc(r.about)}</p></details>` : ''}

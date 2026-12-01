@@ -29,7 +29,7 @@ const refOf = (id) => 'DH-' + String(id).padStart(4, '0');
 const PASSED = ['Shortlisted', 'Interview', 'Hired'];
 const stage2State = (a) => (a.stage2_at ? 'done' : PASSED.includes(a.status) ? 'open' : 'wait');
 const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (a.contact || {}).name || '', stage2: stage2State(a), stage2Minutes: H2.DEF.minutes });
-const role = () => { const h = db.settings.hire || {}; return { title: h.title || 'Dispatcher / Fleet Support', minutes: +h.minutes || 30, shift: h.shift || '', tz: h.tz || '', pay: h.pay || '', terms: h.terms || '', equipment: h.equipment || '', about: h.about || '' }; };
+const role = () => { const h = db.settings.hire || {}; return { title: h.title || 'Dispatcher / Fleet Support', minutes: +h.minutes || 30, shift: h.shift || '', tz: h.tz || '', pay: h.pay || '', terms: h.terms || '', equipment: h.equipment || '', office: h.office || '', about: h.about || '' }; };
 // the tasks as the applicant sees them (never the expected answers)
 const paper = () => ({ rules: H.RULES, tasks: H.TASKS, contactFields: H.CONTACT, taskKeys: H.TASK_KEYS, stage2Minutes: H2.DEF.minutes });
 
@@ -201,10 +201,10 @@ module.exports = (app) => {
   // the whole page in one call: the job as applicants see it, every invitation, every application
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
-    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id ORDER BY a.id DESC`);
+    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id ORDER BY a.id DESC`);
     res.json({ role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'),
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));
@@ -212,7 +212,7 @@ module.exports = (app) => {
   // the job as applicants see it: shift hours, time zone, pay, equipment
   app.put('/api/hire/role', admin, wrap(async (req, res) => {
     const b = req.body || {}; const cur = db.settings.hire || {}; const s = (v, n) => String(v === undefined || v === null ? '' : v).trim().slice(0, n);
-    const next = { ...cur, title: s(b.title, 80) || 'Dispatcher / Fleet Support', minutes: Math.max(5, Math.min(60, parseInt(b.minutes, 10) || 30)), shift: s(b.shift, 500), tz: s(b.tz, 80), pay: s(b.pay, 1000), terms: s(b.terms, 1000), equipment: s(b.equipment, 300), about: s(b.about, 4000),
+    const next = { ...cur, title: s(b.title, 80) || 'Dispatcher / Fleet Support', minutes: Math.max(5, Math.min(60, parseInt(b.minutes, 10) || 30)), shift: s(b.shift, 500), tz: s(b.tz, 80), pay: s(b.pay, 1000), terms: s(b.terms, 1000), equipment: s(b.equipment, 300), office: s(b.office, 200), about: s(b.about, 4000),
       expireDays: Math.max(1, Math.min(60, parseInt(b.expireDays, 10) || 7)), botOpen: b.botOpen === undefined ? cur.botOpen !== false : !!b.botOpen };
     await db.saveSetting('hire', next); await act(req.user, 'admin', null, 'Changed the dispatcher job details');
     res.json({ ok: true, role: role() });
@@ -254,12 +254,13 @@ module.exports = (app) => {
       score: { total: s.total, cats: s.cats, level: s.level, from: s.from, below: s.below, checks: s.auto.checks },
       ai: a.ai ? { criteria: a.ai.criteria, summary: a.ai.summary, concerns: a.ai.concerns, invented: a.ai.invented || '', odd: !!a.ai.odd, at: a.ai.at, demo: !!a.ai.demo } : null, aiError: a.ai_error || '', aiOn: require('./claude').on(),
       mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
+      chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
       voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a) };
   };
   app.get('/api/hire/apps/:id', admin, wrap(async (req, res) => {
     const a = await full(+req.params.id || 0); if (!a) return res.status(404).json({ error: 'Application not found' });
-    res.json({ app: a, tasks: H.TASKS, rules: H.RULES, criteria: H.CRITERIA, levels: H.LEVELS, cats: H.CATS, weights: H.WEIGHTS, minimum: H.MINIMUM, statuses: H.STATUSES, interviewPlan: H.INTERVIEW, taskKeys: H.TASK_KEYS, stage2Minutes: H2.DEF.minutes, contactFields: H.CONTACT,
+    res.json({ app: a, role: role(), tasks: H.TASKS, rules: H.RULES, criteria: H.CRITERIA, levels: H.LEVELS, cats: H.CATS, weights: H.WEIGHTS, minimum: H.MINIMUM, statuses: H.STATUSES, interviewPlan: H.INTERVIEW, taskKeys: H.TASK_KEYS, stage2Minutes: H2.DEF.minutes, contactFields: H.CONTACT,
       stage2Plan: { parts: H2.PARTS, weights: H2.WEIGHTS, minimum: H2.MINIMUM, minutes: H2.DEF.minutes } });
   }));
   // the IELTS certificate a candidate sent to the bot. It is somebody's upload: served as a file of its own kind, sandboxed.
@@ -279,6 +280,21 @@ module.exports = (app) => {
     await q(`UPDATE hire_apps SET intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object('stage2Told', now()) WHERE id = $1`, [a.id]);
     await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(a.id)}: told through the bot that the computer test is open`);
     res.json({ app: await full(a.id) });
+  }));
+  // a message to the applicant through the bot
+  app.post('/api/hire/apps/:id/messages', admin, wrap(async (req, res) => {
+    const id = +req.params.id || 0; const text = String((req.body || {}).text || '').trim();
+    if (!text) return res.status(400).json({ error: 'Write the message first' });
+    if (text.length > 3500) return res.status(400).json({ error: 'The message is too long (3500 characters at most)' });
+    if (!(await q(`SELECT 1 FROM hire_apps WHERE id = $1`, [id])).rows[0]) return res.status(404).json({ error: 'No such application' });
+    const r = await require('./tg/hire').sendTo(id, text, req.user.name);
+    if (r.error) return res.status(400).json({ error: r.error });
+    res.json({ app: await full(id) });
+  }));
+  // replies count as read once the recruiter has the page open
+  app.post('/api/hire/apps/:id/read', admin, wrap(async (req, res) => {
+    await q(`UPDATE hire_msgs SET read_at = now() WHERE app_id = $1 AND dir = 'in' AND read_at IS NULL`, [+req.params.id || 0]);
+    res.json({ ok: true });
   }));
   // the voice message, for the recruiter to listen to
   app.get('/api/hire/apps/:id/voice', admin, wrap(async (req, res) => {

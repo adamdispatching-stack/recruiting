@@ -35,7 +35,7 @@
     if (!list.length) return '<p class="hint">Nobody matches this search.</p>';
     const row = (a) => { const rank = ranked.indexOf(a.id) + 1;
       return `<tr data-app="${a.id}" tabindex="0"><td class="n">${rank ? `<b class="hirank${rank <= 3 ? ' top' : ''}">${rank}</b>` : ''}</td>
-        <td><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a><div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}${a.viaBot ? ' · via the bot' : ''}</div></td>
+        <td><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a><div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}${a.viaBot ? ' · via the bot' : ''}</div>${a.unread ? `<div class="small"><b class="hiunread">${plural(a.unread, 'new message')}</b></div>` : ''}</td>
         <td>${stBadge(a.status)}${a.closed ? '<div class="small mut">Invitation ended</div>' : ''}${a.below && a.below.length ? `<div class="small hilow">Below the minimum: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : ''}${a.invented ? '<div class="small hilow">Stated something not given</div>' : ''}</td>
         <td class="hiscore">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
         <td class="n">${a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">open</span>' : '<span class="none">–</span>'}</td>
@@ -62,7 +62,7 @@
     const r = D.role; const f = (k, label, ph, wide) => `<label class="fld${wide ? ' wide' : ''}">${label}<input type="text" id="hr-${k}" value="${esc(r[k] || '')}" placeholder="${esc(ph)}" maxlength="300"></label>`;
     const area = (k, label, rows, max) => `<label class="fld wide">${label}<textarea id="hr-${k}" rows="${rows}" maxlength="${max}">${esc(r[k] || '')}</textarea></label>`;
     return `<div class="higrid">${f('title', 'Job title', 'Dispatcher / Fleet Support')}${f('tz', 'Time zone of the shifts', 'For example: Tashkent time')}
-      ${area('shift', 'Shifts, one per line (for example "Shift 1: 5:00 PM to 2:00 AM")', 3, 500)}${f('equipment', 'Where they work, and what they need', 'For example: in our office, we provide everything', true)}${area('pay', 'Pay, one step per line ("what: how much" shows as a row)', 6, 1000)}${area('terms', 'Good to know before they start (commitment, training fee)', 3, 1000)}${area('about', 'About the company and the role', 10, 4000)}
+      ${area('shift', 'Shifts, one per line (for example "Shift 1: 5:00 PM to 2:00 AM")', 3, 500)}${f('office', 'Office location (applicants get a map link)', 'For example: Korzinka Labzak, Tashkent', true)}${f('equipment', 'Where they work, and what they need', 'For example: in our office, we provide everything', true)}${area('pay', 'Pay, one step per line ("what: how much" shows as a row)', 6, 1000)}${area('terms', 'Good to know before they start (commitment, training fee)', 3, 1000)}${area('about', 'About the company and the role', 10, 4000)}
       <label class="fld">Assessment time shown, minutes<input type="number" id="hr-minutes" min="5" max="60" value="${r.minutes}"></label>
       <label class="fld">A new invitation stays open, days<input type="number" id="hr-expireDays" min="1" max="60" value="${D.expireDays}"></label></div>
       <button class="btn primary" data-act="hiRoleSave">Save the job details</button> <a class="btn plain" href="/apply" target="_blank" rel="noopener">See the code-entry page</a>`;
@@ -108,7 +108,7 @@
   document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-app]'); if (tr && !e.target.closest('a,button')) go('#/hiring?app=' + tr.dataset.app); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-app]')) go('#/hiring?app=' + e.target.dataset.app); });
   on('hiRoleSave', async () => {
-    const body = {}; for (const k of ['title', 'shift', 'tz', 'pay', 'terms', 'equipment', 'about', 'minutes', 'expireDays']) body[k] = $('#hr-' + k).value;
+    const body = {}; for (const k of ['title', 'shift', 'tz', 'pay', 'terms', 'office', 'equipment', 'about', 'minutes', 'expireDays']) body[k] = $('#hr-' + k).value;
     await api('/api/hire/role', { method: 'PUT', body }); toast('Saved'); App.render();
   });
   on('hiAiAll', async (b) => { b.disabled = true; b.textContent = 'Scoring…'; const r = await api('/api/hire/ai-all', { method: 'POST' }); toast(r.failed ? `Scored ${r.done}. ${r.why}` : `Scored ${r.done}`, !!r.failed); App.render(); });
@@ -197,6 +197,22 @@ ${esc(b.text)}</p>`
       <table class="mini hibreak"><thead><tr><th>Part</th><th class="n">Weight</th><th>Score</th><th>What happened</th></tr></thead><tbody>${Object.keys(pl.weights).map((x) => `<tr><td>${esc(pl.parts[x])}</td><td class="n">${pl.weights[x]}%</td><td class="hiscore">${bar(r.parts[x])}</td><td class="small">${esc(says[x])}</td></tr>`).join('')}</tbody></table>
       <div class="hiacts"><button class="linkbtn" data-act="hiS2Again">Let them take it again</button></div>`;
   }
+  // the conversation with the applicant through the bot, and a box to write
+  const TEMPLATES = [
+    ['Interview', (n) => `Hello${n}! You did well in the tests and we would like to meet you for an interview in our office${P.role && P.role.office ? ` (${P.role.office})` : ''}. Which day and time this week suit you?`],
+    ['Missing something', (n) => `Hello${n}! Your application is not finished yet. Please open the link I sent you and complete the remaining tasks.`],
+    ['Not selected', (n) => `Hello${n}! Thank you for your time and for applying. After reviewing all applications, we will not move forward with yours this time. We wish you good luck.`]
+  ];
+  function chatHtml() {
+    if (!A.chat) return '';
+    const first = A.contact.name ? ' ' + A.contact.name.split(' ')[0] : '';
+    const who = (m) => (m.dir === 'in' ? esc(A.contact.name || 'Applicant') : m.dir === 'out' ? esc(m.by_name || 'You') : 'Bot');
+    return `<section class="card" id="hi-chat"><h3>Telegram chat</h3><p class="hint lead">Messages go to the applicant from the bot. What they write back appears here, and you get a notice.</p>
+      ${A.messages.length ? `<div class="hichat">${A.messages.map((m) => `<div class="him him-${m.dir}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div><p>${esc(m.text)}</p></div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>'}
+      <div class="hitpl">${TEMPLATES.map((t, i) => `<button type="button" class="linkbtn" data-act="hiTpl" data-i="${i}">${t[0]}</button>`).join('')}</div>
+      <textarea id="hi-msg" rows="3" maxlength="3500" placeholder="Write to ${esc(A.contact.name || 'the applicant')}" aria-label="Message to the applicant"></textarea>
+      <div class="hiacts"><button class="btn primary" data-act="hiSend">Send through the bot</button></div></section>`;
+  }
   function appHtml() {
     const a = A, s = a.score, t = P.tasks; const sub = !!a.submittedAt;
     const finalist = ['Shortlisted', 'Interview', 'Hired'].includes(a.status); const iv = a.interview || {}; const ivItems = iv.items || {};
@@ -209,6 +225,7 @@ ${esc(b.text)}</p>`
         <div class="hitotal ${scoreCls(s.total)}"><b>${s.total === null ? '–' : s.total}</b><span>${s.total === null ? (sub ? 'not scored yet' : 'no score yet') : 'of 100'}</span></div>
         <div class="acts"><label class="fld">Status<select data-ch="hiSetStatus">${P.statuses.map((x) => `<option${x === a.status ? ' selected' : ''}${(!sub && !['In progress', 'Not selected'].includes(x)) || (sub && x === 'In progress') ? ' disabled' : ''}>${x}</option>`).join('')}</select></label></div></div></section>
       ${info.length || a.intake || a.certificate ? `<section class="card"><h3>Background</h3><p class="hint lead">Asked for you to read. These answers are not part of any score, and they do not move anyone up or down the list.</p>${a.intake ? `<div class="hians"><span>Registered through the Telegram bot</span><p>${esc([a.intake.username ? '@' + a.intake.username : '', a.intake.phone].filter(Boolean).join(' · ') || 'Yes')}</p></div>` : ''}${info.map((f) => answer(f.label, a.contact[f.key])).join('')}${a.certificate ? `<div class="hians"><span>IELTS certificate</span><p><a href="/api/hire/apps/${a.id}/certificate" target="_blank" rel="noopener">Open the certificate</a> <span class="small mut">${esc(a.certificate.name)}</span></p></div>` : ''}</section>` : ''}
+      ${chatHtml()}
       ${a.ai && a.ai.demo ? '<div class="hiwarn">Demo applicant: these AI marks were written by hand for the demo, not by the AI.</div>' : ''}
       ${s.below && s.below.length ? `<div class="hiwarn">Below the minimum of ${Object.values(P.minimum)[0]} for ${esc(s.below.map((k) => P.cats[k].toLowerCase()).join(' and '))}. Whatever the total says, check this before moving the applicant on.</div>` : ''}
       ${a.ai && a.ai.invented ? `<div class="hiwarn">The AI found something stated as fact that the applicant was not given: ${esc(a.ai.invented)} Ask about it in the interview.</div>` : ''}
@@ -239,9 +256,11 @@ ${esc(b.text)}</p>`
     if (!live()) return; A = r.app; P = r;
     document.title = `${A.contact.name || A.ref} · Dispatcher hiring`;
     view.innerHTML = header('hiring') + `<main class="hiring" id="hi-app">${appHtml()}</main>`;
+    if (A.messages && A.messages.some((m) => m.dir === 'in' && !m.read_at)) api(`/api/hire/apps/${A.id}/read`, { method: 'POST' }).catch(() => {});
+    const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight;
   }
   // redraw one applicant without losing the place on the page or a note being typed
-  function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; window.scrollTo(0, y); }
+  function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; const msg = $('#hi-msg') ? $('#hi-msg').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; if ($('#hi-msg')) $('#hi-msg').value = msg; const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; window.scrollTo(0, y); }
   const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);
   on('hiMark', async (b) => { await patch({ scores: { [b.dataset.k]: b.dataset.v === '' ? null : +b.dataset.v } }); });
   onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); toast(`Status: ${el.value}`); });
@@ -251,6 +270,13 @@ ${esc(b.text)}</p>`
   on('hiS2Again', async (b) => {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'This erases the result. Click again'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Let them take it again'; } }, 4000); return; }
     await patch({ stage2Again: true }); toast('The computer test is open again');
+  });
+  on('hiTpl', (b) => { const el = $('#hi-msg'); el.value = TEMPLATES[+b.dataset.i][1](A.contact.name ? ' ' + A.contact.name.split(' ')[0] : ''); el.focus(); });
+  on('hiSend', async (b) => {
+    const text = $('#hi-msg').value.trim(); if (!text) return toast('Write the message first', true);
+    b.disabled = true; b.textContent = 'Sending…';
+    try { const r = await api(`/api/hire/apps/${A.id}/messages`, { method: 'POST', body: { text } }); $('#hi-msg').value = ''; redrawApp(r.app); toast('Sent'); }
+    catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Send through the bot'; }
   });
   on('hiNote', async () => { const text = $('#hi-note').value.trim(); if (!text) return toast('Write the note first', true); const r = await api(`/api/hire/apps/${A.id}/notes`, { method: 'POST', body: { text } }); $('#hi-note').value = ''; redrawApp(r.app); toast('Note added'); });
   on('hiAi', async (b) => { b.disabled = true; b.textContent = 'The AI is reading…'; try { redrawApp((await api(`/api/hire/apps/${A.id}/ai`, { method: 'POST' })).app); toast('Scored'); } catch (e) { toast(e.message, true); App.render(); } });

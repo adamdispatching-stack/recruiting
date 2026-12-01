@@ -707,6 +707,11 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS hire_tg (
       tg_id BIGINT PRIMARY KEY, chat_id BIGINT NOT NULL, step TEXT NOT NULL DEFAULT 'name', data JSONB NOT NULL DEFAULT '{}',
       invite_id INT REFERENCES hire_invites(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the conversation with an applicant through the bot: out (the recruiter), in (the applicant), bot (automatic)
+    CREATE TABLE IF NOT EXISTS hire_msgs (
+      id SERIAL PRIMARY KEY, app_id INT NOT NULL REFERENCES hire_apps(id) ON DELETE CASCADE, dir TEXT NOT NULL, text TEXT NOT NULL,
+      by_name TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), read_at TIMESTAMPTZ);
+    CREATE INDEX IF NOT EXISTS hire_msgs_app ON hire_msgs (app_id, id);
     -- the IELTS certificate a candidate sent to the bot
     CREATE TABLE IF NOT EXISTS hire_files (
       app_id INT PRIMARY KEY REFERENCES hire_apps(id) ON DELETE CASCADE, name TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL, data BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
@@ -892,6 +897,7 @@ const DEFAULTS = {
   hire: { title: 'Dispatcher / Fleet Support', minutes: 30, expireDays: 7,
     shift: "Shift 1: 5:00 PM to 2:00 AM\nShift 2: 1:00 AM to 10:00 AM\nShift 3: 9:00 AM to 5:00 PM", tz: "Tashkent time",
     equipment: "You work in our office. We provide the computer and everything else you need.",
+    office: 'Korzinka Labzak, Tashkent',
     pay: "Probation: 1 month\n1st month after probation: $150\n2nd month: $250\n3rd month: $350\nAfter 3 months: + 0.25% on top\nYour pay grows with the loads you book and with how well you solve and prevent problems.",
     terms: "We put real time into training every new person, so we ask you to plan on staying with us for at least 6 months.\nIf someone leaves earlier than that, a $250 training fee applies.",
     about: "We started about 3 years ago with 2 trucks, offering dispatch services. Today we manage 30+ trucks and work with 13 companies, each with its own Amazon load board, email and phone system. Some companies run 1 truck, others up to 8.\n\nWe mainly run local, short loads on the East Coast. Drivers usually complete 3 to 4 loads per day. Loads are booked in advance, and drivers must meet pickup and delivery times exactly: even a one-minute delay is a problem.\n\nThis is more than a dispatch role. It also covers fleet support (breakdowns, roadside assistance, maintenance), driver relations (keeping drivers motivated and solving issues before they leave), operations across several companies, boards and trucks, and onboarding new drivers.\n\nWe may pay less at the start than some larger companies. In return you learn everything from A to Z: dispatch, fleet, driver management and operations. We train you, guide you and give you the opportunity to grow. We expect responsibility, initiative and full commitment.\n\nWe are looking for: strong communication skills, a quick learner with a proactive attitude, someone reliable who works well in a team." },
