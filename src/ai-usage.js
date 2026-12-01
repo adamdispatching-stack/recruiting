@@ -15,7 +15,7 @@ const PRICES = {
 const NAMES = {
   group_digest: 'Reading the driver groups', day_summary: 'Daily group summaries', driver_profile: 'Driver profiles for dispatchers', dispatcher_profile: 'Dispatcher profiles',
   reply_plan: 'Answering drivers in onboarding', onboarding_doc: 'Reading onboarding screenshots and reports', document_kind: 'Sorting documents (ELD groups)', call_prep: 'Call guide on a lead',
-  reply_decision: 'Indeed auto-reply', reply: 'Indeed reply drafts (side panel)', update_lessons: 'Auto-reply lessons'
+  hire_score: 'Scoring dispatcher applicants', reply_decision: 'Indeed auto-reply', reply: 'Indeed reply drafts (side panel)', update_lessons: 'Auto-reply lessons'
 };
 const prices = () => ({ ...PRICES, ...((db.settings || {}).aiPrices || {}) });
 const priceOf = (model) => { const p = prices(); return p[model] || p[Object.keys(p).find((k) => String(model || '').startsWith(k))] || null; };

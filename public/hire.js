@@ -1,0 +1,262 @@
+// Dispatcher hiring (admins only): invitations to send in Telegram, every application ranked by score, and one
+// applicant's answers with the AI's marks, your own marks, private notes and the interview scorecard. One page.
+(() => {
+  const { $, esc, view, S, api, toast, on, onChange, header, dialog, route, go, plural } = App;
+  const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
+  const ST = { 'In progress': 'prog', 'Needs review': 'review', Shortlisted: 'short', Interview: 'iv', Hired: 'hired', 'Not selected': 'no' };
+  const stBadge = (s) => `<span class="hist ${ST[s] || ''}">${esc(s)}</span>`;
+  const INV = { active: 'Not opened yet', 'in progress': 'In progress', submitted: 'Submitted', expired: 'Expired', revoked: 'Cancelled' };
+  const LV = ['Missing', 'Weak', 'Acceptable', 'Strong'];
+  const scoreCls = (n) => (n === null || n === undefined ? '' : n >= 75 ? 'hi' : n >= 50 ? 'mid' : 'lo');
+  const bar = (n) => (n === null || n === undefined ? '<span class="none">–</span>' : `<span class="hibar ${scoreCls(n)}" title="${n} of 100"><i style="width:${n}%"></i></span><b>${n}</b>`);
+  const copy = async (text, said) => {
+    try { await navigator.clipboard.writeText(text); } catch (e) { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    toast(said || 'Copied');
+  };
+  let D = null; // the page's data
+  const F = { q: '', status: '', sort: 'score', inv: '' }; // what the lists are filtered by
+
+  // ---------- the list of applications ----------
+  function appRows() {
+    const needle = F.q.trim().toLowerCase();
+    let list = D.apps.filter((a) => (!F.status || a.status === F.status) && (!needle || [a.name, a.telegram, a.city, a.label, a.ref].some((v) => String(v || '').toLowerCase().includes(needle))));
+    const t = (v) => (v ? new Date(v).getTime() : 0);
+    const low = (a) => (a.below && a.below.length ? 1 : 0);
+    if (F.sort === 'score') list = list.slice().sort((a, b) => (a.total === null) - (b.total === null) || low(a) - low(b) || (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total) || t(b.submittedAt) - t(a.submittedAt) || b.id - a.id);
+    else list = list.slice().sort((a, b) => t(b.submittedAt || b.savedAt) - t(a.submittedAt || a.savedAt));
+    return list;
+  }
+  function listHtml() {
+    const list = appRows(); const cats = Object.keys(D.cats);
+    // the rank counts scored applications only, among everyone (not only the rows the filter leaves)
+    const ranked = D.apps.filter((a) => a.total !== null).sort((a, b) => (a.below.length ? 1 : 0) - (b.below.length ? 1 : 0) || b.total - a.total || a.id - b.id).map((a) => a.id);
+    if (!D.apps.length) return '<p class="hint">No applications yet. Make an invitation, send the link in Telegram, and the application shows up here as soon as the person starts.</p>';
+    if (!list.length) return '<p class="hint">Nobody matches this search.</p>';
+    const row = (a) => { const rank = ranked.indexOf(a.id) + 1;
+      return `<tr data-app="${a.id}" tabindex="0"><td class="n">${rank ? `<b class="hirank${rank <= 3 ? ' top' : ''}">${rank}</b>` : ''}</td>
+        <td><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a><div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}${a.viaBot ? ' · via the bot' : ''}</div></td>
+        <td>${stBadge(a.status)}${a.closed ? '<div class="small mut">Invitation ended</div>' : ''}${a.below && a.below.length ? `<div class="small hilow">Below the minimum: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : ''}${a.invented ? '<div class="small hilow">Stated something not given</div>' : ''}</td>
+        <td class="hiscore">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
+        <td class="n">${a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">open</span>' : '<span class="none">–</span>'}</td>
+        ${cats.map((k) => `<td class="n">${a.cats && a.cats[k] !== null ? (a.below.includes(k) ? `<b class="hilow">${a.cats[k]}</b>` : a.cats[k]) : '<span class="none">–</span>'}</td>`).join('')}
+        <td class="small hisumc"><div class="hisum" title="${esc(a.summary || '')}">${esc(a.summary || (a.submittedAt ? '' : `Draft saved ${when(a.savedAt)}`))}</div></td>
+        <td class="small">${a.submittedAt ? esc(day(a.submittedAt)) : ''}${a.notes ? `<div class="mut">${plural(a.notes, 'note')}</div>` : ''}</td></tr>`; };
+    return `<div class="scroll"><table class="mini hitbl apps"><thead><tr><th class="n">#</th><th>Applicant</th><th>Status</th><th title="Stage 1, the phone test">Score</th><th class="n" title="Stage 2, the computer test (its own score, not part of the stage 1 score)">PC</th>
+      ${cats.map((k) => `<th class="n" title="${esc(D.cats[k])}, ${D.weights[k]}% of the score">${esc(D.short[k])}</th>`).join('')}
+      <th>What the AI saw</th><th>Sent</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
+  }
+  function invHtml() {
+    const list = D.invites.filter((i) => !F.inv || i.state === F.inv);
+    if (!D.invites.length) return '<p class="hint">No invitations yet.</p>';
+    if (!list.length) return '<p class="hint">No invitations in this state.</p>';
+    return `<div class="scroll"><table class="mini hitbl"><thead><tr><th>Label</th><th>State</th><th>Made</th><th>Open until</th><th></th></tr></thead><tbody>${list.map((i) => `<tr>
+      <td>${i.appId ? `<a class="nml" href="#/hiring?app=${i.appId}"><b>${esc(i.label || 'No label')}</b></a>` : `<b>${esc(i.label || 'No label')}</b>`}</td>
+      <td><span class="hinv ${i.state.replace(' ', '')}">${INV[i.state]}</span>${i.state === 'active' && i.openedAt ? '<div class="small mut">Link opened</div>' : ''}</td>
+      <td class="small">${esc(when(i.createdAt))}</td><td class="small">${esc(when(i.expiresAt))}</td>
+      <td class="hiacts">${i.state === 'submitted' ? '' : `<button class="linkbtn" data-act="hiExtend" data-id="${i.id}">${i.state === 'expired' || i.state === 'revoked' ? 'Open again for 3 days' : 'Add 3 days'}</button>`}
+        ${['active', 'in progress'].includes(i.state) ? `<button class="linkbtn red" data-act="hiRevoke" data-id="${i.id}">Cancel</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  const roleMissing = () => ['shift', 'tz', 'pay', 'equipment'].filter((k) => !D.role[k] || /^Example:/.test(D.role[k]));
+  function roleForm() {
+    const r = D.role; const f = (k, label, ph, wide) => `<label class="fld${wide ? ' wide' : ''}">${label}<input type="text" id="hr-${k}" value="${esc(r[k] || '')}" placeholder="${esc(ph)}" maxlength="300"></label>`;
+    const area = (k, label, rows, max) => `<label class="fld wide">${label}<textarea id="hr-${k}" rows="${rows}" maxlength="${max}">${esc(r[k] || '')}</textarea></label>`;
+    return `<div class="higrid">${f('title', 'Job title', 'Dispatcher / Fleet Support')}${f('tz', 'Time zone of the shifts', 'For example: Tashkent time')}
+      ${area('shift', 'Shifts, one per line (for example "Shift 1: 5:00 PM to 2:00 AM")', 3, 500)}${f('equipment', 'Where they work, and what they need', 'For example: in our office, we provide everything', true)}${area('pay', 'Pay, one step per line ("what: how much" shows as a row)', 6, 1000)}${area('terms', 'Good to know before they start (commitment, training fee)', 3, 1000)}${area('about', 'About the company and the role', 10, 4000)}
+      <label class="fld">Assessment time shown, minutes<input type="number" id="hr-minutes" min="5" max="60" value="${r.minutes}"></label>
+      <label class="fld">A new invitation stays open, days<input type="number" id="hr-expireDays" min="1" max="60" value="${D.expireDays}"></label></div>
+      <button class="btn primary" data-act="hiRoleSave">Save the job details</button> <a class="btn plain" href="/apply" target="_blank" rel="noopener">See the code-entry page</a>`;
+  }
+  async function viewHiring(params) {
+    if (S.me.role !== 'admin') return go('#/');
+    const appId = +(params.get('app') || 0);
+    if (appId) return viewApp(appId);
+    const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
+    document.title = 'Dispatcher hiring · FleetHire';
+    const n = (s) => D.apps.filter((a) => a.status === s).length; const open = D.invites.filter((i) => i.state === 'active').length;
+    const waitingAi = D.apps.filter((a) => a.submittedAt && a.total === null).length;
+    const fig = (v, l, s) => `<button type="button" class="hifig${F.status === s && s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s || '')}"><b>${v}</b><span>${l}</span></button>`;
+    const miss = roleMissing();
+    view.innerHTML = header('hiring') + `<main class="hiring">
+      ${App.pageHead('Dispatcher hiring', 'Invite applicants in Telegram. Their answers are scored and ranked here; who moves on is your decision.', `<button class="btn primary lg" data-act="hiInvite">${App.plus} New invitation</button>`)}
+      <div class="hifigs">${fig(open, 'invitations not opened', '')}${D.statuses.map((s) => fig(n(s), s.toLowerCase(), s)).join('')}</div>
+      ${miss.length ? `<div class="hiwarn">Applicants do not see the ${miss.map((k) => ({ shift: 'shifts', tz: 'time zone', pay: 'pay', equipment: 'workplace' }[k])).join(', ')} yet. Fill them in under "The job, as applicants see it" before you send invitations.</div>` : ''}
+      ${!D.ai ? '<div class="hiwarn">The AI is off on this server (no ANTHROPIC_API_KEY), so new applications are not scored by it. The load sheet and the lookups are still checked, and you can mark the written answers yourself.</div>' : ''}
+      <section class="card"><h3>Let candidates register by themselves</h3>
+        ${D.bot.link && D.bot.open ? `<p class="hint lead">Share this one link anywhere (Indeed, Telegram, a job post). The bot asks for the name, phone, city, IELTS and their own rating of their spoken English, then gives each person their own link to the test. They show up below as soon as they finish the questions.</p>
+          <div class="himade"><div class="hilink">${esc(D.bot.link)}</div><div class="hiacts"><button class="btn primary sm" data-act="hiCopyBot">Copy the link</button><button class="linkbtn" data-act="hiBotOpen" data-v="0">Stop new registrations</button></div></div>`
+        : D.bot.link ? '<p class="hint lead">Registration through the bot is stopped. People who open the link are told that applications are closed.</p><div class="hiacts"><button class="btn primary sm" data-act="hiBotOpen" data-v="1">Open registration again</button></div>'
+          : `<p class="hint">${!D.bot.on ? 'The Telegram bot is off on this server (no TELEGRAM_BOT_TOKEN), so there is no link to share here.' : !D.bot.site ? 'The server does not know its own address. Set PUBLIC_URL (for example https://recruiting.up.railway.app) in the server variables, so the bot can send links to the test.' : 'The bot is starting. Reload this page in a moment.'}</p>`}</section>
+      <section class="card"><h3>Applications<span class="grow"></span>${waitingAi && D.ai ? `<button class="btn plain sm" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}</h3>
+        <div class="hifilters"><input type="search" id="hi-q" placeholder="Search name, Telegram, city, label" value="${esc(F.q)}" aria-label="Search applicants">
+          <select data-ch="hiStatus" aria-label="Status"><option value="">Every status</option>${D.statuses.map((s) => `<option${F.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
+          <div class="seg" role="group" aria-label="Order"><button type="button" class="${F.sort === 'score' ? 'on' : ''}" data-act="hiSort" data-v="score">Best score first</button><button type="button" class="${F.sort === 'new' ? 'on' : ''}" data-act="hiSort" data-v="new">Newest first</button></div></div>
+        <div id="hi-list">${listHtml()}</div>
+        <p class="hint foot">The score is ${Object.keys(D.weights).map((k) => `${D.weights[k]}% ${D.short[k].toLowerCase()}`).join(', ')}. ${Object.keys(D.minimum).map((k) => D.short[k]).join(' and ')} also have a minimum of ${Object.values(D.minimum)[0]}: anyone under it is listed after everyone who passes. Experience, self-rated English and word counts play no part. PC is the computer test of stage 2, which opens for an applicant when you set the status to Shortlisted.</p></section>
+      <section class="card"><h3>Invitations<span class="grow"></span><select data-ch="hiInvState" aria-label="Invitation state"><option value="">Every state</option>${Object.keys(INV).map((k) => `<option value="${k}"${F.inv === k ? ' selected' : ''}>${INV[k]}</option>`).join('')}</select></h3>
+        <div id="hi-inv">${invHtml()}</div></section>
+      <section class="card"><details class="hirole"${miss.length ? ' open' : ''}><summary><h3>The job, as applicants see it</h3></summary>${roleForm()}</details></section>
+    </main>`;
+    const qEl = $('#hi-q'); if (qEl) qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); };
+  }
+  on('hiCopyBot', () => copy(D.bot.link, 'Link copied. Share it with candidates'));
+  on('hiBotOpen', async (b) => { await api('/api/hire/role', { method: 'PUT', body: { ...D.role, expireDays: D.expireDays, botOpen: b.dataset.v === '1' } }); toast(b.dataset.v === '1' ? 'Registration is open' : 'Registration is stopped'); App.render(); });
+  on('hiFig', (b) => { F.status = F.status === b.dataset.s ? '' : b.dataset.s; App.render(); });
+  on('hiSort', (b) => { F.sort = b.dataset.v; App.render(); });
+  onChange('hiStatus', (el) => { F.status = el.value; App.render(); });
+  onChange('hiInvState', (el) => { F.inv = el.value; $('#hi-inv').innerHTML = invHtml(); });
+  document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-app]'); if (tr && !e.target.closest('a,button')) go('#/hiring?app=' + tr.dataset.app); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-app]')) go('#/hiring?app=' + e.target.dataset.app); });
+  on('hiRoleSave', async () => {
+    const body = {}; for (const k of ['title', 'shift', 'tz', 'pay', 'terms', 'equipment', 'about', 'minutes', 'expireDays']) body[k] = $('#hr-' + k).value;
+    await api('/api/hire/role', { method: 'PUT', body }); toast('Saved'); App.render();
+  });
+  on('hiAiAll', async (b) => { b.disabled = true; b.textContent = 'Scoring…'; const r = await api('/api/hire/ai-all', { method: 'POST' }); toast(r.failed ? `Scored ${r.done}. ${r.why}` : `Scored ${r.done}`, !!r.failed); App.render(); });
+
+  // ---------- invitations ----------
+  on('hiInvite', () => dialog(`<form class="dform" id="hi-new"><h2>New invitation</h2><p class="hint">One invitation is one link and one code, for one person.</p>
+    <label class="fld">Label, so you know who it is for<input type="text" id="hi-label" maxlength="80" placeholder="For example: Aziz, Telegram, Dec 1"></label>
+    <div class="grid2"><label class="fld">How many<input type="number" id="hi-count" min="1" max="50" value="1"></label><label class="fld">Open for, days<input type="number" id="hi-days" min="1" max="60" value="${D.expireDays}"></label></div>
+    <div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button><button class="btn primary">Make the invitation</button></div></form>`, (d) => {
+    d.querySelector('#hi-new').onsubmit = async (e) => {
+      e.preventDefault();
+      try { const r = await api('/api/hire/invites', { method: 'POST', body: { label: $('#hi-label').value, count: $('#hi-count').value, days: $('#hi-days').value } }); made(r.invites); }
+      catch (err) { toast(err.message, true); }
+    };
+  }));
+  const linkOf = (t) => `${location.origin}/apply#${t}`;
+  const tgText = (i) => `Hello! Here is your personal link to apply for the ${D.role.title} job. It takes about ${D.role.minutes} minutes and works on your phone:\n${linkOf(i.token)}\n\nIf the link does not open, go to ${location.origin}/apply and type this code: ${i.code}\nThe link is open until ${day(i.expiresAt)}. Your answers are saved as you type, so you can stop and come back.`;
+  let fresh = [];
+  function made(list) {
+    fresh = list;
+    dialog(`<div class="dform"><h2>${list.length > 1 ? `${list.length} invitations made` : 'Invitation made'}</h2>
+      <p class="hiwarn">Copy ${list.length > 1 ? 'them' : 'it'} now. For safety only a fingerprint is kept, so the link and the code cannot be shown again.</p>
+      ${list.map((i, k) => `<div class="himade">${i.label ? `<b>${esc(i.label)}</b>` : ''}<div class="hilink">${esc(linkOf(i.token))}</div><div>Code: <b class="hicode">${esc(i.code)}</b> · open until ${esc(when(i.expiresAt))}</div>
+        <div class="hiacts"><button class="btn primary sm" data-act="hiCopy" data-k="${k}" data-what="msg">Copy the Telegram message</button><button class="btn plain sm" data-act="hiCopy" data-k="${k}" data-what="link">Copy link</button><button class="btn plain sm" data-act="hiCopy" data-k="${k}" data-what="code">Copy code</button></div></div>`).join('')}
+      ${list.length > 1 ? '<div class="hiacts"><button class="btn plain" data-act="hiCopy" data-what="all">Copy all (label, link, code)</button></div>' : ''}
+      <div class="drow"><button type="button" class="btn primary" data-act="hiMadeDone">Done</button></div></div>`);
+  }
+  on('hiCopy', (b) => { const i = fresh[+b.dataset.k || 0]; const w = b.dataset.what;
+    if (w === 'all') return copy(fresh.map((x) => `${x.label}\t${linkOf(x.token)}\t${x.code}`).join('\n'), 'Copied all');
+    return copy(w === 'msg' ? tgText(i) : w === 'link' ? linkOf(i.token) : i.code, w === 'msg' ? 'Message copied. Paste it in Telegram' : w === 'link' ? 'Link copied' : 'Code copied'); });
+  on('hiMadeDone', () => { fresh = []; const d = $('#dlg'); if (d) d.close(); App.render(); });
+  on('hiExtend', async (b) => { await api(`/api/hire/invites/${b.dataset.id}/extend`, { method: 'POST', body: { days: 3 } }); toast('3 more days'); App.render(); });
+  on('hiRevoke', async (b) => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Cancel it? Click again'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Cancel'; } }, 4000); return; }
+    await api(`/api/hire/invites/${b.dataset.id}/revoke`, { method: 'POST' }); toast('Invitation cancelled'); App.render();
+  });
+
+  // ---------- one applicant ----------
+  let A = null, P = null; // the application, and the page's fixed parts (tasks, criteria, interview plan)
+  const mark = (s) => (s === 1 ? '<span class="hick ok">Right</span>' : s > 0 ? '<span class="hick part">Partly</span>' : '<span class="hick bad">Wrong</span>');
+  function crit(k) {
+    const c = P.criteria[k]; const ai = !c.manual && A.ai && A.ai.criteria[k]; const mine = A.mine[k]; const lv = A.score.level[k];
+    return `<div class="hicrit" data-k="${k}"><div class="hicrit-h"><b>${esc(c.label)}</b><span class="small mut">${esc(P.cats[c.cat])}</span></div>
+      ${ai ? `<p class="hiwhy"><b>AI: ${LV[ai.level]}.</b> ${esc(ai.why)}</p>` : `<p class="hiwhy mut">${c.manual ? 'Only you can mark this: listen to the recording. It counts in the score once you mark it.' : A.submittedAt ? 'The AI has not marked this yet.' : ''}</p>`}
+      <div class="hilv" role="group" aria-label="Your mark for ${esc(c.label)}">${LV.map((name, i) => `<button type="button" class="${lv === i ? 'on' : ''}${ai && ai.level === i ? ' ai' : ''}" data-act="hiMark" data-k="${k}" data-v="${i}" aria-pressed="${lv === i}">${name}</button>`).join('')}
+        ${Number.isInteger(mine) ? `<button type="button" class="linkbtn" data-act="hiMark" data-k="${k}" data-v="">${ai ? 'Back to the AI\'s mark' : 'Clear my mark'}</button><span class="small mut">Your mark</span>` : ai ? '<span class="small mut">AI\'s mark. Click another to change it</span>' : ''}</div>
+      <details class="higuide"><summary>What weak, acceptable and strong look like</summary><dl><dt>Weak</dt><dd>${esc(c.weak)}</dd><dt>Acceptable</dt><dd>${esc(c.acceptable)}</dd><dt>Strong</dt><dd>${esc(c.strong)}</dd></dl></details></div>`;
+  }
+  const answer = (label, text) => `<div class="hians"><span>${esc(label)}</span><p>${text && String(text).trim() ? esc(text) : '<span class="none">No answer</span>'}</p></div>`;
+  // what a task gave the applicant to read
+  const blk = (b) => (b.t === 'memo' ? `<p class="hipre"><b>${esc(b.title)} (shown once, for ${b.seconds} seconds)</b>
+${esc(b.text)}</p>` : b.t === 'msg' ? `<p class="hipre"><b>${esc(b.title)}</b>
+${esc(b.text)}</p>`
+    : `<p><b>${esc(b.title)}</b></p><ul>${b.items.map((x) => `<li>${esc(Array.isArray(x) ? `${x[0]} · ${x[1]}: ${x[2]}` : x)}</li>`).join('')}</ul>`);
+  // one task: what they were given, what the site checked, each written answer with its marks
+  function taskHtml(k, i, sub) {
+    const t = P.tasks[k], cs = A.score.checks.filter((c) => c.task === k), crits = Object.keys(P.criteria).filter((c) => P.criteria[c].task === k);
+    return `<section class="card"><h3>Task ${i + 1}: ${esc(t.title)}</h3><details class="higuide"><summary>What they were given</summary>${t.parts.map((p) => p.blocks.map(blk).join('')).join('')}</details>
+      ${cs.length ? `<div class="scroll"><table class="mini hifields"><thead><tr><th>Checked by the site</th><th>They entered</th><th>Expected</th><th></th></tr></thead><tbody>${cs.map((c) => `<tr><td>${esc(c.label)}<div class="small mut">${esc(P.cats[c.cat])}</div></td><td><b>${esc(c.got) || '<span class="none">Empty</span>'}</b>${c.note ? `<div class="small mut">${esc(c.note)}</div>` : ''}</td><td>${esc(c.want)}</td><td>${sub ? mark(c.score) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${t.fields.filter((f) => f.voice).map((f) => `<div class="hians"><span>${esc(f.label)}</span>${A.voice ? `<audio controls preload="none" src="/api/hire/apps/${A.id}/voice?t=${encodeURIComponent(A.voice.created_at)}"></audio><p class="small mut">${A.voice.seconds} seconds, recorded ${esc(when(A.voice.created_at))}</p>`
+        : `<p>${A.answers[k][f.key] === 'skipped' ? '<span class="hick bad">No recording</span> They said the microphone did not work on their device. Ask them for a Telegram voice message, or hear them in the interview.' : '<span class="none">No recording</span>'}</p>`}</div>` + (sub ? crits.filter((c) => P.criteria[c].field === f.key).map(crit).join('') : '')).join('')}
+      ${t.fields.filter((f) => f.long && !t.board).map((f) => answer(f.label, A.answers[k][f.key]) + (sub ? crits.filter((c) => P.criteria[c].field === f.key).map(crit).join('') : '')).join('')}</section>`;
+  }
+  const tg2 = () => `Hello${A.contact.name ? ' ' + A.contact.name.split(' ')[0] : ''}! You passed the first stage. Stage 2 is a short computer test, about ${P.stage2Plan.minutes} minutes. Open the same link I sent you before, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). It can be taken once, so start when you have quiet time. Or tell me if you prefer to take it in our office.`;
+  function stage2Html() {
+    const st = A.stage2State, r = A.stage2, pl = P.stage2Plan;
+    if (st === 'wait') return '<p class="hint">The computer test opens for this applicant when you set the status to Shortlisted (or Interview). They take it on the same link, on a computer, in the office or at home.</p>';
+    if (st === 'open') return `<p class="hint lead">Open, not taken yet. About ${pl.minutes} minutes on a computer: typing, copy and paste, mouse, comparing two lists, decisions by a rule with interruptions. The applicant uses the same link or code as before.</p>
+      <div class="hiacts">${A.intake && A.intake.tgId ? `<button class="btn primary sm" data-act="hiTell2">${A.intake.stage2Told ? 'Tell them again through the bot' : 'Tell them through the bot'}</button>` : ''}<button class="btn ${A.intake && A.intake.tgId ? 'plain' : 'primary'} sm" data-act="hiCopy2">Copy the Telegram message</button>${A.intake && A.intake.stage2Told ? `<span class="small mut">The bot told them ${esc(when(A.intake.stage2Told))}</span>` : ''}</div>`;
+    const f = r.facts, k = f.keyboard;
+    const says = {
+      keyboard: `${k.wordsPerMinute} words a minute, ${k.accuracy}% exact${k.triedToPaste ? ', tried to paste the text' : ''}. Copied ${k.copiedRight} of 3 values right${k.copySeconds !== null ? ` in ${k.copySeconds} s` : ''}, ${k.usedCtrlV ? 'with Ctrl+V' : k.usedPaste ? 'pasted from the mouse menu, not Ctrl+V' : 'typed by hand, no copy and paste'}.`,
+      mouse: `${f.mouse.hits} of ${f.mouse.of} targets${f.mouse.averageMs ? `, ${(f.mouse.averageMs / 1000).toFixed(2)} s each` : ''}, ${plural(f.mouse.misses, 'click')} beside.`,
+      attention: `Found ${f.attention.found} of ${f.attention.of} differences, ${f.attention.wrong} wrong${f.attention.seconds !== null ? `, in ${f.attention.seconds} s` : ''}.`,
+      decide: `${f.decide.right} of ${f.decide.of} right, ${f.decide.unanswered} out of time${f.decide.averageSeconds !== null ? `, ${f.decide.averageSeconds} s each` : ''}.`,
+      multi: `${f.multi.answeredInTime} of ${f.multi.of} driver messages answered in time.`
+    };
+    return `<div class="hi2top"><div class="hitotal ${scoreCls(r.total)}"><b>${r.total}</b><span>of 100</span></div>
+        <div><p class="small mut">Taken ${esc(when(r.at))}${r.screen && r.screen.w ? `, screen ${r.screen.w}×${r.screen.h}` : ''}</p>
+        <label class="fld">Where was it taken?<select data-ch="hiS2Where"><option value="">Not marked</option><option value="office"${r.where === 'office' ? ' selected' : ''}>In the office (someone watched)</option><option value="home"${r.where === 'home' ? ' selected' : ''}>At home</option></select></label></div></div>
+      ${r.below ? `<div class="hiwarn">Below the minimum of ${pl.minimum} for the computer test.</div>` : ''}
+      ${r.where !== 'office' ? '<p class="hint">A test taken at home is measured by the applicant\'s own browser. Treat it as a good signal, not proof; the office run is the one to trust.</p>' : ''}
+      ${r.screen && r.screen.starts > 1 ? `<div class="hiwarn">The test was started ${r.screen.starts} times on this computer before it was finished, so they may have seen the parts before.</div>` : ''}
+      ${r.tooFast && r.tooFast.length ? `<div class="hiwarn">Faster than a person can do by hand: ${esc(r.tooFast.join(', '))}. These numbers were probably not made with a keyboard and a mouse. Have the test taken again in the office.</div>` : ''}
+      ${r.screen && r.screen.touch ? '<p class="hint">The device has a touch screen. If the mouse result looks too good, ask how they did it.</p>' : ''}
+      <table class="mini hibreak"><thead><tr><th>Part</th><th class="n">Weight</th><th>Score</th><th>What happened</th></tr></thead><tbody>${Object.keys(pl.weights).map((x) => `<tr><td>${esc(pl.parts[x])}</td><td class="n">${pl.weights[x]}%</td><td class="hiscore">${bar(r.parts[x])}</td><td class="small">${esc(says[x])}</td></tr>`).join('')}</tbody></table>
+      <div class="hiacts"><button class="linkbtn" data-act="hiS2Again">Let them take it again</button></div>`;
+  }
+  function appHtml() {
+    const a = A, s = a.score, t = P.tasks; const sub = !!a.submittedAt;
+    const finalist = ['Shortlisted', 'Interview', 'Hired'].includes(a.status); const iv = a.interview || {}; const ivItems = iv.items || {};
+    const who = [a.contact.telegram, a.contact.email, a.contact.city].filter(Boolean);
+    const info = (P.contactFields || []).filter((f) => f.info && String(a.contact[f.key] || '').trim());
+    return `<a class="back" href="#/hiring">← All applications</a>
+      <section class="dhead"><div class="top"><div class="who"><h2>${esc(a.contact.name || 'No name yet')}</h2>
+          <div class="sub">${esc(who.join(' · ') || 'No contact details yet')}</div>
+          <div class="sub small">${esc(a.ref)}${a.label ? ` · invitation "${esc(a.label)}"` : ''} · ${sub ? `submitted ${esc(when(a.submittedAt))}, took about ${plural(a.minutes, 'minute')}` : `not submitted yet, draft saved ${esc(when(a.savedAt))}`}</div></div>
+        <div class="hitotal ${scoreCls(s.total)}"><b>${s.total === null ? '–' : s.total}</b><span>${s.total === null ? (sub ? 'not scored yet' : 'no score yet') : 'of 100'}</span></div>
+        <div class="acts"><label class="fld">Status<select data-ch="hiSetStatus">${P.statuses.map((x) => `<option${x === a.status ? ' selected' : ''}${(!sub && !['In progress', 'Not selected'].includes(x)) || (sub && x === 'In progress') ? ' disabled' : ''}>${x}</option>`).join('')}</select></label></div></div></section>
+      ${info.length || a.intake ? `<section class="card"><h3>Background</h3><p class="hint lead">Asked for you to read. These answers are not part of any score, and they do not move anyone up or down the list.</p>${a.intake ? `<div class="hians"><span>Registered through the Telegram bot</span><p>${esc([a.intake.username ? '@' + a.intake.username : '', a.intake.phone].filter(Boolean).join(' · ') || 'Yes')}</p></div><div class="hians"><span>IELTS</span><p>${a.intake.ielts ? `Band ${esc(a.intake.ieltsScore)} (as they wrote it). ${a.certificate ? `<a href="/api/hire/apps/${a.id}/certificate" target="_blank" rel="noopener">Open the certificate</a>` : 'No certificate sent.'}` : 'No IELTS result'}</p></div><div class="hians"><span>Their own rating of their spoken English</span><p>${a.intake.speaking ? `${esc(a.intake.speaking)} of 10` : '<span class="none">No answer</span>'}</p></div>` : ''}${info.map((f) => answer(f.label, a.contact[f.key])).join('')}</section>` : ''}
+      ${a.ai && a.ai.demo ? '<div class="hiwarn">Demo applicant: these AI marks were written by hand for the demo, not by the AI.</div>' : ''}
+      ${s.below && s.below.length ? `<div class="hiwarn">Below the minimum of ${Object.values(P.minimum)[0]} for ${esc(s.below.map((k) => P.cats[k].toLowerCase()).join(' and '))}. Whatever the total says, check this before moving the applicant on.</div>` : ''}
+      ${a.ai && a.ai.invented ? `<div class="hiwarn">The AI found something stated as fact that the applicant was not given: ${esc(a.ai.invented)} Ask about it in the interview.</div>` : ''}
+      ${a.ai && a.ai.odd ? '<div class="hiwarn">The AI noticed that an answer tries to give instructions to whoever scores it instead of answering the task. Read the answers yourself.</div>' : ''}
+      ${sub ? `<h2 class="histage">Stage 1: phone test</h2><section class="card"><h3>Score<span class="grow"></span>${a.aiOn ? `<button class="btn plain sm" data-act="hiAi">${a.ai ? 'Have the AI read it again' : 'Score with AI'}</button>` : ''}</h3>
+        ${a.aiError ? `<p class="hiwarn">The AI could not score this application: ${esc(a.aiError)}</p>` : ''}
+        ${a.ai && a.ai.summary ? `<p class="hisummary">${esc(a.ai.summary)}</p>` : ''}${a.ai && a.ai.concerns ? `<p class="hint"><b>To check in the interview:</b> ${esc(a.ai.concerns)}</p>` : ''}
+        <table class="mini hibreak"><thead><tr><th>Part</th><th class="n">Weight</th><th>Score</th></tr></thead><tbody>${Object.keys(P.weights).map((k) => `<tr><td>${esc(P.cats[k])}</td><td class="n">${P.weights[k]}%</td><td class="hiscore">${s.cats[k] === null ? '<span class="small mut">waits for a mark below</span>' : bar(s.cats[k])}${s.below.includes(k) ? ' <span class="hick bad">Below the minimum</span>' : ''}</td></tr>`).join('')}</tbody></table>
+        <p class="hint foot">The load sheet, the lookups and the memory questions are checked by the site. The written answers are marked by the AI; a mark you set yourself replaces the AI's. Spoken English is yours to mark after listening. The decision is yours.</p></section>` : '<div class="hiwarn">This application is still being written. Nothing is scored until it is submitted.</div>'}
+      ${Object.keys(t).map((k, i) => taskHtml(k, i, sub)).join('')}
+      ${sub ? `<h2 class="histage">Stage 2: computer test</h2><section class="card"><h3>Keyboard, mouse, attention, decisions</h3>${stage2Html()}</section>` : ''}
+      <h2 class="histage">Stage 3: face-to-face interview</h2>
+      <section class="card"><h3>Live interview scorecard</h3>
+        ${finalist ? `<p class="hint lead">Every finalist gets the same scenario and the same twist. Read them out as written.</p>
+          <div class="hiscn"><b>Scenario</b><p>${esc(P.interviewPlan.scenario)}</p><b>The twist, halfway through</b><p>${esc(P.interviewPlan.twist)}</p></div>
+          ${P.interviewPlan.items.map((it) => { const x = ivItems[it.key] || {}; return `<div class="hiiv" data-k="${it.key}"><label class="fld">${esc(it.label)}<textarea rows="2" maxlength="1500" data-iv="${it.key}">${esc(x.notes || '')}</textarea></label>
+            <div class="hilv" role="group" aria-label="${esc(it.label)}">${[1, 2, 3].map((v) => `<button type="button" class="${x.level === v ? 'on' : ''}" data-act="hiIvLevel" data-v="${v}" aria-pressed="${x.level === v}">${LV[v]}</button>`).join('')}</div></div>`; }).join('')}
+          <label class="fld">Overall impression<textarea rows="2" maxlength="1500" id="hi-iv-overall">${esc(iv.overall || '')}</textarea></label>
+          <div class="hiacts"><button class="btn primary" data-act="hiIvSave">Save the scorecard</button>${iv.at ? `<span class="small mut">Saved ${esc(when(iv.at))} by ${esc(iv.by || '')}</span>` : ''}</div>`
+        : '<p class="hint">Set the status to Shortlisted or Interview to open the scorecard for this applicant.</p>'}</section>
+      <section class="card"><h3>Private notes</h3><p class="hint lead">Only admins see these. The applicant never does.</p>
+        ${a.notes.length ? `<ul class="hinotes">${a.notes.map((n) => `<li><p>${esc(n.text)}</p><span class="small mut">${esc(n.by)} · ${esc(when(n.at))}</span></li>`).join('')}</ul>` : ''}
+        <textarea id="hi-note" rows="3" maxlength="2000" placeholder="Write a note" aria-label="New note"></textarea><div class="hiacts"><button class="btn primary" data-act="hiNote">Add note</button></div></section>`;
+  }
+  async function viewApp(id) {
+    const live = App.drawing(); let r;
+    try { r = await api('/api/hire/apps/' + id); } catch (e) { if (live()) view.innerHTML = header('hiring') + `<main class="hiring"><a class="back" href="#/hiring">← All applications</a><div class="empty"><p>${esc(e.message)}</p></div></main>`; return; }
+    if (!live()) return; A = r.app; P = r;
+    document.title = `${A.contact.name || A.ref} · Dispatcher hiring`;
+    view.innerHTML = header('hiring') + `<main class="hiring" id="hi-app">${appHtml()}</main>`;
+  }
+  // redraw one applicant without losing the place on the page or a note being typed
+  function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; window.scrollTo(0, y); }
+  const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);
+  on('hiMark', async (b) => { await patch({ scores: { [b.dataset.k]: b.dataset.v === '' ? null : +b.dataset.v } }); });
+  onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); toast(`Status: ${el.value}`); });
+  onChange('hiS2Where', async (el) => { await patch({ stage2Where: el.value }); toast('Saved'); });
+  on('hiTell2', async (b) => { b.disabled = true; try { redrawApp((await api(`/api/hire/apps/${A.id}/tg-stage2`, { method: 'POST' })).app); toast('The bot wrote to them'); } catch (e) { toast(e.message, true); b.disabled = false; } });
+  on('hiCopy2', () => copy(tg2(), 'Message copied. Paste it in Telegram'));
+  on('hiS2Again', async (b) => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'This erases the result. Click again'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Let them take it again'; } }, 4000); return; }
+    await patch({ stage2Again: true }); toast('The computer test is open again');
+  });
+  on('hiNote', async () => { const text = $('#hi-note').value.trim(); if (!text) return toast('Write the note first', true); const r = await api(`/api/hire/apps/${A.id}/notes`, { method: 'POST', body: { text } }); $('#hi-note').value = ''; redrawApp(r.app); toast('Note added'); });
+  on('hiAi', async (b) => { b.disabled = true; b.textContent = 'The AI is reading…'; try { redrawApp((await api(`/api/hire/apps/${A.id}/ai`, { method: 'POST' })).app); toast('Scored'); } catch (e) { toast(e.message, true); App.render(); } });
+  const ivRead = () => { const items = {}; document.querySelectorAll('.hiiv').forEach((el) => { const on1 = el.querySelector('.hilv .on'); items[el.dataset.k] = { notes: el.querySelector('textarea').value, level: on1 ? +on1.dataset.v : null }; }); return { items, overall: $('#hi-iv-overall').value }; };
+  on('hiIvLevel', (b) => { const was = b.classList.contains('on'); b.parentElement.querySelectorAll('button').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); if (!was) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } });
+  on('hiIvSave', async () => { await patch({ interview: ivRead() }); toast('Scorecard saved'); });
+
+  route(/^#\/hiring$/, (params) => viewHiring(params));
+})();

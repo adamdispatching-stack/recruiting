@@ -443,6 +443,7 @@ async function handleUpdate(u) {
       if (cq.data.startsWith('reg:')) answer = await registerButton(cq, who);
       else if (cq.data.startsWith('regm:')) answer = await modeButton(cq, who);
       else if (cq.data.startsWith('regc:')) { if (!isStaff(who)) answer = 'Only our team can choose this.'; else { const [, cid, md] = cq.data.split(':'); await dropButtons(cq.message.chat.id, cq.message.message_id); if (String(cid) === String(cq.message.chat.id) && await setChatMode(cq.message.chat.id, md, who.name, who)) answer = CMODES[md] + ' ✓'; } }
+      else if (cq.data.startsWith('hj:')) answer = await require('./hire').onButton(cq);
       else if (cq.data.startsWith('desk:')) answer = await require('./desk').onButton(cq, who);
       else if (cq.data.startsWith('jr:')) answer = await require('./journey').onButton(cq, who);
       else if (cq.data.startsWith('regk:')) { if (!isStaff(who)) answer = 'Only our team can register a group.'; else { await dropButtons(cq.message.chat.id, cq.message.message_id); await register({ chat: cq.message.chat, message_id: cq.message.message_id }, cq.data.split(':')[1], who); answer = 'OK'; } }
@@ -471,6 +472,7 @@ async function handleUpdate(u) {
     const s4 = /^\/start\s+s4_(\S+)/.exec(m.text || '');
     if (s4) return require('./mvr').privateStart(m, s4[1]);
     if (m.text && await require('./mvr').privateMessage(m)) return; // the last 4 of the SSN: never saved as a message
+    if (await require('./hire').privateMessage(m, m.from ? await person(m.from) : null)) return; // a dispatcher candidate registering: their details go to the application, not to the chat history
     // kept, so the Chrome extension (same bot) can read your replies to its alerts through the website
     if (m.text) await saveMessage(m);
     const pc = /^\/(\w+)(?:@\w+)?\s*(.*)$/s.exec(m.text || ''); const me = m.from ? await person(m.from) : null;

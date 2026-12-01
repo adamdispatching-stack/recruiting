@@ -667,6 +667,54 @@ async function migrate() {
         AND (SELECT count(*) FROM drivers d2 WHERE d2.status = 'Hired' AND d2.left_on IS NULL AND lower(trim(d2.name)) = lower(trim(t.driver_name))) = 1
         AND (SELECT count(*) FROM trucks t2 WHERE t2.driver_id IS NULL AND lower(trim(t2.driver_name)) = lower(trim(t.driver_name))) = 1;
   `);
+  // Hiring trainee dispatchers (src/api-hire.js). An invitation is one link and one code for one applicant: only
+  // their hashes are kept. One application per invitation; submitted_at set means it is locked for good.
+  await q(`
+    CREATE TABLE IF NOT EXISTS hire_invites (
+      id SERIAL PRIMARY KEY,
+      label TEXT NOT NULL DEFAULT '',
+      token_hash TEXT UNIQUE NOT NULL,
+      code_hash TEXT UNIQUE NOT NULL,
+      created_by INT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked_at TIMESTAMPTZ,
+      opened_at TIMESTAMPTZ
+    );
+    CREATE TABLE IF NOT EXISTS hire_apps (
+      id SERIAL PRIMARY KEY,
+      invite_id INT UNIQUE NOT NULL REFERENCES hire_invites(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'In progress',
+      contact JSONB NOT NULL DEFAULT '{}',
+      answers JSONB NOT NULL DEFAULT '{}',
+      started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      saved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      submitted_at TIMESTAMPTZ,
+      auto JSONB,
+      ai JSONB,
+      ai_error TEXT,
+      scores JSONB NOT NULL DEFAULT '{}',
+      notes JSONB NOT NULL DEFAULT '[]',
+      interview JSONB NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX IF NOT EXISTS hire_apps_status ON hire_apps (status);
+    -- stage 2, the computer test: the raw results as the page measured them, when, and where it was taken (office or home)
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2 JSONB;
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_at TIMESTAMPTZ;
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_where TEXT;
+    -- candidates who registered with the Telegram bot: where they are in the questions, and their invitation
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS intake JSONB;
+    CREATE TABLE IF NOT EXISTS hire_tg (
+      tg_id BIGINT PRIMARY KEY, chat_id BIGINT NOT NULL, step TEXT NOT NULL DEFAULT 'name', data JSONB NOT NULL DEFAULT '{}',
+      invite_id INT REFERENCES hire_invites(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the IELTS certificate a candidate sent to the bot
+    CREATE TABLE IF NOT EXISTS hire_files (
+      app_id INT PRIMARY KEY REFERENCES hire_apps(id) ON DELETE CASCADE, name TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL, data BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the voice message of stage 1 (one short recording per application)
+    CREATE TABLE IF NOT EXISTS hire_voice (
+      app_id INT PRIMARY KEY REFERENCES hire_apps(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL, seconds INT, data BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  `);
   // One-time clean-up of rows from before this version. It must never run again: later, a lead added by hand
   // (say from Facebook) can also pick up an Indeed account, and must keep its own source.
   const ran = (await q(`SELECT value FROM settings WHERE key = 'upgrades'`)).rows[0];
@@ -839,6 +887,14 @@ const DEFAULTS = {
       'A new MC can lease on under ours. Amazon runs its own background check through the Relay invite.'
     ]
   },
+  // the trainee dispatcher job, as applicants see it before they start (Dispatcher hiring page). Empty lines are not shown.
+  // the dispatcher job as applicants see it (from the company's offer letter; all of it can be changed on the Dispatcher hiring page)
+  hire: { title: 'Dispatcher / Fleet Support', minutes: 30, expireDays: 7,
+    shift: "Shift 1: 5:00 PM to 2:00 AM\nShift 2: 1:00 AM to 10:00 AM\nShift 3: 9:00 AM to 5:00 PM", tz: "Tashkent time",
+    equipment: "You work in our office. We provide the computer and everything else you need.",
+    pay: "Probation: 1 month\n1st month after probation: $150\n2nd month: $250\n3rd month: $350\nAfter 3 months: + 0.25% on top\nYour pay grows with the loads you book and with how well you solve and prevent problems.",
+    terms: "We put real time into training every new person, so we ask you to plan on staying with us for at least 6 months.\nIf someone leaves earlier than that, a $250 training fee applies.",
+    about: "We started about 3 years ago with 2 trucks, offering dispatch services. Today we manage 30+ trucks and work with 13 companies, each with its own Amazon load board, email and phone system. Some companies run 1 truck, others up to 8.\n\nWe mainly run local, short loads on the East Coast. Drivers usually complete 3 to 4 loads per day. Loads are booked in advance, and drivers must meet pickup and delivery times exactly: even a one-minute delay is a problem.\n\nThis is more than a dispatch role. It also covers fleet support (breakdowns, roadside assistance, maintenance), driver relations (keeping drivers motivated and solving issues before they leave), operations across several companies, boards and trucks, and onboarding new drivers.\n\nWe may pay less at the start than some larger companies. In return you learn everything from A to Z: dispatch, fleet, driver management and operations. We train you, guide you and give you the opportunity to grow. We expect responsibility, initiative and full commitment.\n\nWe are looking for: strong communication skills, a quick learner with a proactive attitude, someone reliable who works well in a team." },
   hours: { week: [null, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, null], minMinutes: 30, grace: 15, idleMinutes: 15, idleAlert: 60 }
 };
 const settings = { ...DEFAULTS };
