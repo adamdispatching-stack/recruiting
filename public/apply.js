@@ -122,7 +122,10 @@
       <div class="apcard"><h3>Good to know</h3><ul class="aplist"><li>Your answers are saved as you type. You can close this page and open the same link again to continue.</li><li>Every rule you need is given in the tasks. Use your own words: we want to see how you think, not perfect English.</li><li>You may use Google Maps or a search engine where a task says so. Write the answers yourself.</li><li>You can change your answers until you submit, except one that the page tells you about. After you submit the application is locked.</li>
         <li>This invitation is open until ${esc(dateOf(S.d.expiresAt))}${left <= 2 ? ` (${left <= 1 ? 'about a day' : '2 days'} left)` : ''}.</li></ul></div>`;
   }
-  const viewContact = () => `<p class="step">Step 1 of ${LAST()}</p><h2>Your details</h2><p>So the recruiter can reach you.</p><div class="apcard">${S.d.contactFields.map((f) => field('contact', f, S.contact[f.key])).join('')}</div>`;
+  const certHtml = () => `<div class="apcard" id="certbox"><div class="apfld"><span>IELTS certificate (optional)</span>
+    ${S.cert ? `<div class="apnote">Sent: ${esc(S.cert.name)}</div>` : ''}${S.certMsg ? `<div class="apwarn" role="alert">${esc(S.certMsg)}</div>` : ''}
+    <input type="file" id="cert" accept="application/pdf,image/jpeg,image/png"><small>${S.certBusy ? 'Sending…' : 'Only if you have one. A PDF or a photo, up to 5 MB.' + (S.cert ? ' Sending another replaces it.' : '')}</small></div></div>`;
+  const viewContact = () => `<p class="step">Step 1 of ${LAST()}</p><h2>Your details</h2><p>So the recruiter can reach you.</p><div class="apcard">${S.d.contactFields.map((f) => field('contact', f, S.contact[f.key])).join('')}</div>${certHtml()}`;
   // what a task gives to read: a message, a list of facts, or a chat
   const memoSeen = '<div class="apnote">You have read the call. It is not shown again. Continue to the next task.</div>';
   const block = (b, k) => (b.t === 'memo' ? (S.answers[k].seen ? memoSeen : `<div class="apcard apmemo" id="memo"><h3>${esc(b.title)}</h3><p>Press the button when you are ready. The text stays for ${b.seconds} seconds.</p><button class="btn primary" data-memo="${k}">Show the call</button></div>`)
@@ -144,7 +147,7 @@
     const block2 = (title, step, rows, fixed) => `<div class="rev"><div class="rhd">${esc(title)}${fixed ? '' : `<button data-step="${step}">Change</button>`}</div><dl>${rows.map(([l, v, opt]) => `<dt>${esc(l)}</dt>${opt && !String(v || '').trim() ? '<dd>Left empty</dd>' : dd(v)}`).join('')}</dl></div>`;
     return `<p class="step">Step ${LAST()} of ${LAST()}</p><h2>Check your answers</h2><p>Read everything once more. After you submit, you cannot change it.</p>
       ${S.gaps.length ? `<div class="apwarn" role="alert">Still missing: ${esc(S.gaps.join('; '))}</div>` : ''}
-      ${block2('Your details', 1, S.d.contactFields.map((f) => [f.label.replace(' (optional)', ''), S.contact[f.key] || (f.need ? '' : 'Not given')]))}
+      ${block2('Your details', 1, S.d.contactFields.map((f) => [f.label.replace(' (optional)', ''), S.contact[f.key] || (f.need ? '' : 'Not given')]).concat([['IELTS certificate', S.cert ? S.cert.name : 'Not sent']]))}
       ${S.d.taskKeys.map((k, i) => block2(`Task ${i + 1}: ${S.d.tasks[k].title}`, i + 2, S.d.tasks[k].fields.filter((f) => !f.hidden).map((f) => [f.label, f.voice ? ({ recorded: 'Recorded', skipped: 'Could not record on this device' }[S.answers[k][f.key]] || '') : S.answers[k][f.key], f.optional]), fixedTask(i) || S.d.tasks[k].fields.every((f) => f.hidden))).join('')}
       ${S.confirm ? '<div class="apnote" role="alert">Submit now? You will not be able to change your answers afterwards.</div>' : ''}`;
   }
@@ -180,6 +183,18 @@
     const el = e.target; if (!el.dataset || !el.dataset.g) return;
     if (el.dataset.g === 'contact') S.contact[el.dataset.k] = el.value; else S.answers[el.dataset.g][el.dataset.k] = el.value;
     S.gaps = []; touched();
+  });
+  // the certificate: sent as soon as it is picked
+  root.addEventListener('change', async (e) => {
+    const inp = e.target; if (inp.id !== 'cert' || !inp.files || !inp.files[0]) return;
+    const f = inp.files[0]; const redraw = () => { const box = document.getElementById('certbox'); if (box) box.outerHTML = certHtml(); };
+    S.certMsg = ''; if (f.size > 5 * 1024 * 1024) { S.certMsg = 'That file is too big. The limit is 5 MB.'; return redraw(); }
+    S.certBusy = true; redraw();
+    try {
+      const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = no; fr.readAsDataURL(f); });
+      const r = await post('/api/apply/certificate', { key: S.key, name: f.name, data }); S.cert = { name: r.name };
+    } catch (err) { S.certBusy = false; if (err.status === 409 || err.status === 410) return locked(err); S.certMsg = err.message; }
+    S.certBusy = false; redraw();
   });
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -226,7 +241,7 @@
     try {
       const d = await post('/api/apply/open', { key });
       S.key = key; S.d = d; S.error = '';
-      if (!d.submitted) { S.contact = d.contact; S.answers = d.answers; S.savedAt = d.savedAt; S.step = 0; }
+      if (!d.submitted) { S.contact = d.contact; S.answers = d.answers; S.savedAt = d.savedAt; S.step = 0; S.cert = d.certificate || null; }
     } catch (e) { S.d = null; S.error = e.message; }
     draw();
   }

@@ -1,9 +1,8 @@
 // Dispatcher candidates register themselves with the bot, in a private chat, and get their personal link to the
 // test, so the recruiter does not have to write to each one. The door is the link t.me/<bot>?start=job: only that
 // opens the questions, so drivers and staff who write to the bot are not asked anything.
-// The questions: name, phone, city, IELTS (score, and the certificate as a PDF or photo if they have one), and how
-// they rate their own spoken English. IELTS and the self-rating are shown to the recruiter and are never part of a
-// score. One registration per Telegram account. As everywhere, only the hashes of the link and the code are kept:
+// The bot asks two things only, the name and the phone number, and sends the link. Everything else (city, IELTS,
+// the certificate, their own rating of their English) is asked on the website. One registration per Telegram account. As everywhere, only the hashes of the link and the code are kept:
 // asking again makes a new link and the old one stops working.
 const crypto = require('crypto');
 const db = require('../db');
@@ -21,18 +20,9 @@ const START = /^\s*(?:\/start(?:@\w+)?\s+job|\/(?:job|apply)(?:@\w+)?|job|apply)
 
 const ASK = {
   name: 'What is your <b>full name</b>?',
-  phone: 'Your <b>phone number</b>, with the country code (for example +998 90 123 45 67)?',
-  city: 'Which <b>city and country</b> do you live in?',
-  ielts: 'Do you have an <b>IELTS</b> result?',
-  score: 'What is your overall IELTS band score? (for example 6.5)',
-  cert: 'Send your IELTS certificate here as a <b>PDF or a photo</b>. If you do not have it at hand, tap Skip.',
-  speak: 'How do you rate your own <b>spoken English</b>, from 1 (very weak) to 10 (fluent)?'
+  phone: 'Your <b>phone number</b>, with the country code (for example +998 90 123 45 67)?'
 };
-const BUTTONS = {
-  ielts: [[['Yes', 'hj:ielts:yes'], ['No', 'hj:ielts:no']]],
-  cert: [[['Skip', 'hj:cert:skip']]],
-  speak: [[1, 2, 3, 4, 5].map((n) => [String(n), 'hj:speak:' + n]), [6, 7, 8, 9, 10].map((n) => [String(n), 'hj:speak:' + n])]
-};
+const BUTTONS = {};
 const say = (chatId, html, buttons) => bot().send(chatId, html, buttons ? { buttons } : {});
 const ask = (chatId, step, before = '') => say(chatId, (before ? before + '\n\n' : '') + ASK[step], BUTTONS[step]);
 const row = async (tgId) => (await q(`SELECT * FROM hire_tg WHERE tg_id = $1`, [tgId])).rows[0];
@@ -52,9 +42,9 @@ async function begin(m) {
   if (r && r.step === 'done') return again(r, chatId);
   if (!open()) return say(chatId, 'Applications are closed right now. Thank you for your interest.');
   const title = esc(setting().title || 'Dispatcher / Fleet Support');
-  if (r) return ask(chatId, r.step, 'Let us continue your registration.');
+  if (r) return ASK[r.step] ? ask(chatId, r.step, 'Let us continue your registration.') : step(r, chatId, '', m);
   await q(`INSERT INTO hire_tg (tg_id, chat_id) VALUES ($1, $2) ON CONFLICT (tg_id) DO NOTHING`, [tgId, chatId]);
-  return ask(chatId, 'name', `Hello! This is the application for the <b>${title}</b> job. No experience is needed.\n\nA few short questions first, then you get your personal link to the test. To stop, send /cancel.`);
+  return ask(chatId, 'name', `Hello! This is the application for the <b>${title}</b> job. No experience is needed.\n\nTwo quick questions, then you get your personal link to the test.`);
 }
 
 // asked again after registering: the state of the application, or a fresh link while it is still open
@@ -71,15 +61,13 @@ async function again(r, chatId) {
   return say(chatId, linkText(token, code, i.expires_at, true));
 }
 
-// everything is answered: the invitation, the application with the details already in it, and the certificate
+// both answers are in: the invitation, and the application with the name and phone already in it
 async function finish(r, chatId, data) {
   const today = (await q(`SELECT count(*)::int n FROM hire_tg WHERE invite_id IS NOT NULL AND updated_at > now() - interval '1 day'`)).rows[0].n;
   if (today >= DAILY) return say(chatId, 'Too many people registered today. Please send /start job again tomorrow.');
-  let cert = null;
-  if (data.cert) { try { const buf = await bot().download(data.cert.id); if (data.cert.mime !== 'application/pdf' || buf.slice(0, 5).toString() === '%PDF-') cert = { ...data.cert, buf }; } catch (e) { console.error('hire certificate', e.message); } }
   const token = db.token(), code = api().newCode(); const days = +setting().expireDays || 7;
-  const contact = { name: data.name, telegram: [data.username ? '@' + data.username : '', data.phone].filter(Boolean).join(' · ').slice(0, 80), city: data.city };
-  const intake = { from: 'telegram', tgId: String(r.tg_id), username: data.username || '', phone: data.phone, ielts: data.ielts === 'yes', ieltsScore: data.ielts === 'yes' ? data.score : null, certificate: !!cert, speaking: data.speak };
+  const contact = { name: data.name, telegram: [data.username ? '@' + data.username : '', data.phone].filter(Boolean).join(' · ').slice(0, 80) };
+  const intake = { from: 'telegram', tgId: String(r.tg_id), username: data.username || '', phone: data.phone };
   const c = await db.pool.connect(); let inv = null;
   try {
     await c.query('BEGIN');
@@ -87,14 +75,13 @@ async function finish(r, chatId, data) {
     if (mine && !mine.invite_id) { // two taps on the last button make one registration
       inv = (await c.query(`INSERT INTO hire_invites (label, token_hash, code_hash, expires_at, opened_at) VALUES ($1, $2, $3, now() + make_interval(days => $4), NULL) RETURNING id, expires_at`,
         [('Telegram: ' + data.name).slice(0, 80), sha(token), api().hashCode(code), days])).rows[0];
-      const app = (await c.query(`INSERT INTO hire_apps (invite_id, contact, intake) VALUES ($1, $2::jsonb, $3::jsonb) RETURNING id`, [inv.id, JSON.stringify(contact), JSON.stringify(intake)])).rows[0];
-      if (cert) await c.query(`INSERT INTO hire_files (app_id, name, mime, data) VALUES ($1, $2, $3, $4)`, [app.id, cert.name, cert.mime, cert.buf]);
-      await c.query(`UPDATE hire_tg SET step = 'done', data = $2::jsonb, invite_id = $3, updated_at = now() WHERE tg_id = $1`, [r.tg_id, JSON.stringify({ ...data, cert: undefined, links: 1 }), inv.id]);
+      await c.query(`INSERT INTO hire_apps (invite_id, contact, intake) VALUES ($1, $2::jsonb, $3::jsonb)`, [inv.id, JSON.stringify(contact), JSON.stringify(intake)]);
+      await c.query(`UPDATE hire_tg SET step = 'done', data = $2::jsonb, invite_id = $3, updated_at = now() WHERE tg_id = $1`, [r.tg_id, JSON.stringify({ ...data, links: 1 }), inv.id]);
     }
     await c.query('COMMIT');
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
   if (!inv) return;
-  return say(chatId, (data.cert && !cert ? 'I could not read the certificate file, so it was not saved. You can show it at the interview.\n\n' : '') + linkText(token, code, inv.expires_at, false));
+  return say(chatId, linkText(token, code, inv.expires_at, false));
 }
 
 // one answer moves the registration one step on
@@ -107,37 +94,11 @@ async function step(r, chatId, value, m) {
   if (r.step === 'phone') {
     const digits = text.replace(/\D/g, '');
     if (digits.length < 7 || digits.length > 15) return ask(chatId, 'phone', 'That does not look like a phone number.');
-    d.phone = '+' + digits; await move(r.tg_id, 'city', d); return ask(chatId, 'city');
+    d.phone = '+' + digits; await move(r.tg_id, 'phone', d); return finish(r, chatId, d);
   }
-  if (r.step === 'city') {
-    if (text.length < 2 || text.length > 120) return ask(chatId, 'city', 'Please write the city and the country.');
-    d.city = text; await move(r.tg_id, 'ielts', d); return ask(chatId, 'ielts');
-  }
-  if (r.step === 'ielts') {
-    const v = /^y(es)?$/i.test(text) ? 'yes' : /^no?$/i.test(text) ? 'no' : '';
-    if (!v) return ask(chatId, 'ielts', 'Please tap Yes or No.');
-    d.ielts = v; await move(r.tg_id, v === 'yes' ? 'score' : 'speak', d); return ask(chatId, v === 'yes' ? 'score' : 'speak', v === 'no' ? 'No problem, IELTS is not required.' : '');
-  }
-  if (r.step === 'score') {
-    const n = Number(text.replace(',', '.'));
-    if (!(n >= 1 && n <= 9) || (n * 2) % 1 !== 0) return ask(chatId, 'score', 'IELTS band scores go from 1 to 9 in half steps.');
-    d.score = n; await move(r.tg_id, 'cert', d); return ask(chatId, 'cert');
-  }
-  if (r.step === 'cert') {
-    if (!/^skip$/i.test(text)) {
-      const doc = m && m.document, photo = m && m.photo && m.photo[m.photo.length - 1];
-      const mime = doc ? String(doc.mime_type || '').toLowerCase() : photo ? 'image/jpeg' : '';
-      if (!['application/pdf', 'image/jpeg', 'image/png'].includes(mime)) return ask(chatId, 'cert', 'Please send the certificate as a PDF or a photo, or tap Skip.');
-      if (((doc || photo).file_size || 0) > 10 * 1024 * 1024) return ask(chatId, 'cert', 'That file is too big (the limit is 10 MB).');
-      d.cert = { id: (doc || photo).file_id, mime, name: String((doc && doc.file_name) || 'ielts-certificate.jpg').replace(/[^\w. -]/g, '_').slice(0, 80) };
-    }
-    await move(r.tg_id, 'speak', d); return ask(chatId, 'speak', d.cert ? 'Got it, thank you.' : '');
-  }
-  if (r.step === 'speak') {
-    const n = parseInt(text, 10);
-    if (!(n >= 1 && n <= 10)) return ask(chatId, 'speak', 'Please tap a number from 1 to 10.');
-    d.speak = n; await move(r.tg_id, 'speak', d); return finish(r, chatId, d);
-  }
+  // somebody who was halfway through the longer questions of the first version: the name and phone are enough
+  if (d.name && d.phone) return finish(r, chatId, d);
+  await move(r.tg_id, 'name', d); return ask(chatId, 'name');
 }
 
 // a private message to the bot. True when it belonged to a registration (and is then not kept as a chat message).
@@ -171,7 +132,7 @@ async function onButton(cq) {
 async function plainStart(m, me) {
   if (bot().isStaff(me)) { await say(m.chat.id, 'Hi! I work in the driver groups. Add me to a group and send the link code from the website there. Alerts from the Indeed extension also come here.\n\nTo try the dispatcher application as a candidate would, send /job'); return true; }
   if (!open()) return false;
-  await say(m.chat.id, `Hello! Are you here to apply for the <b>${esc(setting().title || 'Dispatcher / Fleet Support')}</b> job? Tap the button to start. It takes about 2 minutes, then you get your link to the test.`, [[['Apply for the job', 'hj:begin']]]);
+  await say(m.chat.id, `Hello! Are you here to apply for the <b>${esc(setting().title || 'Dispatcher / Fleet Support')}</b> job? Tap the button to start. Two quick questions, then you get your link to the test.`, [[['Apply for the job', 'hj:begin']]]);
   return true;
 }
 

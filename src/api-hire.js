@@ -99,6 +99,7 @@ module.exports = (app) => {
     if (a && a.submitted_at) return res.json({ submitted: true, receipt: receipt(a), role: role(), ...(stage2State(a) === 'open' ? { stage2: H2.DEF } : {}) });
     if (!inv.opened_at) { await q(`UPDATE hire_invites SET opened_at = now() WHERE id = $1 AND opened_at IS NULL`, [inv.id]); await q(`UPDATE hire_apps SET started_at = now() WHERE invite_id = $1 AND answers = '{}'::jsonb`, [inv.id]); } // the clock of a bot registration starts when the test is first opened
     res.json({ submitted: false, role: role(), ...paper(), expiresAt: inv.expires_at, started: !!(a && Object.keys(a.answers || {}).length),
+      certificate: a ? (await q(`SELECT name FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null : null,
       contact: a ? H.cleanContact(a.contact) : H.cleanContact({}), answers: a ? H.cleanAnswers(a.answers) : H.cleanAnswers({}), savedAt: a ? a.saved_at : null });
   }));
 
@@ -130,6 +131,22 @@ module.exports = (app) => {
       ON CONFLICT (app_id) DO UPDATE SET mime = EXCLUDED.mime, seconds = EXCLUDED.seconds, data = EXCLUDED.data, created_at = now() RETURNING app_id`, [inv.id, mime, Math.max(0, Math.min(120, parseInt(req.body.seconds, 10) || 0)), data]);
     if (!r.rows[0]) return res.status(409).json({ error: 'This application can no longer be changed.', code: 'locked' });
     res.json({ ok: true });
+  }));
+
+  // the IELTS certificate (optional): a PDF or a photo, replaced when they send another. Refused once submitted.
+  // What the file is comes from its first bytes, not from what the browser says it is.
+  app.post('/api/apply/certificate', wrap(async (req, res) => {
+    const inv = await invited(req, res, { forWrite: true, max: 7300000 }); if (!inv) return;
+    const data = Buffer.from(String(req.body.data || ''), 'base64');
+    const mime = data.slice(0, 5).toString('latin1') === '%PDF-' ? 'application/pdf' : data[0] === 0xFF && data[1] === 0xD8 && data[2] === 0xFF ? 'image/jpeg' : data.slice(0, 4).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47])) ? 'image/png' : '';
+    if (!mime) return res.status(400).json({ error: 'Send the certificate as a PDF or a photo (JPG or PNG).' });
+    if (data.length > 5 * 1024 * 1024) return res.status(413).json({ error: 'That file is too big. The limit is 5 MB.' });
+    const name = String(req.body.name || '').replace(/[^\w. -]/g, '_').slice(0, 80) || 'certificate';
+    await q(`INSERT INTO hire_apps (invite_id) VALUES ($1) ON CONFLICT (invite_id) DO NOTHING`, [inv.id]);
+    const r = await q(`INSERT INTO hire_files (app_id, name, mime, data) SELECT a.id, $2, $3, $4 FROM hire_apps a WHERE a.invite_id = $1 AND a.submitted_at IS NULL
+      ON CONFLICT (app_id) DO UPDATE SET name = EXCLUDED.name, mime = EXCLUDED.mime, data = EXCLUDED.data, created_at = now() RETURNING app_id`, [inv.id, name, mime, data]);
+    if (!r.rows[0]) return res.status(409).json({ error: 'This application can no longer be changed.', code: 'locked' });
+    res.json({ ok: true, name });
   }));
 
   // stage 2, the computer test: the results arrive once. The check is in the UPDATE itself, so of two sends one wins.

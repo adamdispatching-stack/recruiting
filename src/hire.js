@@ -153,6 +153,8 @@ const CONTACT = [
   { key: 'email', label: 'Email (optional)', max: 120 },
   { key: 'city', label: 'City and country you live in', max: 120, need: true },
   // asked for the recruiter to read; they are not part of any score
+  { key: 'ielts', label: 'IELTS overall band score (optional)', max: 10, info: true, hint: 'Only if you have taken IELTS. For example: 6.5' },
+  { key: 'speaking', label: 'How do you rate your own spoken English, from 1 (very weak) to 10 (fluent)?', max: 10, info: true },
   { key: 'pcyears', label: 'How long have you used a computer or laptop?', max: 80, info: true },
   { key: 'games', label: 'Do you play computer games? Which ones?', max: 160, info: true }
 ];
