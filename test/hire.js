@@ -83,7 +83,7 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
       t4: { first: 'Sara, NW-5521, Tom.', handover: 'Sara: me, now. NW-5521: me, 8 AM.' }, t5: { miles: '452', hours: '6 h 45 min', call: '9 am', can: 'No', plan: 'Ask the broker for a later pickup.' },
       m1: { seen: '1' }, m2: { truck: 'truck 418', city: 'Columbus', door: '27', time: '3:40pm', trailer: '5309', fuel: '30 min' }, v1: { voice: 'skipped' },
       t6: { reply: 'Thursday maybe, not confirmed. I call the shop and update you at 2 PM.' }, t7: { reply: 'At 12:10 he was 150 miles out. I cannot confirm 5 PM yet. Calling him now, update by 2:20 PM.' } };
-    const me = { name: 'Aziz Karimov', telegram: '@aziz', email: '', city: 'Tashkent, Uzbekistan' };
+    const me = { name: 'Aziz Karimov', telegram: '@aziz', email: '', city: 'Chilonzor' };
     r = await N('/api/apply/save', { method: 'POST', body: { key: inv.token, contact: me, answers: { t1: { broker: 'Blue Ridge Logistics' }, step: 2, extra: 'x' } } });
     ok(r.status === 200 && r.savedAt, 'a draft is saved and says when');
     r = await N('/api/apply/open', { method: 'POST', body: { key: inv.code } });
@@ -251,7 +251,7 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok((await A(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 400, 'the bot cannot announce the computer test before it is open');
     r = await N('/api/apply/submit', { method: 'POST', body: { key: link2, contact: { ...me, name: 'Bek Candidate', ielts: '6.5', speaking: '7' }, answers: good } }); t = await reply(701);
     ok(r.status === 200 && t.text.includes(r.receipt.ref), 'after submitting, the bot confirms with the reference number');
-    r = await A('/api/hire/apps/' + bek.id); ok(r.app.contact.ielts === '6.5' && r.app.contact.speaking === '7' && r.app.score.level.speech === null, 'IELTS and the self-rating are kept as background and mark nothing');
+    r = await A('/api/hire/apps/' + bek.id); ok(r.app.contact.ielts === '6.5' && r.app.contact.speaking === '7' && r.app.contact.city === 'Chilonzor' && r.contactFields.find((f) => f.key === 'city').options.includes('Yunusobod') && JSON.stringify(require('../src/hire').cleanContact({ city: 'Paris', ielts: '12', speaking: '7' })) === JSON.stringify({ name: '', telegram: '', email: '', city: '', ielts: '', speaking: '7', pcyears: '', games: '' }) && r.app.score.level.speech === null, 'the district, IELTS and the self-rating are picked from lists, kept as background and mark nothing');
     ok((await N('/api/apply/certificate', { method: 'POST', body: { key: link2, name: 'y.pdf', data: Buffer.from('%PDF-1.4 another').toString('base64') } })).status === 409, 'the certificate cannot be changed after submitting');
     await A('/api/hire/apps/' + bek.id, { method: 'PATCH', body: { status: 'Shortlisted' } });
     r = await A(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' }); t = await reply(701);

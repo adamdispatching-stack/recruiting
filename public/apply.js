@@ -48,7 +48,9 @@
     ${S.d && !S.d.submitted && S.step > 0 ? `<div class="apbar" role="progressbar" aria-valuemin="0" aria-valuemax="${LAST()}" aria-valuenow="${S.step}" aria-label="Step ${S.step} of ${LAST()}"><i style="width:${Math.round(S.step * 100 / LAST())}%"></i></div>` : ''}</div>`;
   const nav = (next, back = true) => `<div class="apnav"><div class="row">${back ? '<button class="btn plain" data-go="back">Back</button>' : ''}<button class="btn primary" data-go="next">${esc(next)}</button></div></div>`;
   const rules = (open) => `<details class="aprules"${open ? ' open' : ''}><summary>How we work (you need these rules)</summary><ol>${S.d.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></details>`;
-  const field = (group, f, val, fixed) => `<label class="apfld"><span>${esc(f.label)}</span>${f.long || f.max > 200
+  const field = (group, f, val, fixed) => `<label class="apfld"><span>${esc(f.label)}</span>${f.options
+    ? `<select data-g="${group}" data-k="${f.key}"><option value="">Choose…</option>${f.options.map((o) => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+    : f.long || f.max > 200
     ? `<textarea data-g="${group}" data-k="${f.key}" maxlength="${f.max}" rows="${f.max > 1000 ? 8 : f.max > 700 ? 6 : 4}"${fixed ? ' readonly' : ''}>${esc(val)}</textarea>`
     : `<input type="${f.key === 'email' ? 'email' : 'text'}" data-g="${group}" data-k="${f.key}" maxlength="${f.max}" value="${esc(val)}" autocomplete="${group === 'contact' ? ({ name: 'name', email: 'email', city: 'address-level2' }[f.key] || 'off') : 'off'}" autocapitalize="${f.key === 'email' || f.key === 'telegram' ? 'none' : 'sentences'}">`}
     ${f.hint ? `<small>${esc(f.hint)}</small>` : ''}</label>`;

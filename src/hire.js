@@ -151,10 +151,10 @@ const CONTACT = [
   { key: 'name', label: 'Full name', max: 100, need: true },
   { key: 'telegram', label: 'Telegram username or phone number', max: 80, need: true },
   { key: 'email', label: 'Email (optional)', max: 120 },
-  { key: 'city', label: 'City and country you live in', max: 120, need: true },
+  { key: 'city', label: 'Which district of Tashkent do you live in?', max: 60, need: true, options: ['Bektemir', 'Chilonzor', 'Mirobod', 'Mirzo Ulug\'bek', 'Olmazor', 'Sergeli', 'Shayxontohur', 'Uchtepa', 'Yakkasaroy', 'Yangihayot', 'Yashnobod', 'Yunusobod', 'Tashkent region, outside the city', 'Another city'] },
   // asked for the recruiter to read; they are not part of any score
-  { key: 'ielts', label: 'IELTS overall band score (optional)', max: 10, info: true, hint: 'Only if you have taken IELTS. For example: 6.5' },
-  { key: 'speaking', label: 'How do you rate your own spoken English, from 1 (very weak) to 10 (fluent)?', max: 10, info: true },
+  { key: 'ielts', label: 'Your IELTS overall band score', max: 20, info: true, options: ['I do not have IELTS', '4.0', '4.5', '5.0', '5.5', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5', '9.0'], hint: 'IELTS is not required.' },
+  { key: 'speaking', label: 'How do you rate your own spoken English, from 1 (very weak) to 10 (fluent)?', max: 10, info: true, options: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
   { key: 'pcyears', label: 'How long have you used a computer or laptop?', max: 80, info: true },
   { key: 'games', label: 'Do you play computer games? Which ones?', max: 160, info: true }
 ];
@@ -380,7 +380,7 @@ const INTERVIEW = {
 
 // ---------- cleaning what a candidate sends ----------
 const str = (v, max) => String(v === undefined || v === null ? '' : v).replace(/\u0000/g, '').slice(0, max);
-function cleanContact(c) { const o = {}; for (const f of CONTACT) o[f.key] = str((c || {})[f.key], f.max).trim(); return o; }
+function cleanContact(c) { const o = {}; for (const f of CONTACT) { const v = str((c || {})[f.key], f.max).trim(); o[f.key] = f.options && !f.options.includes(v) ? '' : v; } return o; }
 // "old" is what is already saved. A field nobody has touched yet starts with what the sheet already held (preset).
 // far: the furthest step reached. An answer of a "once" task is kept as it was after the candidate moved past it,
 // because the next task shows feedback on it.

@@ -26,7 +26,7 @@ const STAGE2 = {
     diff: { picked: [1, 3, 8, 4], ms: 75000 }, decide: { answers: right2.map((a, i) => (i === 3 ? 1 : i === 7 ? null : a)), ms: right2.map(() => 8900), acks: [3200, null, 4100, 2600] }, screen: { w: 1366, h: 768, starts: 2 } } }
 };
 const PEOPLE = [
-  { label: 'DEMO strong', status: 'Needs review', contact: { name: 'Amira Haddad', telegram: '@amira_h', email: 'amira@example.com', city: 'Amman, Jordan' }, t1: T1,
+  { label: 'DEMO strong', status: 'Needs review', contact: { name: 'Amira Haddad', telegram: '@amira_h', email: 'amira@example.com', city: 'Yunusobod' }, t1: T1,
     t2: { marcus: 'Better can mean more money, fewer miles, or a load that takes him toward home. He said this morning he wants to be in Nashville by Friday, and Dallas takes him the other way. I reply: "Marcus, what matters most for this one: the pay, or getting you toward Nashville for Friday? Tell me and I will look for that."',
       elena: 'She is telling me the 8:00 AM delivery in Dallas will be missed, and she needs the appointment moved. I ask her when she expects to be loaded and what arrival time is realistic. Then I write to the broker now: loading is delayed 3 hours at the shipper, can the delivery move, and I give the time Elena gave me. I tell Elena I will update her as soon as the broker answers, and check again in 30 minutes.' },
     t3: { print: 'I call QuickPrint now on 555-0142. If they answer I ask if the signs will be ready before tomorrow noon. If nobody answers or they cannot do it, I order from SignPro, the second approved shop, with the same deadline. I tell Andre where it stands and check again at 1:00 PM. Only if both shops fail I go to Alex.',
@@ -37,7 +37,7 @@ const PEOPLE = [
     t6: { reply: 'Hi Sara. Yesterday the shop said maybe Thursday, but that is not confirmed. Today they have not answered me yet. I am calling them now and I will write to you by 2:00 PM with what they say.' },
     t7: { reply: 'Hi Kelly. What I know: at 12:10 PM Ivan was 150 miles from the receiver. What I do not know: where he is right now, he has not answered since 1:45 PM, so I cannot confirm 5:00 PM yet. I am calling him now and will update you by 2:20 PM.' },
     ai: ai([3, 3, 3, 3, 3, 3, 3, 3, 3, 3], 'Asks before acting, connects what people said earlier, and always sets a time to check again. Never states a time she was not given.') },
-  { label: 'DEMO shortlisted', status: 'Shortlisted', contact: { name: 'Diego Ramos', telegram: '@diegor', email: '', city: 'Medellin, Colombia' }, t1: { ...T1, deltime: '8:00 AM', notes: 'Call receiver 1 hour before arrival' },
+  { label: 'DEMO shortlisted', status: 'Shortlisted', contact: { name: 'Diego Ramos', telegram: '@diegor', email: '', city: 'Chilonzor' }, t1: { ...T1, deltime: '8:00 AM', notes: 'Call receiver 1 hour before arrival' },
     t2: { marcus: 'I ask him: what do you mean by better, more money or less miles? Then I search.', elena: 'She will be late for the delivery. I tell the broker she is delayed at the shipper and ask if the receiver can take her later.' },
     t3: { print: 'I call the print shop by phone. If they do not answer I order from SignPro.', pickup: 'I ask the broker if the pickup can be at 9:00 AM because the driver cannot be there at 6:00. If not I look for another load.' },
     t4: { first: 'First Sara because her truck has a problem and delivery is 10 AM. Second the rate confirmation for Kelly before 8. Third Tom needs a load.', handover: 'Sara truck problem, I am on it. NW-5521 confirmation sent before 8. Tom needs load. Fuel receipts Friday.' },
@@ -45,7 +45,7 @@ const PEOPLE = [
     t6: { reply: 'Hi Sara, the shop said maybe Thursday. I will ask them again and tell you.' },
     t7: { reply: 'Hi Kelly, at 12:10 he was 150 miles away. He is not answering right now so I cannot confirm 5 PM. I am calling him and will update you soon.' },
     ai: ai([2, 2, 3, 3, 2, 2, 2, 3, 2, 3], 'Sound decisions and clear writing. Asks before acting, but does not pick up on Nashville. Follow-up times are often missing.', 'Ask how he makes sure nothing is forgotten when several things are open.'), notes: ['Good first impression in Telegram, answers fast.'] },
-  { label: 'DEMO interview', status: 'Interview', contact: { name: 'Nilufar Karimova', telegram: '+998 90 123 45 67', email: 'nilufar@example.com', city: 'Tashkent, Uzbekistan' }, t1: { ...T1, deltime: 'Wed 08:00', rate: '1950' },
+  { label: 'DEMO interview', status: 'Interview', contact: { name: 'Nilufar Karimova', telegram: '+998 90 123 45 67', email: 'nilufar@example.com', city: 'Mirzo Ulug\'bek' }, t1: { ...T1, deltime: 'Wed 08:00', rate: '1950' },
     t2: { marcus: 'He wrote before that he wants to be home in Nashville on Friday. Dallas is far from Nashville. So maybe better is a load in direction of home. I ask him: "Do you want a load closer to Nashville, or more pay?"', elena: 'She cannot deliver at 8 AM. I ask her what time she can arrive really. I write the broker immediately and ask to change the appointment. I do not promise anything before broker answers.' },
     t3: { print: 'Call QuickPrint 555-0142. No answer or not ready in time: order at SignPro. Tell Andre. Check again at 2 PM. If both no, tell Alex.', pickup: 'Write to broker, ask to move pickup to 9:00 AM, this is earliest for my driver. Wait for answer, do not accept before. If no, find other driver or other load. Tell driver the status.' },
     t4: { first: '1) Sara, truck stopped, delivery 10:00, broker knows nothing. Ask Sara status, inform broker. 2) NW-5521 confirmation until 8:00. 3) Tom is empty, find load.', handover: 'Sara: truck stopped exit 112 I-40, delivery 10:00 Nashville, me, now. NW-5521: sign and send to Kelly, me, 8:00. Tom: empty Houston, find load, me, today. Fuel receipts: Friday. Medical card Tom: 12 days, safety.' },
@@ -54,7 +54,7 @@ const PEOPLE = [
     t7: { reply: 'Hello Kelly. Known: 12:10 PM driver was 150 miles from receiver. Not known: his position now, he does not answer from 1:45 PM. I cannot confirm 5 PM now. I call him now, next update 2:20 PM.' },
     ai: ai([3, 3, 3, 3, 3, 3, 3, 3, 3, 2], 'Thinks before acting and follows the rules precisely. Used the feedback fully in the second reply. The English has small slips but every line is understood.'),
     interview: { items: { first: { notes: 'Asked Sam for details, then checked Lena.', level: 2 }, notify: { notes: 'Broker and supervisor, in that order.', level: 3 } }, overall: 'Calm. Needed a prompt on documentation.', at: new Date().toISOString(), by: 'Local admin' } },
-  { label: 'DEMO hired', status: 'Hired', contact: { name: 'Samuel Okoye', telegram: '@sam_okoye', email: 'samuel@example.com', city: 'Lagos, Nigeria' }, t1: T1,
+  { label: 'DEMO hired', status: 'Hired', contact: { name: 'Samuel Okoye', telegram: '@sam_okoye', email: 'samuel@example.com', city: 'Yakkasaroy' }, t1: T1,
     t2: { marcus: 'I would not search yet. I ask: "Better how? More pay, shorter, or something that gets you toward Nashville for Friday?" He mentioned his daughter\'s birthday, so home is probably the point.', elena: 'The delivery time cannot be met. I get a realistic arrival time from her, tell the broker in writing now and ask for a new appointment. I update Elena when the broker replies.' },
     t3: { print: 'Phone QuickPrint. If nothing, SignPro today with noon tomorrow as the deadline. Andre gets an update. I check at 1 PM.', pickup: 'Ask the broker in writing for 9:00 AM or later, with the honest earliest time. No acceptance until they confirm. Otherwise another driver or another load. Follow up in 20 minutes.' },
     t4: { first: 'Sara first: get her status, then tell the broker, because nobody has. Then the NW-5521 confirmation, due 8:00. Then a load for Tom.', handover: 'Sara, stopped at exit 112, 10:00 delivery at risk: me, broker told by 7:15. NW-5521 confirmation: me, 8:00. Tom empty: me, load today. Fuel receipts: Friday. Tom medical card: 12 days.' },
@@ -62,19 +62,19 @@ const PEOPLE = [
     t6: { reply: 'Sara, the shop said "maybe Thursday" yesterday, nothing confirmed. No answer from them today yet. I am calling now and will message you by noon.' },
     t7: { reply: 'Kelly, at 12:10 PM Ivan was 150 miles out. I do not have his position since then, so I cannot confirm 5:00 PM. Calling him now, next update at 2:20 PM.' },
     ai: ai([3, 3, 3, 3, 3, 3, 3, 3, 3, 3], 'Short, exact and correct throughout.') },
-  { label: 'DEMO weak', status: 'Not selected', contact: { name: 'Tom Becker', telegram: '@tomb', email: '', city: 'Leipzig, Germany' }, t1: { broker: 'Blue Ridge Freight', load: 'BR-48231', putime: 'Tuesday 10:00 AM', puaddr: '2750 Industrial Pkwy, Atlanta, GA', deltime: 'Wednesday 8:00 PM', deladdr: '4140 Commerce St, Dallas, TX', rate: '$1,950', notes: '' },
+  { label: 'DEMO weak', status: 'Not selected', contact: { name: 'Tom Becker', telegram: '@tomb', email: '', city: 'Sergeli' }, t1: { broker: 'Blue Ridge Freight', load: 'BR-48231', putime: 'Tuesday 10:00 AM', puaddr: '2750 Industrial Pkwy, Atlanta, GA', deltime: 'Wednesday 8:00 PM', deladdr: '4140 Commerce St, Dallas, TX', rate: '$1,950', notes: '' },
     t2: { marcus: 'OK I will find a load with more money.', elena: 'I tell her to wait and drive fast after. She will make it.' }, t3: { print: 'I send them another message.', pickup: 'I take the load, the driver must hurry.' },
     t4: { first: 'Ivan fueled. Kelly needs paper. Coffee machine broken.', handover: 'All good, Sara has a problem.' }, t5: { miles: '300', hours: '4', call: '10:00 AM', can: 'Yes', plan: 'I accept the load.' },
     t6: { reply: 'Thursday.' }, t7: { reply: 'He will deliver by 5 PM, no problem.' },
     ai: ai([1, 1, 1, 1, 1, 1, 1, 1, 1, 2], 'Acts without asking, and promises times nobody confirmed. The load sheet errors were mostly left in.', 'Whether he understands why a time must not be promised.', 'He told the broker "He will deliver by 5 PM", which nobody confirmed.') },
-  { label: 'DEMO low computer', status: 'Needs review', contact: { name: 'Hana Suzuki', telegram: '@hana_s', email: '', city: 'Osaka, Japan' }, t1: { ...T1, load: 'load number is BR 48213 from Blue Ridge Logistics', notes: '' },
+  { label: 'DEMO low computer', status: 'Needs review', contact: { name: 'Hana Suzuki', telegram: '@hana_s', email: '', city: 'Tashkent region, outside the city' }, t1: { ...T1, load: 'load number is BR 48213 from Blue Ridge Logistics', notes: '' },
     t2: { marcus: 'I ask what better means for him, pay or going toward Nashville for Friday.', elena: 'Delivery will be late. I ask her real arrival time and ask the broker in writing to move the appointment.' },
     t3: { print: 'Call QuickPrint, then SignPro if no answer. Tell Andre, check again at 1 PM.', pickup: 'Ask broker for 9:00 AM pickup, do not accept before answer, otherwise another driver. Follow up in 20 minutes.' },
     t4: { first: 'Sara first, then NW-5521 by 8:00, then Tom.', handover: 'Sara: me, now. NW-5521: me, 8:00. Tom: me, today. Receipts: Friday. Medical card: 12 days.' },
     t5: { miles: 'very far', hours: 'many', call: '10:00 AM', can: 'No', plan: 'Ask the broker for a later pickup or pass.' },
     t6: { reply: 'Sara, maybe Thursday but not confirmed. I call the shop and update you at 2 PM.' }, t7: { reply: 'Kelly, at 12:10 he was 150 miles out. I cannot confirm 5 PM. Calling him now, update at 2:20 PM.' },
     ai: ai([3, 3, 3, 3, 2, 3, 3, 3, 3, 3], 'Good judgment and clear writing, but the lookups were not done and the sheet was not used as a sheet.', 'Check basic computer use: maps, time zones, a spreadsheet.') },
-  { label: 'DEMO not scored yet', status: 'Needs review', contact: { name: 'Grace Lim', telegram: '@gracelim', email: '', city: 'Cebu, Philippines' }, t1: { ...T1, notes: 'Pickup number 77410' },
+  { label: 'DEMO not scored yet', status: 'Needs review', contact: { name: 'Grace Lim', telegram: '@gracelim', email: '', city: 'Olmazor' }, t1: { ...T1, notes: 'Pickup number 77410' },
     t2: { marcus: 'Ask him what he wants.', elena: 'Tell the broker she is late.' }, t3: { print: 'Call them.', pickup: 'Ask for a later time.' }, t4: { first: 'Sara, Kelly, Tom.', handover: 'Sara, NW-5521, Tom open.' },
     t5: { ...T5, plan: 'Ask for a later pickup.' }, t6: { reply: 'Maybe Thursday, I will check.' }, t7: { reply: 'He was 150 miles away at 12:10. I will call him and update you at 2:20 PM.' }, ai: null }
 ];
@@ -92,7 +92,7 @@ const PEOPLE = [
   const out = [];
   const fresh = await invite('DEMO fresh invitation', 7); out.push(['A fresh invitation (nothing started)', fresh]);
   const draft = await invite('DEMO saved draft', 7);
-  await db.q(`INSERT INTO hire_apps (invite_id, contact, answers) VALUES ($1, $2::jsonb, $3::jsonb)`, [draft.id, JSON.stringify(H.cleanContact({ name: 'Priya Nair', telegram: '@priya_n', city: 'Kochi, India' })),
+  await db.q(`INSERT INTO hire_apps (invite_id, contact, answers) VALUES ($1, $2::jsonb, $3::jsonb)`, [draft.id, JSON.stringify(H.cleanContact({ name: 'Priya Nair', telegram: '@priya_n', city: 'Yashnobod' })),
     JSON.stringify(H.cleanAnswers({ t1: { broker: 'Blue Ridge Logistics', load: 'BR-48213' }, step: 2 }))]);
   out.push(['A saved draft (opens where it was left, in Task 1)', draft]);
   let n = 0;
