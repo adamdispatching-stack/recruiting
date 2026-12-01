@@ -485,6 +485,7 @@ async function handleUpdate(u) {
     if (pc && pc[1] === 'kb') return kbCmd(m.chat.id, pc[2], me);
     if (me && isStaff(me) && await require('./routines').fromMessage(null, m, me)) return; // a booking list sent to the bot
     if (me && isStaff(me) && await require('./desk').privateText(m, me)) return; // an answer to the shift desk (a load option and why...)
+    if (/^\/start/.test(m.text || '') && await require('./hire').plainStart(m, me)) return;
     if (/^\/start/.test(m.text || '')) await send(m.chat.id, 'Hi! I work in the driver groups. Add me to a group and send the link code from the website there. Alerts from the Indeed extension also come here.');
     return;
   }

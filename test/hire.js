@@ -221,7 +221,9 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     r = await until(async () => { const x = await A('/api/hire'); return x.bot && x.bot.link ? x : null; }, 15000);
     ok(!!r && r.bot.link === 'https://t.me/fleethire_test_bot?start=job' && r.bot.open, 'the hiring page gives the one link to share');
     tgSay(700, '/start'); let t = await reply(700);
-    ok(/driver groups/.test(t.text) && (await pg.query('SELECT count(*)::int n FROM hire_tg')).rows[0].n === 0, 'a plain /start is not a registration');
+    ok(/apply for the/.test(t.text) && JSON.stringify(t.reply_markup).includes('hj:begin') && (await pg.query('SELECT count(*)::int n FROM hire_tg')).rows[0].n === 0, 'a plain /start asks nothing yet, and offers the application with a button');
+    tgTap(700, 'hj:begin'); t = await reply(700); ok(/full name/.test(t.text), 'the button starts the questions');
+    tgSay(705, 'apply'); t = await reply(705); ok(/full name/.test(t.text), 'so does the word apply, or /job');
     tgSay(701, '/start job'); t = await reply(701); ok(/full name/.test(t.text), 'the share link starts the questions');
     tgSay(701, 'Bek Candidate'); t = await reply(701); ok(/phone number/.test(t.text), 'name, then phone');
     tgSay(701, 'no phone'); t = await reply(701); ok(/does not look like/.test(t.text), 'a wrong phone number is asked again');

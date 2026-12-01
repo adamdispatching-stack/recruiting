@@ -17,7 +17,7 @@ const site = () => (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN
 const setting = () => db.settings.hire || {};
 const open = () => setting().botOpen !== false && !!site();
 const DAILY = 300; // new registrations a day, a brake on a flood
-const START = /^\/start(?:@\w+)?\s+job\b/i;
+const START = /^\s*(?:\/start(?:@\w+)?\s+job|\/(?:job|apply)(?:@\w+)?|job|apply)\s*$/i;
 
 const ASK = {
   name: 'What is your <b>full name</b>?',
@@ -157,11 +157,22 @@ async function privateMessage(m, me) {
 }
 // a button under one of the questions
 async function onButton(cq) {
-  const [, st, v] = String(cq.data).split(':'); const r = await row(cq.from.id);
+  const [, st, v] = String(cq.data).split(':');
+  if (st === 'begin' && cq.message) { await bot().dropButtons(cq.message.chat.id, cq.message.message_id).catch(() => {}); await begin({ from: cq.from, chat: cq.message.chat }); return ''; }
+  const r = await row(cq.from.id);
   if (!r || r.step !== st || !cq.message) return 'This question is already answered.';
   await bot().dropButtons(cq.message.chat.id, cq.message.message_id).catch(() => {});
   await step(r, cq.message.chat.id, v, { from: cq.from });
   return '';
+}
+
+// a plain /start (someone found the bot by its name, or the share link lost its ending): offer the application with a button.
+// Our own team gets the usual greeting, with one line on how to try the application.
+async function plainStart(m, me) {
+  if (bot().isStaff(me)) { await say(m.chat.id, 'Hi! I work in the driver groups. Add me to a group and send the link code from the website there. Alerts from the Indeed extension also come here.\n\nTo try the dispatcher application as a candidate would, send /job'); return true; }
+  if (!open()) return false;
+  await say(m.chat.id, `Hello! Are you here to apply for the <b>${esc(setting().title || 'Dispatcher / Fleet Support')}</b> job? Tap the button to start. It takes about 2 minutes, then you get your link to the test.`, [[['Apply for the job', 'hj:begin']]]);
+  return true;
 }
 
 // from the website: a line to a candidate who came through the bot. False when there is no chat to write to.
@@ -174,4 +185,4 @@ async function tell(appId, html) {
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, tell, shareLink, open, site };
+module.exports = { privateMessage, onButton, plainStart, tell, shareLink, open, site };
