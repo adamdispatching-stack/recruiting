@@ -83,7 +83,7 @@
       ${miss.length ? `<div class="hiwarn">Applicants do not see the ${miss.map((k) => ({ shift: 'shifts', tz: 'time zone', pay: 'pay', equipment: 'workplace' }[k])).join(', ')} yet. Fill them in under "The job, as applicants see it" before you send invitations.</div>` : ''}
       ${!D.ai ? '<div class="hiwarn">The AI is off on this server (no ANTHROPIC_API_KEY), so new applications are not scored by it. The load sheet and the lookups are still checked, and you can mark the written answers yourself.</div>' : ''}
       <section class="card"><h3>Let candidates register by themselves</h3>
-        ${D.bot.link && D.bot.open ? `<p class="hint lead">Share this one link anywhere (Indeed, Telegram, a job post). The bot asks for the name, phone, city, IELTS and their own rating of their spoken English, then gives each person their own link to the test. They show up below as soon as they finish the questions.</p>
+        ${D.bot.link && D.bot.open ? `<p class="hint lead">Share this one link anywhere (Indeed, Telegram, a job post). The bot asks only for the name and phone number, then gives each person their own link to the test (the rest they fill in on the website). When you set someone to Shortlisted or Not selected, the bot tells them a few minutes later, without any scores. They show up below as soon as they finish the questions.</p>
           <div class="himade"><div class="hilink">${esc(D.bot.link)}</div><div class="hiacts"><button class="btn primary sm" data-act="hiCopyBot">Copy the link</button><button class="linkbtn" data-act="hiBotOpen" data-v="0">Stop new registrations</button></div></div>`
         : D.bot.link ? '<p class="hint lead">Registration through the bot is stopped. People who open the link are told that applications are closed.</p><div class="hiacts"><button class="btn primary sm" data-act="hiBotOpen" data-v="1">Open registration again</button></div>'
           : `<p class="hint">${!D.bot.on ? 'The Telegram bot is off on this server (no TELEGRAM_BOT_TOKEN), so there is no link to share here.' : !D.bot.site ? 'The server does not know its own address. Set PUBLIC_URL (for example https://recruiting.up.railway.app) in the server variables, so the bot can send links to the test.' : 'The bot is starting. Reload this page in a moment.'}</p>`}</section>
@@ -216,6 +216,13 @@ ${esc(b.text)}</p>`
       <textarea id="hi-msg" rows="3" maxlength="3500" placeholder="Write to ${esc(A.contact.name || 'the applicant')}" aria-label="Message to the applicant"></textarea>
       <div class="hiacts"><button class="btn primary" data-act="hiSend">Send through the bot</button></div></section>`;
   }
+  // the bot message waiting to go out after a status change
+  function tellHtml() {
+    if (!A.tell) return '';
+    const at = new Date(A.tell.due).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return `<div class="hitell"><p><b>At ${esc(at)} the bot will tell ${esc(A.contact.name ? A.contact.name.split(' ')[0] : 'them')}</b> ${A.tell.kind === 'pass' ? 'that they passed stage 1 and how to take the computer test.' : 'that they were not selected (a polite, general message, no reasons or scores).'}</p>
+      <div class="hiacts"><button class="btn primary sm" data-act="hiTell" data-now="1">Send now</button><button class="btn plain sm" data-act="hiTell">Don't send</button></div></div>`;
+  }
   function appHtml() {
     const a = A, s = a.score, t = P.tasks; const sub = !!a.submittedAt;
     const finalist = ['Shortlisted', 'Interview', 'Hired'].includes(a.status); const iv = a.interview || {}; const ivItems = iv.items || {};
@@ -227,6 +234,7 @@ ${esc(b.text)}</p>`
           <div class="sub small">${esc(a.ref)}${a.label ? ` · invitation "${esc(a.label)}"` : ''} · ${sub ? `submitted ${esc(when(a.submittedAt))}, took about ${plural(a.minutes, 'minute')}` : `not submitted yet, draft saved ${esc(when(a.savedAt))}`}</div></div>
         <div class="hitotal ${scoreCls(s.total)}"><b>${s.total === null ? '–' : s.total}</b><span>${s.total === null ? (sub ? 'not scored yet' : 'no score yet') : 'of 100'}</span></div>
         <div class="acts"><label class="fld">Status<select data-ch="hiSetStatus">${P.statuses.map((x) => `<option${x === a.status ? ' selected' : ''}${(!sub && !['In progress', 'Not selected'].includes(x)) || (sub && x === 'In progress') ? ' disabled' : ''}>${x}</option>`).join('')}</select></label></div></div></section>
+      ${tellHtml()}
       ${info.length || a.intake || a.certificate ? `<section class="card"><h3>Background</h3><p class="hint lead">Asked for you to read. These answers are not part of any score, and they do not move anyone up or down the list.</p>${a.intake ? `<div class="hians"><span>Registered through the Telegram bot</span><p>${esc([a.intake.username ? '@' + a.intake.username : '', a.intake.phone].filter(Boolean).join(' · ') || 'Yes')}</p></div>` : ''}${info.map((f) => answer(f.label, a.contact[f.key])).join('')}${a.certificate ? `<div class="hians"><span>IELTS certificate</span><p><a href="/api/hire/apps/${a.id}/certificate" target="_blank" rel="noopener">Open the certificate</a> <span class="small mut">${esc(a.certificate.name)}</span></p></div>` : ''}</section>` : ''}
       ${chatHtml()}
       ${a.ai && a.ai.demo ? '<div class="hiwarn">Demo applicant: these AI marks were written by hand for the demo, not by the AI.</div>' : ''}
@@ -266,7 +274,8 @@ ${esc(b.text)}</p>`
   function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; const msg = $('#hi-msg') ? $('#hi-msg').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; if ($('#hi-msg')) $('#hi-msg').value = msg; const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; window.scrollTo(0, y); }
   const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);
   on('hiMark', async (b) => { await patch({ scores: { [b.dataset.k]: b.dataset.v === '' ? null : +b.dataset.v } }); });
-  onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); toast(`Status: ${el.value}`); });
+  onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); toast(A.tell ? `Status: ${el.value}. The bot will tell them in a few minutes` : `Status: ${el.value}`); });
+  on('hiTell', async (b) => { b.disabled = true; const now = b.dataset.now === '1'; try { redrawApp((await api(`/api/hire/apps/${A.id}/tell`, { method: 'POST', body: { now } })).app); toast(now ? 'The bot wrote to them' : 'Not sent'); } catch (e) { toast(e.message, true); b.disabled = false; } });
   onChange('hiS2Where', async (el) => { await patch({ stage2Where: el.value }); toast('Saved'); });
   on('hiTell2', async (b) => { b.disabled = true; try { redrawApp((await api(`/api/hire/apps/${A.id}/tg-stage2`, { method: 'POST' })).app); toast('The bot wrote to them'); } catch (e) { toast(e.message, true); b.disabled = false; } });
   on('hiCopy2', () => copy(tg2(), 'Message copied. Paste it in Telegram'));

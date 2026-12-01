@@ -709,6 +709,9 @@ async function migrate() {
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS stage2_started_at TIMESTAMPTZ;
     -- candidates who registered with the Telegram bot: where they are in the questions, and their invitation
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS intake JSONB;
+    -- a bot message waiting to go out after a status change (pass: stage 2 is open, no: not selected), and when
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS tell_kind TEXT;
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS tell_due TIMESTAMPTZ;
     CREATE TABLE IF NOT EXISTS hire_tg (
       tg_id BIGINT PRIMARY KEY, chat_id BIGINT NOT NULL, step TEXT NOT NULL DEFAULT 'name', data JSONB NOT NULL DEFAULT '{}',
       invite_id INT REFERENCES hire_invites(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());

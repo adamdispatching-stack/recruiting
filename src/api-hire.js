@@ -30,6 +30,25 @@ const PASSED = ['Shortlisted', 'Interview', 'Hired'];
 const stage2State = (a) => (a.stage2_at ? 'done' : !PASSED.includes(a.status) ? 'wait' : (a.stage2_starts || 0) >= H2.MAX_STARTS ? 'blocked' : 'open');
 // the applicant's own computer test, made the first time it is opened
 const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (a.contact || {}).name || '', stage2: stage2State(a), stage2Minutes: H2.MINUTES, stage2Starts: a.stage2_starts || 0 });
+// After the recruiter sets Shortlisted or Not selected, the bot tells a candidate who registered through it, a few
+// minutes later, so a wrong click in the status menu can be undone before anyone is told. Scores are never sent.
+const TELL_DELAY = () => Math.max(1, +process.env.HIRE_TELL_DELAY_S || 300);
+const firstName = (a) => String((a.contact || {}).name || '').split(' ')[0].replace(/[<>&]/g, '');
+const passText = (a) => `🎉 ${firstName(a) ? firstName(a) + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.MINUTES} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, type your code at ${require('./tg/hire').site()}/apply\n\nIt can be taken once, so start when you have quiet time.`;
+const noText = (a) => `Hello${firstName(a) ? ' ' + firstName(a) : ''}! Thank you for your time and for applying. After reviewing all applications, we will not move forward with yours this time. We wish you good luck.`;
+// which message this applicant's current status calls for, if they have not had it yet
+const tellKind = (a) => (!a.submitted_at ? null : a.status === 'Shortlisted' && stage2State(a) === 'open' && !(a.intake || {}).stage2Told ? 'pass' : a.status === 'Not selected' && !(a.intake || {}).noTold ? 'no' : null);
+async function sendTell(a) {
+  const kind = tellKind(a); if (!kind) return false;
+  const sent = await require('./tg/hire').tell(a.id, kind === 'pass' ? passText(a) : noText(a));
+  if (sent) await q(`UPDATE hire_apps SET tell_kind = NULL, tell_due = NULL, intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object($2::text, now()) WHERE id = $1`, [a.id, kind === 'pass' ? 'stage2Told' : 'noTold']);
+  return sent;
+}
+// the messages whose few minutes are up. Taking them off the list first means each goes out once, even with two copies running.
+async function tellDue() {
+  const due = (await q(`UPDATE hire_apps SET tell_kind = NULL, tell_due = NULL WHERE tell_due <= now() RETURNING *`)).rows;
+  for (const a of due) await sendTell(a).catch((e) => console.error('hire tell', e.message));
+}
 const role = () => { const h = db.settings.hire || {}; return { title: h.title || 'Dispatcher / Fleet Support', minutes: +h.minutes || 30, shift: h.shift || '', tz: h.tz || '', pay: h.pay || '', terms: h.terms || '', equipment: h.equipment || '', office: h.office || '', about: h.about || '' }; };
 // the tasks as the applicant sees them (never the expected answers)
 const paper = () => ({ rules: H.RULES, tasks: H.TASKS, contactFields: H.CONTACT, taskKeys: H.TASK_KEYS, stage2Minutes: H2.MINUTES });
@@ -274,7 +293,8 @@ module.exports = (app) => {
       mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
       chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
-      voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a), stage2Starts: a.stage2_starts || 0, stage2StartedAt: a.stage2_started_at || null };
+      voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a), stage2Starts: a.stage2_starts || 0, stage2StartedAt: a.stage2_started_at || null,
+      tell: a.tell_kind ? { kind: a.tell_kind, due: a.tell_due } : null };
   };
   app.get('/api/hire/apps/:id', admin, wrap(async (req, res) => {
     const a = await full(+req.params.id || 0); if (!a) return res.status(404).json({ error: 'Application not found' });
@@ -292,12 +312,22 @@ module.exports = (app) => {
     const a = (await q(`SELECT * FROM hire_apps WHERE id = $1`, [+req.params.id || 0])).rows[0];
     if (!a) return res.status(404).json({ error: 'No such application' });
     if (stage2State(a) !== 'open' || !a.submitted_at) return res.status(400).json({ error: 'The computer test is not open for this applicant.' });
-    const first = String((a.contact || {}).name || '').split(' ')[0].replace(/[<>&]/g, '');
-    const sent = await require('./tg/hire').tell(a.id, `🎉 ${first ? first + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.MINUTES} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, type your code at ${require('./tg/hire').site()}/apply\n\nIt can be taken once, so start when you have quiet time.`);
+    const sent = await require('./tg/hire').tell(a.id, passText(a));
     if (!sent) return res.status(400).json({ error: 'This applicant did not come through the bot, or the bot is off. Copy the message and send it yourself.' });
-    await q(`UPDATE hire_apps SET intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object('stage2Told', now()) WHERE id = $1`, [a.id]);
+    await q(`UPDATE hire_apps SET tell_kind = NULL, tell_due = NULL, intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object('stage2Told', now()) WHERE id = $1`, [a.id]);
     await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(a.id)}: told through the bot that the computer test is open`);
     res.json({ app: await full(a.id) });
+  }));
+  // the bot message waiting after a status change: send it now, or do not send it
+  app.post('/api/hire/apps/:id/tell', admin, wrap(async (req, res) => {
+    const id = +req.params.id || 0; const a = (await q(`SELECT * FROM hire_apps WHERE id = $1`, [id])).rows[0];
+    if (!a) return res.status(404).json({ error: 'No such application' });
+    await q(`UPDATE hire_apps SET tell_kind = NULL, tell_due = NULL WHERE id = $1`, [id]);
+    if ((req.body || {}).now === true) {
+      if (!(await sendTell(a))) return res.status(400).json({ error: 'Nothing was sent: the bot is off, or there is no message to send for this status.' });
+      await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: the bot message sent now`);
+    } else if (a.tell_kind) await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: the bot message was not sent`);
+    res.json({ app: await full(id) });
   }));
   // a message to the applicant through the bot
   app.post('/api/hire/apps/:id/messages', admin, wrap(async (req, res) => {
@@ -330,6 +360,10 @@ module.exports = (app) => {
       if (a.submitted_at && b.status === 'In progress') return res.status(400).json({ error: 'A submitted application cannot go back to In progress' });
       await q(`UPDATE hire_apps SET status = $2 WHERE id = $1`, [id, b.status]);
       await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: ${b.status}`);
+      if (b.status !== a.status) {
+        const kind = require('./tg/bot').on() && (await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0] ? tellKind({ ...a, status: b.status }) : null;
+        await q(`UPDATE hire_apps SET tell_kind = $2, tell_due = CASE WHEN $2::text IS NULL THEN NULL ELSE now() + make_interval(secs => $3) END WHERE id = $1`, [id, kind, TELL_DELAY()]);
+      }
     }
     if (b.scores && typeof b.scores === 'object') {
       const set = { ...(a.scores || {}) };
@@ -372,6 +406,7 @@ module.exports = (app) => {
   }));
 };
 module.exports.aiScore = aiScore;
+module.exports.start = () => { setInterval(() => tellDue().catch((e) => console.error('hire tell', e.message)), +process.env.HIRE_TELL_TICK_MS || 30000); };
 module.exports.newCode = newCode;
 module.exports.hashCode = hashCode;
 module.exports.showCode = showCode;

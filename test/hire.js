@@ -48,7 +48,7 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
   await root.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'recruiting_test' AND pid <> pg_backend_pid()`);
   await root.query('DROP DATABASE IF EXISTS recruiting_test'); await root.query('CREATE DATABASE recruiting_test'); await root.end();
   await new Promise((r) => fake.listen(4998, r)); await new Promise((r) => fakeTg.listen(4997, r));
-  const env = { ...process.env, DATABASE_URL: DB, PGSSL: 'off', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'test-password-123', PORT, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998', TELEGRAM_BOT_TOKEN: '999:test', TG_NO_QUIET: '1', TG_API_BASE: 'http://localhost:4997', TG_POLL_SECONDS: '1', PUBLIC_URL: BASE };
+  const env = { ...process.env, DATABASE_URL: DB, PGSSL: 'off', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'test-password-123', PORT, ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998', TELEGRAM_BOT_TOKEN: '999:test', TG_NO_QUIET: '1', TG_API_BASE: 'http://localhost:4997', TG_POLL_SECONDS: '1', PUBLIC_URL: BASE, HIRE_TELL_DELAY_S: '2', HIRE_TELL_TICK_MS: '400' };
   const srv = require('child_process').spawn(process.execPath, ['src/server.js'], { cwd: __dirname + '/..', env, stdio: ['ignore', 'ignore', 'inherit'] });
   const done = () => { srv.kill(); for (const x of [fake, fakeTg]) { x.close(); if (x.closeAllConnections) x.closeAllConnections(); } };
   try {
@@ -299,6 +299,23 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     tgSay(701, '/start job'); t = await reply(701); ok(/already applied/.test(t.text) && !/apply#/.test(t.text), 'registering again after applying gives no second application');
     tgSay(702, '/start job'); await reply(702); tgSay(702, 'Second Person'); await reply(702); tgSay(702, '/cancel'); t = await reply(702);
     ok(/Stopped/.test(t.text) && (await pg.query('SELECT count(*)::int n FROM hire_tg WHERE tg_id = 702')).rows[0].n === 0, '/cancel drops an unfinished registration');
+    // ---------- the bot tells them after a status change, a few minutes later ----------
+    const P = (body) => A('/api/hire/apps/' + bek.id, { method: 'PATCH', body }); const sent701 = () => tg.sent.filter((x) => +x.chat_id === 701).length;
+    r = await P({ status: 'Interview' }); ok(r.app.tell === null, 'Interview sends nothing by itself');
+    r = await P({ status: 'Not selected' }); ok(r.app.tell && r.app.tell.kind === 'no' && new Date(r.app.tell.due) > new Date(), 'Not selected plans a message, a little later');
+    r = await A(`/api/hire/apps/${bek.id}/tell`, { method: 'POST', body: {} }); let before = sent701(); await sleep(3000);
+    ok(r.app.tell === null && sent701() === before, '"Don\'t send" stops it');
+    await P({ status: 'Interview' }); r = await P({ status: 'Not selected' }); t = await reply(701);
+    ok(/not move forward/.test(t.text) && !/\d+ of 100|score/i.test(t.text), 'when the minutes are up the bot sends a polite no, without any score');
+    r = await A('/api/hire/apps/' + bek.id); ok(r.app.tell === null && r.app.intake.noTold && r.app.messages.slice(-1)[0].dir === 'bot', 'it is in the chat on the applicant\'s page');
+    await P({ status: 'Interview' }); r = await P({ status: 'Not selected' }); ok(r.app.tell === null, 'the no is sent once only');
+    await pg.query(`UPDATE hire_apps SET intake = intake - 'stage2Told' WHERE id = $1`, [bek.id]);
+    r = await P({ status: 'Shortlisted' }); ok(r.app.tell && r.app.tell.kind === 'pass', 'Shortlisted plans the stage 2 message');
+    before = sent701(); await P({ status: 'Interview' }); await sleep(3000); ok(sent701() === before, 'a wrong click put right in time sends nothing');
+    r = await P({ status: 'Shortlisted' }); r = await A(`/api/hire/apps/${bek.id}/tell`, { method: 'POST', body: { now: true } }); t = await reply(701);
+    ok(r.status === 200 && r.app.tell === null && r.app.intake.stage2Told && /passed stage 1/.test(t.text), '"Send now" sends it straight away');
+    before = sent701(); await sleep(2500); ok(sent701() === before, 'and not a second time');
+    ok((await A(`/api/hire/apps/${app.id}/tell`, { method: 'POST', body: { now: true } })).status === 400 && (await R(`/api/hire/apps/${bek.id}/tell`, { method: 'POST', body: {} })).status === 403, 'nothing to send is refused, and only admins can do it');
     await A('/api/hire/role', { method: 'PUT', body: { title: 'Dispatcher', minutes: 30, expireDays: 7, botOpen: false } });
     tgSay(704, '/start job'); t = await reply(704); ok(/closed right now/.test(t.text) && (await pg.query('SELECT count(*)::int n FROM hire_tg WHERE tg_id = 704')).rows[0].n === 0, 'when registration is stopped, new people are told so');
     ok((await R(`/api/hire/apps/${bek.id}/certificate`)).status === 403 && (await N(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 401, 'the certificate and the bot message are for admins only');
