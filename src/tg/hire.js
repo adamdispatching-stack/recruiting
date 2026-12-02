@@ -169,4 +169,4 @@ async function sendTo(appId, text, byName) {
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site };
+module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site, plain };

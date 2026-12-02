@@ -49,6 +49,14 @@ async function tellDue() {
   const due = (await q(`UPDATE hire_apps SET tell_kind = NULL, tell_due = NULL WHERE tell_due <= now() RETURNING *`)).rows;
   for (const a of due) await sendTell(a).catch((e) => console.error('hire tell', e.message));
 }
+// a reminder to everyone who registered through the bot and has not finished stage 1 while their link is still open.
+// Somebody reminded in the last 20 hours is skipped, so two clicks do not send two reminders.
+const REMIND_GAP_H = 20;
+const unfinished = async () => (await q(`SELECT a.id, a.contact, a.intake, i.expires_at, (a.intake->>'remindedAt')::timestamptz > now() - make_interval(hours => $1) recent
+  FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id WHERE a.submitted_at IS NULL AND a.status = 'In progress' AND i.revoked_at IS NULL AND i.expires_at > now()
+  AND EXISTS (SELECT 1 FROM hire_tg t WHERE t.invite_id = a.invite_id) ORDER BY a.id`, [REMIND_GAP_H])).rows;
+const remindText = (a) => { const r = role(); const until = new Date(a.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  return `Hello${firstName(a) ? ' ' + firstName(a) : ''}! You registered for the <b>${r.title.replace(/[<>&]/g, '')}</b> job, but you have not finished the test yet. It takes about ${r.minutes} minutes on your phone.\n\nOpen the link I sent you above to finish it. Your answers are saved, so you continue where you stopped. The link is open until ${until}.\n\nIf you lost the link, send /job and I will send you a new one.`; };
 const role = () => { const h = db.settings.hire || {}; return { title: h.title || 'Dispatcher / Fleet Support', minutes: +h.minutes || 30, shift: h.shift || '', tz: h.tz || '', pay: h.pay || '', terms: h.terms || '', equipment: h.equipment || '', office: h.office || '', about: h.about || '' }; };
 // the tasks as the applicant sees them (never the expected answers)
 const paper = () => ({ rules: H.RULES, tasks: H.TASKS, contactFields: H.CONTACT, taskKeys: H.TASK_KEYS, stage2Minutes: H2.MINUTES });
@@ -239,11 +247,25 @@ module.exports = (app) => {
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
     const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id ORDER BY a.id DESC`);
-    res.json({ role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
+    const un = require('./tg/bot').on() ? await unfinished() : []; const due = un.filter((a) => !a.recent);
+    const remind = { due: due.length, recent: un.length - due.length, preview: due[0] ? require('./tg/hire').plain(remindText(due[0])) : '' };
+    res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
       apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
+  }));
+
+  // remind the unfinished ones through the bot, all at once
+  app.post('/api/hire/remind', admin, wrap(async (req, res) => {
+    if (!require('./tg/bot').on()) return res.status(400).json({ error: 'The Telegram bot is off on this server.' });
+    const due = (await unfinished()).filter((a) => !a.recent); let sent = 0, failed = 0;
+    for (const a of due) {
+      if (await require('./tg/hire').tell(a.id, remindText(a))) { sent++; await q(`UPDATE hire_apps SET intake = COALESCE(intake, '{}'::jsonb) || jsonb_build_object('remindedAt', now()) WHERE id = $1`, [a.id]); }
+      else failed++;
+    }
+    if (sent) await act(req.user, 'admin', null, `Reminded ${sent} dispatcher applicant${sent === 1 ? '' : 's'} to finish the test`);
+    res.json({ sent, failed });
   }));
 
   // the job as applicants see it: shift hours, time zone, pay, equipment

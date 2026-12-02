@@ -289,6 +289,16 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     tgSay(701, '/start job'); t = await reply(701); const link2 = (/apply#([\w-]{30,})/.exec(t.text) || [])[1];
     ok(!!link2 && link2 !== link1 && (await N('/api/apply/open', { method: 'POST', body: { key: link1 } })).status === 404 && (await N('/api/apply/open', { method: 'POST', body: { key: code1 } })).status === 404 && (await N('/api/apply/open', { method: 'POST', body: { key: link2 } })).status === 200, 'asking again gives a new link and the old link and code stop working');
     ok((await A(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 400, 'the bot cannot announce the computer test before it is open');
+    // ---------- reminding the unfinished ----------
+    r = await A('/api/hire'); const dueBefore = r.remind.due;
+    ok(dueBefore >= 1 && /Bek/.test(r.remind.preview) && /not finished the test/.test(r.remind.preview) && !r.apps.filter((a) => !a.viaBot).some((a) => r.remind.preview.includes(a.name || '~')), 'the page counts the unfinished bot applicants and shows the reminder');
+    ok((await R('/api/hire/remind', { method: 'POST' })).status === 403 && (await N('/api/hire/remind', { method: 'POST' })).status === 401, 'only admins can send reminders');
+    r = await A('/api/hire/remind', { method: 'POST' }); t = await reply(701);
+    ok(r.sent === dueBefore && /Bek/.test(t.text) && /not finished the test/.test(t.text) && /\/job/.test(t.text) && !/apply#/.test(t.text), 'one click reminds them through the bot');
+    r = await A('/api/hire'); ok(r.remind.due === 0 && r.remind.recent === dueBefore, 'someone just reminded is not counted again');
+    let n701 = tg.sent.filter((x) => +x.chat_id === 701).length; r = await A('/api/hire/remind', { method: 'POST' }); await sleep(800);
+    ok(r.sent === 0 && tg.sent.filter((x) => +x.chat_id === 701).length === n701, 'a second click sends nothing');
+    r = await A('/api/hire/apps/' + bek.id); ok(r.app.messages.slice(-1)[0].dir === 'bot' && /not finished/.test(r.app.messages.slice(-1)[0].text), 'the reminder is in the chat on the applicant\'s page');
     r = await N('/api/apply/submit', { method: 'POST', body: { key: link2, contact: { ...me, name: 'Bek Candidate', ielts: '6.5', speaking: '7' }, answers: good } }); t = await reply(701);
     ok(r.status === 200 && t.text.includes(r.receipt.ref), 'after submitting, the bot confirms with the reference number');
     r = await A('/api/hire/apps/' + bek.id); ok(r.app.contact.ielts === '6.5' && r.app.contact.speaking === '7' && r.app.contact.city === 'Chilonzor' && r.contactFields.find((f) => f.key === 'city').options.includes('Yunusobod') && JSON.stringify(require('../src/hire').cleanContact({ city: 'Paris', ielts: '12', speaking: '7' })) === JSON.stringify({ name: '', telegram: '', email: '', city: '', ielts: '', speaking: '7', pcyears: '', games: '' }) && r.app.score.level.speech === null, 'the district, IELTS and the self-rating are picked from lists, kept as background and mark nothing');

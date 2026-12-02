@@ -87,7 +87,7 @@
           <div class="himade"><div class="hilink">${esc(D.bot.link)}</div><div class="hiacts"><button class="btn primary sm" data-act="hiCopyBot">Copy the link</button><button class="linkbtn" data-act="hiBotOpen" data-v="0">Stop new registrations</button></div></div>`
         : D.bot.link ? '<p class="hint lead">Registration through the bot is stopped. People who open the link are told that applications are closed.</p><div class="hiacts"><button class="btn primary sm" data-act="hiBotOpen" data-v="1">Open registration again</button></div>'
           : `<p class="hint">${!D.bot.on ? 'The Telegram bot is off on this server (no TELEGRAM_BOT_TOKEN), so there is no link to share here.' : !D.bot.site ? 'The server does not know its own address. Set PUBLIC_URL (for example https://recruiting.up.railway.app) in the server variables, so the bot can send links to the test.' : 'The bot is starting. Reload this page in a moment.'}</p>`}</section>
-      <section class="card"><h3>Applications<span class="grow"></span>${waitingAi && D.ai ? `<button class="btn plain sm" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}</h3>
+      <section class="card"><h3>Applications<span class="grow"></span>${D.remind && D.remind.due ? `<button class="btn plain sm" data-act="hiRemind">Remind ${D.remind.due} unfinished</button>` : ''}${waitingAi && D.ai ? `<button class="btn plain sm" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}</h3>
         <div class="hifilters"><input type="search" id="hi-q" placeholder="Search name, Telegram, city, label" value="${esc(F.q)}" aria-label="Search applicants">
           <select data-ch="hiStatus" aria-label="Status"><option value="">Every status</option>${D.statuses.map((s) => `<option${F.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
           <div class="seg" role="group" aria-label="Order"><button type="button" class="${F.sort === 'score' ? 'on' : ''}" data-act="hiSort" data-v="score">Best score first</button><button type="button" class="${F.sort === 'new' ? 'on' : ''}" data-act="hiSort" data-v="new">Newest first</button></div></div>
@@ -101,6 +101,14 @@
   }
   on('hiCopyBot', () => copy(D.bot.link, 'Link copied. Share it with candidates'));
   on('hiBotOpen', async (b) => { await api('/api/hire/role', { method: 'PUT', body: { ...D.role, expireDays: D.expireDays, botOpen: b.dataset.v === '1' } }); toast(b.dataset.v === '1' ? 'Registration is open' : 'Registration is stopped'); App.render(); });
+  on('hiRemind', () => dialog(`<div class="dform"><h2>Remind ${plural(D.remind.due, 'applicant')} to finish</h2>
+    <p class="hint">Everyone who registered through the bot, has not submitted stage 1, and whose link is still open. Each gets this message from the bot, with their own name and date:</p>
+    <p class="hipre">${esc(D.remind.preview)}</p>
+    ${D.remind.recent ? `<p class="hint">${plural(D.remind.recent, 'person')} reminded in the last 20 hours ${D.remind.recent === 1 ? 'is' : 'are'} skipped.</p>` : ''}
+    <div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button><button type="button" class="btn primary" data-act="hiRemindGo">Send to ${D.remind.due}</button></div></div>`));
+  on('hiRemindGo', async (b) => { b.disabled = true; b.textContent = 'Sending…';
+    try { const r = await api('/api/hire/remind', { method: 'POST' }); const d = $('#dlg'); if (d) d.close(); toast(r.failed ? `Reminded ${r.sent}. ${r.failed} not delivered (they blocked the bot)` : `Reminded ${r.sent}`, !!r.failed); App.render(); }
+    catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Send'; } });
   on('hiFig', (b) => { F.status = F.status === b.dataset.s ? '' : b.dataset.s; App.render(); });
   on('hiSort', (b) => { F.sort = b.dataset.v; App.render(); });
   onChange('hiStatus', (el) => { F.status = el.value; App.render(); });
