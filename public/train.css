@@ -612,3 +612,59 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-off{margin:14px 0 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .gm-off summary{cursor:pointer;font-weight:700} .gm-off summary small{font-weight:500;color:var(--mut);margin-left:6px}
 .gm-off ul{margin:10px 0 2px;padding:0;list-style:none} .gm-off li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
+
+/* ===== a richer look for the home screen ===== */
+.gm-hero{padding:20px 20px 18px;border-radius:24px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(31,190,130,.42),transparent 58%),radial-gradient(90% 80% at 0% 100%,rgba(232,179,33,.18),transparent 62%),linear-gradient(160deg,#14402F 0%,#0C2019 100%);
+  box-shadow:0 18px 36px -18px rgba(11,33,26,.7),inset 0 1px 0 rgba(255,255,255,.1)}
+.gm-hero::before{content:"";position:absolute;z-index:-1;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;border:34px solid rgba(255,255,255,.045)}
+.gm-hero::after{content:"";position:absolute;z-index:-1;left:-50px;bottom:-110px;width:210px;height:210px;border-radius:50%;border:26px solid rgba(232,179,33,.06)}
+.gm-hero .gm-coins + .gm-share + .gm-top,.gm-hero .gm-coins ~ .gm-top{margin-top:30px}
+.gm-coins{height:32px;border-radius:16px;background:rgba(232,179,33,.2);box-shadow:inset 0 0 0 1px rgba(232,179,33,.35);font-weight:700}
+.gm-share{height:32px;border-radius:16px;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.gm-ava .trk{stroke:rgba(255,255,255,.14);stroke-width:4}
+.gm-ava .val{stroke-width:4;filter:drop-shadow(0 0 5px rgba(232,179,33,.65))}
+.gm-ava .pic{inset:8px;background:linear-gradient(145deg,#2A6B55,#163B2E);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);font-size:26px;font-weight:700}
+.gm-ava .lv{background:linear-gradient(180deg,#F6CB4A,#E0A80F);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.gm-id h1{font-size:25px;font-weight:800;letter-spacing:-.4px}
+.gm-rank{display:inline-block;margin-top:7px;padding:4px 11px;border-radius:999px;background:rgba(232,179,33,.15);box-shadow:inset 0 0 0 1px rgba(232,179,33,.28);font-size:12.5px;font-weight:700;letter-spacing:.2px}
+.gm-xp{margin-top:20px}
+.gm-xpbar{height:10px;border-radius:5px;background:rgba(0,0,0,.28);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.gm-xpbar i{border-radius:5px;background:linear-gradient(90deg,#E8B321,#FBE08A);box-shadow:0 0 10px rgba(232,179,33,.55)}
+.gm-xpt{margin-top:9px;font-size:13px;color:rgba(255,255,255,.72)}
+.gm-xpt b{font-size:15px}
+.gm-nums{gap:8px;margin-top:16px;padding-top:0;border-top:0}
+.gm-num,.gm-num:first-child{padding:12px 12px 11px;border-left:0;border-radius:14px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.gm-num b{font-size:24px;font-weight:800;letter-spacing:-.3px}
+.gm-num span{margin-top:6px;font-size:10px;letter-spacing:.8px;color:rgba(255,255,255,.62)}
+.gm-seg{border-radius:16px;padding:5px;box-shadow:0 6px 18px -12px rgba(14,31,26,.35)}
+.gm-seg button{height:38px;border-radius:12px}
+.gm-seg button[aria-selected=true]{background:linear-gradient(180deg,#17493A,#0F2A22);box-shadow:0 4px 10px -4px rgba(15,42,34,.6)}
+.gm-today{padding:20px 18px 18px;border-radius:22px;border-color:rgba(14,31,26,.07);box-shadow:0 14px 30px -22px rgba(14,31,26,.45)}
+.gm-today .tt b{font-size:18px;font-weight:800;letter-spacing:-.2px}
+.gm-parts{position:relative;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:18px 0 6px}
+.gm-parts::before{content:"";position:absolute;left:7%;right:7%;top:20px;height:2px;border-radius:1px;background:var(--line)}
+.gm-parts li{position:relative;font-size:11px}
+.gm-parts li i{width:40px;height:40px;margin-bottom:7px;border:0;border-radius:13px;background:#EEF4F0;color:#6F8179;box-shadow:0 0 0 4px #fff}
+.gm-parts li.ok i{background:linear-gradient(160deg,#22B07B,#12865B);color:#fff;box-shadow:0 0 0 4px #fff,0 6px 12px -6px rgba(18,134,91,.8)}
+.gm-parts li.nx i{background:#fff;color:var(--green-d);box-shadow:0 0 0 4px #fff,inset 0 0 0 2px var(--green)}
+.gm-parts li.nx{color:var(--ink)}
+.gm-nextp{margin:8px 0 14px;font-size:13px;color:var(--mut)} .gm-nextp b{color:var(--ink)}
+@media (max-width:560px){ .gm-parts li span{display:none} .gm-parts li i{margin-bottom:0} .gm-parts{margin-bottom:12px} }
+@media (min-width:561px){ .gm-nextp{display:none} .gm-parts{margin-bottom:16px} }
+@media (prefers-reduced-motion:no-preference){ .gm-parts li.nx i{animation:gmNx 1.8s ease-in-out infinite} @keyframes gmNx{50%{box-shadow:0 0 0 4px #fff,inset 0 0 0 2px var(--green),0 0 0 8px rgba(25,169,116,.16)}} }
+.gm-go{height:54px;border-radius:16px;font-size:16.5px;font-weight:800;letter-spacing:.1px;background:linear-gradient(180deg,#1FB57E,#12865B);box-shadow:0 12px 22px -10px rgba(18,134,91,.75),inset 0 1px 0 rgba(255,255,255,.25)}
+.gm-go:hover{background:linear-gradient(180deg,#1CA672,#0F7751)}
+.gm-go small{font-size:13px;font-weight:600;opacity:.85;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.18)}
+.gm-go.alt{background:#fff;box-shadow:none} .gm-go.alt small{background:rgba(18,134,91,.1)}
+.gm-duel{border-radius:18px;border-color:rgba(14,31,26,.08);box-shadow:0 12px 26px -22px rgba(14,31,26,.5);padding:14px 16px}
+.gm-live{border-radius:14px}
+/* phone: the Knowledge tab is in the bottom bar, so the floating button goes; and the bar is solid down to the screen edge
+   (a browser inside another app, like Telegram's, can leave a strip under it where the page showed through) */
+@media (max-width:900px){
+  body.gm-app .gm-fab{display:none}
+  body.gm-app .gm-tabs{background:#fff;box-shadow:0 -8px 24px -18px rgba(14,31,26,.4)}
+  body.gm-app .gm-tabs::after{content:"";position:absolute;left:0;right:0;top:100%;height:160px;background:#fff}
+}
+.gm-hero .gm-coins + .gm-share + .gm-top,.gm-hero .gm-coins ~ .gm-top{margin-top:46px}
+.gm-num span{font-size:9.5px;letter-spacing:.4px;white-space:nowrap}

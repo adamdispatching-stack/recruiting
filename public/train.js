@@ -108,10 +108,12 @@
     const partsDone = PARTS.filter(([k]) => d.parts[k]).length; const pu = photoUrl(r.person);
     const lastFb = r.history.find((h) => h.feedback);
     const badges = [...r.badges].sort((a, b) => b.level - a.level);
+    const nextPart = PARTS.find(([k]) => !d.parts[k]) || [];
     const today = d.done
       ? `<section class="gm-today"><div class="gm-donebox"><div class="gm-ring">${ring(64, 5, d.score)}<b>${d.score}</b></div><div><div class="tt"><b>Today's training is complete</b></div><p>${r.self ? `+${r.xp.today} XP today. Come back tomorrow to keep the streak.` : `${r.xp.today} XP today.`}</p></div></div></section>`
       : `<section class="gm-today todo"><div class="tt"><b>Today's training</b><span>${partsDone} of ${PARTS.length} · about 25 min</span></div>
-          <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="${d.parts[k] ? 'ok' : ''}"><i>${svg(d.parts[k] ? 'tick' : ic, 16)}</i>${name}</li>`).join('')}</ul>
+          <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="${d.parts[k] ? 'ok' : k === nextPart[0] ? 'nx' : ''}"><i>${svg(d.parts[k] ? 'tick' : ic, 17)}</i><span>${name}</span></li>`).join('')}</ul>
+          ${nextPart[0] ? `<p class="gm-nextp">Next: <b>${nextPart[2]}</b></p>` : ''}
           ${st.atStake ? `<p class="gm-warn">${svg('clock', 15)}<span>${r.self ? 'Your' : 'The'} ${st.current}-day streak ends tonight unless today is finished.</span></p>` : ''}
           ${r.self ? `<a class="gm-go" href="#/daily">${partsDone ? 'Continue' : 'Start'}<small>up to +100 XP</small></a>` : ''}</section>`;
     // beside the page on a wide screen, under Today on a phone: the reward shop and the leaderboard
