@@ -326,6 +326,8 @@ window.App = (() => {
     badges: '<circle cx="12" cy="9" r="6"/><path d="m8.5 13.8-1.5 7.2 5-2.6 5 2.6-1.5-7.2"/><path d="m12 6.3.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z"/>',
     ai: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>',
     map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    duel: '<path d="M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1"/>',
+    shop: '<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 018 0v2"/>',
     facebook: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15.5 8h-1.6c-1.1 0-1.9.8-1.9 1.9V21M9.5 13h5.5"/>'
   };
   const icon = (k) => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -334,7 +336,7 @@ window.App = (() => {
     const disp = S.me.role === 'dispatcher';
     // the menu in groups: what a person uses most first; the rarely used admin pages under More
     const groups = disp ? [
-      ['', [['#/me', 'My profile', 'me', 'badges'], ['#/daily', 'Daily training', 'daily', 'ai'], ['#/know', 'Build knowledge', 'know', 'kb']]],
+      ['', [['#/me', 'My profile', 'me', 'badges'], ['#/daily', 'Daily training', 'daily', 'ai'], ['#/know', 'Build knowledge', 'know', 'kb'], ['#/duel', 'Weekly duel', 'duel'], ['#/shop', 'Reward shop', 'shop']]],
       ['Dispatch', [['#/trucks', 'Trucks', 'trucks'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/active', 'Active drivers', 'active'], ['#/cases', 'Road cases', 'cases'], ['#/telegram', 'Telegram', 'telegram']]],
       ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
     ] : [

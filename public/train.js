@@ -114,7 +114,10 @@
           <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="${d.parts[k] ? 'ok' : ''}"><i>${svg(d.parts[k] ? 'tick' : ic, 16)}</i>${name}</li>`).join('')}</ul>
           ${st.atStake ? `<p class="gm-warn">${svg('clock', 15)}<span>${r.self ? 'Your' : 'The'} ${st.current}-day streak ends tonight unless today is finished.</span></p>` : ''}
           ${r.self ? `<a class="gm-go" href="#/daily">${partsDone ? 'Continue' : 'Start'}<small>up to +100 XP</small></a>` : ''}</section>`;
-    view.innerHTML = header(r.self ? 'me' : 'training') + `<main><div class="gm" data-tab="${homeTab}">
+    // beside the page on a wide screen, under Today on a phone: the reward shop and the leaderboard
+    const boardHtml = board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2>${board.best ? `<div class="gm-best"><i aria-hidden="true">★</i><span><b>Dispatcher of the week: ${esc(board.best.name)}${board.best.me ? ' (you)' : ''}</b><small>${esc(board.best.why)}</small></span></div>` : ''}<ol class="gm-board${board.people.length > 5 ? ' short' : ''}">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${p.me ? esc(p.name) + ' (you)' : `<a href="#/me?user=${p.id}">${esc(p.name)}</a>`}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>${board.people.length > 5 ? `<button type="button" class="gm-all" data-act="gmBoardAll">Show all ${board.people.length}</button>` : ''}` : '';
+    const side = (r.self && S.me.role === 'dispatcher' ? `<a class="gm-duel gm-shopc" href="#/shop"><i aria-hidden="true"></i><span><b>Reward shop</b><small>${num(r.coins)} XP to spend on real rewards</small></span></a>` : '') + boardHtml;
+    view.innerHTML = header(r.self ? 'me' : 'training') + `<main><div class="gm${side ? ' gm-wide' : ''}" data-tab="${homeTab}">
       ${!r.self && admin ? '<a class="back" href="#/training">← Dispatcher training</a>' : ''}
       <section class="gm-hero">${r.self && S.me.role === 'dispatcher' ? `<a class="gm-coins" href="#/shop" aria-label="${num(r.coins)} XP to spend in the reward shop"><i></i>${num(r.coins)} <small>to spend</small></a>` : ''}${r.self ? '<button type="button" class="gm-share" data-act="gmShare">' + svg('share', 14) + 'Share</button>' : ''}
         <div class="gm-top"><button type="button" class="gm-ava" data-act="gmPhoto" ${r.self ? 'aria-label="Change your photo"' : 'disabled'}>${ring(84, 3, L.next ? L.pct : 100)}
@@ -138,8 +141,8 @@
       ${r.lookBack ? `<section class="gm-then"><p class="k">A month ago you said you wanted to improve</p><blockquote>${esc(r.lookBack.said)}</blockquote>
         ${r.lookBack.then !== null ? `<p class="n">Your average then <b>${r.lookBack.then}</b>, now <b class="${r.lookBack.now >= r.lookBack.then ? 'up' : ''}">${r.lookBack.now}</b>${r.lookBack.skill ? `. ${esc(r.lookBack.skill.name)} went from ${r.lookBack.skill.from}% to ${r.lookBack.skill.to}%` : ''}.</p>` : ''}<small>${esc(dayText(r.lookBack.day))}</small></section>` : ''}
       ${r.self ? installHtml() : ''}
-      ${board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2>${board.best ? `<div class="gm-best"><i aria-hidden="true">★</i><span><b>Dispatcher of the week: ${esc(board.best.name)}${board.best.me ? ' (you)' : ''}</b><small>${esc(board.best.why)}</small></span></div>` : ''}<ol class="gm-board${board.people.length > 5 ? ' short' : ''}">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${p.me ? esc(p.name) + ' (you)' : `<a href="#/me?user=${p.id}">${esc(p.name)}</a>`}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>${board.people.length > 5 ? `<button type="button" class="gm-all" data-act="gmBoardAll">Show all ${board.people.length}</button>` : ''}` : ''}
       </div>
+      ${side ? `<aside class="gm-side">${side}</aside>` : ''}
       <div class="gm-pane" data-pane="progress">
       <h2>Last 14 days <small>best streak ${st.best}</small></h2>
       <ul class="gm-days">${[...Array.from({ length: 14 - st.days.length }, () => ({ s: 'skip', d: '' })), ...st.days].map((x) => `<li class="${x.s}" title="${x.d ? esc(dayText(x.d)) : ''}"><i></i>${x.d ? new Date(x.d + 'T12:00:00Z').getUTCDate() : '&nbsp;'}</li>`).join('')}</ul>
@@ -240,7 +243,7 @@
   const duelBody = (d) => `<div class="gm-mine"><b>Your answer</b>${esc(d.mine)}</div><div class="gm-mine gm-their"><b>${esc(d.with.name)}'s answer</b>${esc(d.theirs)}</div>${d.best ? `<div class="gm-res ok"><b>What the case teaches</b>${esc(d.best.move)} ${esc(d.best.note)}</div>` : ''}`;
   async function viewDuel() {
     const live = App.drawing(); const r = await api('/api/train/duel'); if (!live()) return; document.title = 'Weekly duel · FleetHire'; const d = r.duel; const fn = d ? esc(firstName(d.with.name)) : '';
-    view.innerHTML = header('me') + `<main><div class="gm gm-run">
+    view.innerHTML = header('duel') + `<main><div class="gm gm-run">
       <a class="back" href="#/me">← My profile</a>
       <section class="gm-part"><p class="gm-kick">Weekly duel<span>+${r.xp} XP</span></p><h1>${d ? `You and ${esc(d.with.name)}` : 'No duel this week'}</h1>
         <p class="gm-tip" style="margin:0">${d ? 'The same case for both of you. You see the other answer after you send yours. Nobody is ranked: the point is to see how someone else thinks.' : 'Pairs are made on Monday. This week the number of dispatchers was odd, or your account is new. You are first in line next Monday.'}</p></section>
@@ -859,7 +862,7 @@
   async function viewShop() {
     const live = App.drawing(); const r = await api('/api/train/shop'); if (!live()) return; document.title = 'Reward shop · FleetHire';
     const pill = { wait: ['warn', 'Waiting for approval'], given: ['ok', 'Yours'], refused: ['', 'Not approved, XP returned'] };
-    view.innerHTML = header('me') + `<main><div class="gm gm-run">
+    view.innerHTML = header('shop') + `<main><div class="gm gm-run">
       <a class="back" href="#/me">← My profile</a>
       <section class="gm-part"><p class="gm-kick">Reward shop<span>${num(r.earned)} XP earned in all</span></p><h1>${num(r.balance)} XP to spend</h1>
         <p class="gm-tip" style="margin:0">Spending does not lower your level: the level counts everything you ever earned. Your manager approves each request.</p></section>

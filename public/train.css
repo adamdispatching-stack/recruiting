@@ -577,3 +577,32 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-art ol li b{font-size:11px;color:var(--ink)} .gm-art ol li:not(.on) b{color:var(--mut)}
 .gm-art .drow{justify-content:center}
 @media (prefers-reduced-motion:no-preference){ .gm-art .big:not(.off){animation:gmArtIn .5s cubic-bezier(.2,1.4,.4,1) both} @keyframes gmArtIn{from{transform:scale(.6) rotate(-8deg);opacity:0}} }
+
+/* the side column of the home page: the reward shop and the leaderboard */
+.gm-side{display:none} .gm[data-tab=today] .gm-side{display:block}
+.gm-side > :first-child{margin-top:12px}
+.gm-shopc i{background:rgba(232,179,33,.18);position:relative}
+.gm-shopc i::after{content:"";width:16px;height:16px;border-radius:50%;background:var(--gm-gold);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
+/* a dispatcher on a computer: the same app, in two columns */
+@media (min-width:1180px){
+  .gm.gm-wide{max-width:1120px;display:grid;grid-template-columns:minmax(0,1fr) 348px;column-gap:28px;align-items:start}
+  .gm.gm-wide > *{grid-column:1;min-width:0}
+  .gm.gm-wide > .gm-side{display:block;grid-column:2;grid-row:1 / span 30;position:sticky;top:18px;max-height:calc(100vh - 36px);overflow-y:auto;scrollbar-width:thin;padding:0 2px 8px}
+  .gm.gm-wide > .gm-side > :first-child{margin-top:0}
+  .gm.gm-wide > .gm-side > h2{margin-top:18px}
+  .gm.gm-wide .gm-fab{display:none}
+}
+@media (min-width:901px){
+  body.gm-app main{animation:gmInD .28s ease-out}
+  body.gm-app .gm-hero{border-radius:22px}
+  body.gm-app .gm-go,body.gm-app .gm-next,body.gm-app .gm-duel,body.gm-app .gm-b,body.gm-app .gm-board li{transition:transform .16s ease,box-shadow .16s ease}
+  body.gm-app .gm-go:hover,body.gm-app .gm-next:hover,body.gm-app .gm-duel:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(14,31,26,.14)}
+  body.gm-app .gm-go:active,body.gm-app .gm-next:active{transform:scale(.98)}
+  body.gm-app .gm-seg{top:12px}
+  body.gm-app .gm-seg button:hover:not([aria-selected=true]){background:var(--page)}
+  body.gm-app .gm-bg>header:hover b{color:var(--green)}
+  body.gm-app .gm-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+  body.gm-app .gm-badges > li{margin:0}
+}
+@media (min-width:901px) and (prefers-reduced-motion:reduce){ body.gm-app main{animation:none} }
+@keyframes gmInD{from{opacity:0}}
