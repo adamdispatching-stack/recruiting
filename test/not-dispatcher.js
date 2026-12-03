@@ -27,6 +27,8 @@ const u = Date.now().toString().slice(-6);
 
   let r = await A('/api/train/team'); const row = r.body.people.find((p) => p.id === owner);
   ok(row && row.noLogin && row.fromBot, 'the team list marks the account the bot made: no login');
+  const rr = r.body.people.find((p) => p.id === real); ok(rr && !rr.noLogin && rr.seenAt === null && row.seenAt === null && !rr.viaBot, 'and tells who has a login and who has opened the site: the new one has a login, never signed in');
+  await D('/api/beat', { method: 'POST', body: { visible: true, active: true, start: true } }); const r2 = (await A('/api/train/team')).body.people.find((p) => p.id === real); ok(r2 && r2.seenAt, 'after he opens the site he counts as signed in');
   ok((await names('/api/train/board', D)).includes(owner), 'before: he is in the leaderboard');
   ok((await post(D, '/api/train/off', { id: owner })).status === 403, 'a dispatcher cannot switch anyone off');
   ok((await post(A, '/api/train/off', { id: 99999999 })).status === 404, 'an unknown person: not found');

@@ -755,3 +755,14 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-vsb .vs span{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:linear-gradient(145deg,#2A6B55,#163B2E);box-shadow:0 0 0 3px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.2);font-size:19px;font-weight:800}
 .gm-vsb .vs i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(180deg,#F6CB4A,#E0A80F);color:#3A2B00;font-style:normal;font-size:12px;font-weight:900;letter-spacing:.5px;box-shadow:0 6px 14px -4px rgba(232,179,33,.8)}
 .gm-mine{border-radius:14px}
+
+/* who has a sign-in and who has used it (the admin's Dispatcher training page) */
+.gm-acc{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.gm-acc::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.gm-acc small{font-weight:500;opacity:.85}
+.gm-acc.in{background:var(--green-t);color:var(--green-d)} .gm-acc.never{background:var(--yellow-t);color:var(--yellow-ink)} .gm-acc.none{background:#ECEFED;color:#5B6B73}
+.gm-team tr:has(.gm-acc.in) th{box-shadow:inset 3px 0 0 var(--green)}
+.gm-team tr:has(.gm-acc.never) th{box-shadow:inset 3px 0 0 #D69E00}
+.gm-accsum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px} .gm-accsum small{color:var(--mut);font-size:12.5px}
+.gm-team td .gm-acc{flex-direction:row;white-space:nowrap}
+.sheet table.gm-team{table-layout:auto}

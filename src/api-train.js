@@ -996,7 +996,8 @@ module.exports = (app) => {
       out.push({ id: u.id, name: u.name, photo: !!(await q(`SELECT 1 FROM user_photos WHERE user_id = $1`, [u.id])).rows[0], level: T.levelOf(xp), xp, streak: st.current, best: st.best, atStake: st.atStake,
         today: { done: !!(d && d.done_at), score: d ? d.score : null, parts: Object.values(p).filter(Boolean).length }, sessions: a.sessions, week: a.week, last: a.last, avg7: a.avg7, opened7: tk.opened7, closed7: tk.closed7,
         named7: +(await q(`SELECT count(*)::int n FROM train_named WHERE to_id = $1 AND day > $2::date - 7`, [u.id, day])).rows[0].n,
-        noLogin: String(u.email).endsWith('@no-login.fleethire'), fromBot: !!u.from_tg,
+        noLogin: String(u.email).endsWith('@no-login.fleethire'), fromBot: !!u.from_tg, seenAt: u.last_seen_at || null,
+        viaBot: !!(await q(`SELECT 1 FROM train_join WHERE user_id = $1 AND step = 'done'`, [u.id])).rows[0],
         said: (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 AND day = $2 ORDER BY kind DESC`, [u.id, day])).rows.map(vOut) });
     }
     voiceCatchUp().catch(() => {});
