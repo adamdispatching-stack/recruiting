@@ -58,6 +58,7 @@ module.exports = (app) => {
     if (b.resolved) set.push('conflict_note = NULL');
     if (b.active !== undefined) { put('active = ?', !!b.active); if (b.active) { set.push('review = false'); put('approved_by = ?', req.user.name); } }
     await q(`UPDATE tg_knowledge SET ${set.join(', ')} WHERE id = $1`, vals);
+    if (b.active && !k.active && k.added_by_id) await require('./api-train').kbApproved(k).catch(() => {}); // a dispatcher wrote it: his points
     res.json({ ok: true });
   }));
   // two entries that say the same thing: one stays (with both counts and groups), the other's answer is kept as another way it was said

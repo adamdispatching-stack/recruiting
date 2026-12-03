@@ -95,6 +95,7 @@ require('./api-docs')(app);
 require('./api-ai')(app);
 require('./api-coach')(app);
 require('./api-hire')(app);
+require('./api-train')(app);
 require('./api-admin')(app);
 
 // ---------- website ----------

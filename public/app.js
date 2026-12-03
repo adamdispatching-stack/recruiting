@@ -286,8 +286,8 @@ window.App = (() => {
     const [path, qs] = h.split('?');
     // a dispatcher's screens: trucks, active drivers, their Telegram groups, their own activity and password
     if (S.me.role === 'dispatcher' && /^#\/driver\/\d+$/.test(path)) return go(path.replace('#/driver/', '#/active/'));
-    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings)$/.test(path)) return go('#/trucks');
-    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers)/.test(path)) return go('#/');
+    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings|me|daily|tickets|know)$/.test(path)) return go('#/me');
+    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers|me$|daily$|tickets$|know$|training$)/.test(path)) return go('#/');
     pageOpened(h);
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { try { return await fn(...m.slice(1), new URLSearchParams(qs || '')); } catch (e) { return fail(e); } } }
     go('#/');
@@ -334,13 +334,14 @@ window.App = (() => {
     const disp = S.me.role === 'dispatcher';
     // the menu in groups: what a person uses most first; the rarely used admin pages under More
     const groups = disp ? [
-      ['Dispatch', [['#/trucks', 'Trucks', 'trucks'], ['#/active', 'Active drivers', 'active'], ['#/cases', 'Road cases', 'cases'], ['#/telegram', 'Telegram', 'telegram']]],
+      ['', [['#/me', 'My profile', 'me', 'badges'], ['#/daily', 'Daily training', 'daily', 'ai'], ['#/know', 'Build knowledge', 'know', 'kb']]],
+      ['Dispatch', [['#/trucks', 'Trucks', 'trucks'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/active', 'Active drivers', 'active'], ['#/cases', 'Road cases', 'cases'], ['#/telegram', 'Telegram', 'telegram']]],
       ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
     ] : [
       ['', [['#/', admin ? 'Dashboard' : 'My day', 'home']]],
       ['Recruiting', [['#/leads', 'Leads', 'leads'], ['#/onboarding', 'Onboarding', 'onboarding'], ...(admin ? [] : [['#/trucks', 'Trucks', 'trucks']]), ['#/facebook', 'Facebook', 'facebook'], ['#/badges', 'Badges', 'badges']]],
       // a recruiter: his onboarding groups in Telegram, the answers for drivers; the dispatching pages are not his
-      ...(admin ? [['Dispatch', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/cases', 'Road cases', 'cases'], ['#/shifts', 'Shift desk', 'shifts'], ['#/telegram', 'Telegram', 'telegram']]],
+      ...(admin ? [['Dispatch', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/shifts', 'Shift desk', 'shifts'], ['#/training', 'Dispatcher training', 'training', 'badges'], ['#/telegram', 'Telegram', 'telegram']]],
         ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
         ['Company', [['#/companies', 'Companies', 'companies'], ['#/team', 'Team', 'team'], ['#/hiring', 'Dispatcher hiring', 'hiring']]]]
         : [['Drivers', [['#/telegram', 'Telegram', 'telegram'], ['#/kb', 'Answers for drivers', 'kb'], ['#/journey', 'Driver journey', 'journey', 'map'], ['#/companies', 'Companies', 'companies']]]]),

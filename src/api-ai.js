@@ -18,6 +18,10 @@ module.exports = (app) => {
       const n = +b.dailyCap; if (!(n >= 0 && n < 10000)) return res.status(400).json({ error: 'A daily cap in dollars, 0 for none' });
       await db.saveSetting('ai', { ...(db.settings.ai || {}), dailyCap: Math.round(n * 100) / 100 });
     }
+    if (b.sttDailyMin !== undefined) {
+      const n = +b.sttDailyMin; if (!(n >= 0 && n < 100000)) return res.status(400).json({ error: 'Minutes a day, 0 for no limit' });
+      await db.saveSetting('ai', { ...(db.settings.ai || {}), sttDailyMin: Math.round(n) });
+    }
     if (b.prices && typeof b.prices === 'object') {
       const cur = { ...(db.settings.aiPrices || {}) };
       for (const [m, p] of Object.entries(b.prices)) {

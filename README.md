@@ -104,3 +104,40 @@ The hiring page shows one link, `https://t.me/<the bot>?start=job`, to share in 
 ## Privacy
 
 Driver records include phone numbers, emails and driving history. The website requires a login for everything. Each Chrome profile uses its own access key, which an admin can revoke under **Settings**. Your Anthropic and Telegram keys stay in the extension and are never sent here.
+
+## Dispatcher profile and daily training
+
+A dispatcher lands on **My profile** (`#/me`): photo, level and XP, streak, badges, the last 14 days, the coach's
+feedback, notebook pages and a share card (a picture of the level, to save or share from the phone).
+**Daily training** (`#/daily`) is seven parts, 100 points a day: an attention-to-detail check (10), a memory check (10),
+a case with the first move, the reason and a written message (40), three general questions about the day plus one
+teammate named for good work (10), the audio note of the day, 3 to 10 minutes (15), a second recording of 30 seconds
+to 3 minutes on what the dispatcher wants to improve and why (5), a photo of the notebook
+page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Content and marking are in `src/train.js`, the routes in `src/api-train.js`, the pages in
+`public/train.js` and `public/train.css`.
+
+- The streak counts working days only; an approved day off does not break it, and one missed working day a week is forgiven.
+- With `ANTHROPIC_API_KEY` set, the AI reads the written answers at the end and writes the feedback
+  (`TRAIN_AI_MODEL`, default `claude-sonnet-5-5`). Without it the site marks by the answers and the message is self-checked.
+- **Shop tickets** (`#/tickets`) are the trucks' repair records in one list: who opened, closed and recorded the
+  payment. Each earns a few XP (at most 30 a day).
+- A case that states a company rule (pay on a cancelled load, the 2-hour window, the twist-lock photos) is held back
+  until an admin approves that rule under **Dispatcher training**. The other cases teach general habits.
+- The teammate a dispatcher names sees the note on their own profile; the recordings are heard by the dispatcher and admins only.
+- **Recordings as text.** With `OPENAI_API_KEY` set, each recording is sent to OpenAI speech to text (`TRANSCRIBE_MODEL`,
+  default `whisper-1`) right after it is saved, and Claude writes a short summary from the text (`TRAIN_VOICE_MODEL`,
+  default `claude-haiku-5-5`): what was said, up to four points, and what needs the manager. The dispatcher and admins
+  see it under the recording; admins see all of today's under **Dispatcher training**. Dispatchers are asked to speak
+  English; a recording in another language is marked and the dispatcher gets a notice. Without the OpenAI key nothing
+  is sent anywhere and the recordings are audio only. The code is `src/transcribe.js` and `voiceText` in `src/api-train.js`.
+- **What the training AI costs** is on the **AI usage** page with everything else: the coach, the summaries, the
+  knowledge base checks and speech to text each have their own line. Speech to text is counted in minutes of audio
+  (price of `whisper-1` in the price table: per million seconds, 100 = $0.006 a minute). The daily cap and the monthly
+  budget cover it, and **Recordings into text, minutes a day** limits it on its own. A recording held back by a limit
+  stays as audio and is picked up later; one recording is written down at most 3 times a day however often it is replaced.
+- **Build knowledge** (`#/know`): a dispatcher answers a question the site asks, or writes an own question and answer.
+  Each entry carries their name, gives 10 XP (5 entries a day) and waits under **Knowledge base > To approve**; 15 XP more
+  when an admin approves it. An entry that repeats an existing one is refused: by matching words, and with
+  `ANTHROPIC_API_KEY` set also by the AI (`TRAIN_KB_MODEL`, default `claude-haiku-5-5`), which then also writes the
+  questions from what the knowledge base lacks. Without the key the questions come from a fixed list in `src/train.js`.
+- An admin sees every dispatcher under **Dispatcher training** (`#/training`). A dispatcher never sees another dispatcher's page; the leaderboard on the profile shows only name, photo, level, XP of the last 7 days and streak.

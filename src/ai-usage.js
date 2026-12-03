@@ -10,12 +10,17 @@ const PRICES = {
   'claude-sonnet-5-5': { in: 2, out: 10, cr: 0.10, cw: 2.50 },
   'claude-opus-5-5': { in: 4, out: 20, cr: 0.20, cw: 5 },
   'claude-sonnet-5': { in: 3, out: 15, cr: 0.30, cw: 3.75 },
-  'claude-haiku-4-5': { in: 1, out: 5, cr: 0.10, cw: 1.25 }
+  'claude-haiku-4-5': { in: 1, out: 5, cr: 0.10, cw: 1.25 },
+  // OpenAI speech to text (the dispatchers' recordings): counted in seconds of audio, kept in input_tokens.
+  // 100 per million seconds = $0.006 a minute. Check OpenAI's price list and change it on the AI usage page.
+  'whisper-1': { in: 100, out: 0, cr: 0, cw: 0 }
 };
 const NAMES = {
   group_digest: 'Reading the driver groups', day_summary: 'Daily group summaries', driver_profile: 'Driver profiles for dispatchers', dispatcher_profile: 'Dispatcher profiles',
   reply_plan: 'Answering drivers in onboarding', onboarding_doc: 'Reading onboarding screenshots and reports', document_kind: 'Sorting documents (ELD groups)', call_prep: 'Call guide on a lead',
-  hire_score: 'Scoring dispatcher applicants', reply_decision: 'Indeed auto-reply', reply: 'Indeed reply drafts (side panel)', update_lessons: 'Auto-reply lessons'
+  hire_score: 'Scoring dispatcher applicants', reply_decision: 'Indeed auto-reply', reply: 'Indeed reply drafts (side panel)', update_lessons: 'Auto-reply lessons',
+  train_feedback: 'Dispatcher training: the coach\'s feedback', voice_text: 'Dispatcher recordings: speech to text (OpenAI)', voice_summary: 'Dispatcher recordings: summaries',
+  kb_duplicate: 'Knowledge base: duplicate check', kb_ask: 'Knowledge base: questions for dispatchers'
 };
 const prices = () => ({ ...PRICES, ...((db.settings || {}).aiPrices || {}) });
 const priceOf = (model) => { const p = prices(); return p[model] || p[Object.keys(p).find((k) => String(model || '').startsWith(k))] || null; };
@@ -73,7 +78,7 @@ async function report() {
     return Object.values(g).sort((a, b) => b.cost - a.cost || b.calls - a.calls); };
   const days = []; for (let i = 29; i >= 0; i--) { const d = new Date(new Date(t.today + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10); const s2 = sum((r) => r.day === d); days.push({ day: d, cost: s2.cost + (extraBy[d] || 0), calls: s2.calls }); }
   const budget = +((db.settings.ai || {}).budget || 0);
-  return { dailyCap: +((db.settings.ai || {}).dailyCap || 0), today, week, month, projected: t.dom ? (month.cost / t.dom) * t.dim : 0, budget, days,
+  return { dailyCap: +((db.settings.ai || {}).dailyCap || 0), sttDailyMin: +((db.settings.ai || {}).sttDailyMin || 0), sttKey: !!process.env.OPENAI_API_KEY, sttToday: await audioToday(), audioFeature: AUDIO_FEATURE, today, week, month, projected: t.dom ? (month.cost / t.dom) * t.dim : 0, budget, days,
     byFeature: group('feature', d30).map((x) => ({ ...x, name: NAMES[x.key] || x.key })), byModel: group('model', d30), bySource: group('source', d30),
     unknownModels: [...unknown], prices: prices(), serverKey: !!process.env.ANTHROPIC_API_KEY, state: require('./claude').state(),
     jobs: (await q(`WITH x AS (SELECT feature, source, max(at) FILTER (WHERE failed = 0 AND calls > 0) ok_at, max(at) FILTER (WHERE failed > 0) bad_at FROM ai_usage WHERE feature <> 'test' AND day > (now() AT TIME ZONE $1)::date - 30 GROUP BY 1, 2)
@@ -81,6 +86,16 @@ async function report() {
     day: (await q(`SELECT coalesce(sum(calls - failed), 0)::int ok, coalesce(sum(failed), 0)::int failed FROM ai_usage WHERE at > now() - interval '24 hours' AND source <> 'extension' AND feature <> 'test'`)).rows[0],
     errors: (await q(`SELECT why, kind, max(status) status, sum(CASE WHEN source = 'extension' THEN tries ELSE 1 END)::int n, max(at) last, string_agg(DISTINCT feature, ', ') features, string_agg(DISTINCT model, ', ') models, (array_agg(message ORDER BY id DESC))[1] message
       FROM ai_errors WHERE at > now() - interval '7 days' GROUP BY why, kind ORDER BY max(at) DESC LIMIT 10`)).rows };
+}
+// speech to text: seconds of audio written down today, and the daily limit in minutes (Settings ai.sttDailyMin, 0 = none)
+const AUDIO_FEATURE = 'voice_text';
+async function audioToday() { return +(await q(`SELECT coalesce(sum(input_tokens), 0)::bigint n FROM ai_usage WHERE feature = $2 AND failed = 0 AND day = (now() AT TIME ZONE $1)::date`, [db.settings.tz, AUDIO_FEATURE])).rows[0].n; }
+// may this many more seconds be written down today? Returns null, or the reason why not (the daily cost cap, or the minutes limit)
+async function audioStop(seconds) {
+  const capped = await overCap().catch(() => null); if (capped) return capped;
+  const lim = +((db.settings.ai || {}).sttDailyMin || 0); if (!lim) return null;
+  const used = await audioToday(); if (used + (+seconds || 0) <= lim * 60) return null;
+  return `The daily limit for turning recordings into text is reached (${Math.round(used / 60)} of ${lim} minutes). It starts again at midnight, or raise the limit on the AI usage page.`;
 }
 // over the monthly budget (80% and 100%): the admins are told once each month
 let lastCheck = 0;
@@ -113,4 +128,4 @@ async function overCap() {
     for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows) await db.notify(db.pool, a.id, 'admin', `The AI stopped for today: it reached the daily cap of $${cap} ($${c.toFixed(2)} spent). It starts again at midnight. Raise the cap on the AI usage page if this is normal use.`, '#/ai');
   return `The daily AI cap of $${cap} is reached ($${c.toFixed(2)} spent today). It starts again at midnight, or raise the cap on the AI usage page.`;
 }
-module.exports = { todayCost, overCap, recheck: () => { lastCheck = 0; }, report, checkBudget, addExtension, record, cost, priceOf, prices, PRICES, NAMES };
+module.exports = { audioStop, audioToday, AUDIO_FEATURE, todayCost, overCap, recheck: () => { lastCheck = 0; }, report, checkBudget, addExtension, record, cost, priceOf, prices, PRICES, NAMES };

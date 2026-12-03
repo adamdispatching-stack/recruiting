@@ -727,6 +727,44 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS hire_voice (
       app_id INT PRIMARY KEY REFERENCES hire_apps(id) ON DELETE CASCADE,
       mime TEXT NOT NULL, seconds INT, data BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the dispatchers' own page: a photo, the daily training (one row a day: answers, score, feedback), the points
+    -- each thing earned (once each), and the photo of the day's notebook page
+    CREATE TABLE IF NOT EXISTS user_photos (user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, mime TEXT NOT NULL, data BYTEA NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS train_days (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, tasks JSONB NOT NULL DEFAULT '{}', score INT, done_at TIMESTAMPTZ,
+      feedback JSONB, started_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, day));
+    CREATE TABLE IF NOT EXISTS train_xp (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, xp INT NOT NULL,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, kind, ref));
+    CREATE INDEX IF NOT EXISTS train_xp_user ON train_xp(user_id, day);
+    CREATE TABLE IF NOT EXISTS train_notes (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, mime TEXT NOT NULL, size INT NOT NULL, data BYTEA NOT NULL,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, day));
+    -- the daily voice update (one a day), the teammate each dispatcher named for good work that day, and the
+    -- cases with a company rule in them that an admin approved for the training
+    CREATE TABLE IF NOT EXISTS train_voice (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, mime TEXT NOT NULL, seconds INT NOT NULL DEFAULT 0, size INT NOT NULL, data BYTEA NOT NULL,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, day));
+    CREATE TABLE IF NOT EXISTS train_kudos (id SERIAL PRIMARY KEY, from_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, text TEXT NOT NULL,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (from_id, day));
+    CREATE INDEX IF NOT EXISTS train_kudos_to ON train_kudos(to_id, day);
+    CREATE TABLE IF NOT EXISTS train_rules (case_id TEXT PRIMARY KEY, by_id INT REFERENCES users(id) ON DELETE SET NULL, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- two recordings a day: the day's audio note ('update') and what the dispatcher wants to improve ('improve')
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'update';
+    ALTER TABLE train_voice DROP CONSTRAINT IF EXISTS train_voice_user_id_day_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS train_voice_one ON train_voice(user_id, day, kind);
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS transcript TEXT;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS lang TEXT;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS summary JSONB;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_state TEXT;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_error TEXT;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_tries INT NOT NULL DEFAULT 0;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_runs INT NOT NULL DEFAULT 0;
+    -- the knowledge base, built by the dispatchers: who wrote an entry, and the questions the site asked each one
+    ALTER TABLE tg_knowledge ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
+    CREATE TABLE IF NOT EXISTS kb_asks (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, question TEXT NOT NULL, by TEXT NOT NULL DEFAULT 'site',
+      state TEXT NOT NULL DEFAULT 'open', entry_id INT, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE INDEX IF NOT EXISTS kb_asks_user ON kb_asks(user_id, state);
+    -- shop tickets (truck_events): who opened, closed and marked each one paid
+    ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
+    ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS closed_by_id INT REFERENCES users(id) ON DELETE SET NULL;
+    ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS paid_by_id INT REFERENCES users(id) ON DELETE SET NULL;
   `);
   // One-time clean-up of rows from before this version. It must never run again: later, a lead added by hand
   // (say from Facebook) can also pick up an Indeed account, and must keep its own source.

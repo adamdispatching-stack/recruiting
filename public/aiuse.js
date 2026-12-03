@@ -57,6 +57,7 @@
     const prices = Object.entries(r.prices);
     view.innerHTML = header('ai') + `<main class="o aipage"><div class="pagehead"><h1>AI usage</h1><p class="hint">What Claude costs: the website and the Telegram bot (the key on Railway) and the Chrome extension (its own key; each Chrome profile reports its totals when it syncs). Costs come from the tokens and the prices below.</p></div>
       ${r.serverKey ? '' : '<p class="warnline">ANTHROPIC_API_KEY is not set on Railway, so the website and the bot use no AI.</p>'}
+      ${r.sttKey ? `<p class="hint">Dispatcher recordings turned into text today: <b>${Math.round(r.sttToday / 60)} min</b>${r.sttDailyMin ? ` of ${r.sttDailyMin} allowed` : ' (no daily limit set)'}. This part goes to OpenAI and is counted in the cost below.</p>` : '<p class="hint">OPENAI_API_KEY is not set on Railway, so the dispatchers\' recordings are not turned into text and cost nothing.</p>'}
       ${r.unknownModels.length ? `<p class="warnline">No price for ${r.unknownModels.map(esc).join(', ')}: add it below, or those calls count as $0.</p>` : ''}
       ${health(r)}
       <section class="card"><dl class="figs aifigs"><div><dd>${usd(r.today.cost)}</dd><dt>today · ${r.today.calls} calls</dt></div><div><dd>${usd(r.week.cost)}</dd><dt>last 7 days · ${r.week.calls} calls</dt></div>
@@ -66,13 +67,13 @@
       <section class="card"><h3>Day by day, last 30 days</h3>${chart(r.days)}</section>
       <section class="card"><h3>What it is used for, last 30 days</h3>
         <div class="scroll"><table class="mini aitab"><thead><tr><th>Purpose</th><th class="n">Calls</th><th class="n">Tokens in / out</th><th class="n">Cost</th><th>Share</th></tr></thead><tbody>
-        ${r.byFeature.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.failed ? ` <span class="small mut">${x.failed} failed</span>` : ''}</td><td class="n">${x.calls}</td><td class="n">${num(x.in)} / ${num(x.out)}</td><td class="n"><b>${usd(x.cost)}</b></td><td><span class="pbar sm"><i style="width:${Math.round((x.cost / total30) * 100)}%"></i></span></td></tr>`).join('') || '<tr><td colspan="5" class="hint">No AI used yet.</td></tr>'}</tbody></table></div></section>
+        ${r.byFeature.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.failed ? ` <span class="small mut">${x.failed} failed</span>` : ''}</td><td class="n">${x.calls}</td><td class="n">${x.key === r.audioFeature ? `${Math.round(x.in / 60)} min of audio` : `${num(x.in)} / ${num(x.out)}`}</td><td class="n"><b>${usd(x.cost)}</b></td><td><span class="pbar sm"><i style="width:${Math.round((x.cost / total30) * 100)}%"></i></span></td></tr>`).join('') || '<tr><td colspan="5" class="hint">No AI used yet.</td></tr>'}</tbody></table></div></section>
       <div class="twocol"><section class="card"><h3>By part, last 30 days</h3><table class="mini"><tbody>${r.bySource.map((x) => `<tr><td>${PART[x.key] || esc(x.key)}</td><td class="n">${x.calls} calls</td><td class="n"><b>${usd(x.cost)}</b></td></tr>`).join('') || '<tr><td class="hint">Nothing yet.</td></tr>'}</tbody></table></section>
         <section class="card"><h3>By model, last 30 days</h3><table class="mini"><tbody>${r.byModel.map((x) => `<tr><td><code>${esc(x.key)}</code></td><td class="n">${x.calls} calls</td><td class="n"><b>${usd(x.cost)}</b></td></tr>`).join('') || '<tr><td class="hint">Nothing yet.</td></tr>'}</tbody></table></section></div>
       ${r.dailyCap && r.today.cost >= r.dailyCap ? `<section class="card"><p class="unpaidline"><b>The AI stopped for today:</b> it reached the daily cap of ${usd(r.dailyCap)}. It starts again at midnight, or raise the cap below.</p></section>` : ''}
       <section class="card"><h3>Budget and prices</h3>
-        <form id="aiBudget" class="autof"><label class="fld">Monthly budget, USD (0 = none)<input type="number" name="budget" min="0" step="1" value="${r.budget || 0}"></label><label class="fld">Daily cap, USD (0 = none)<input type="number" name="dailyCap" min="0" step="1" value="${r.dailyCap || 0}" title="The AI stops for the day at this cost and starts again at midnight"></label><button class="btn primary sm">Save</button><span class="small mut">Admins get a notification at 80% and 100%.</span></form>
-        <p class="hint">Dollars per million tokens. Change them when Anthropic changes its prices (platform.claude.com → pricing).</p>
+        <form id="aiBudget" class="autof"><label class="fld">Monthly budget, USD (0 = none)<input type="number" name="budget" min="0" step="1" value="${r.budget || 0}"></label><label class="fld">Daily cap, USD (0 = none)<input type="number" name="dailyCap" min="0" step="1" value="${r.dailyCap || 0}" title="The AI stops for the day at this cost and starts again at midnight"></label><label class="fld">Recordings into text, minutes a day (0 = no limit)<input type="number" name="sttDailyMin" min="0" step="10" value="${r.sttDailyMin || 0}" title="Past this, new recordings are kept as audio only until midnight"></label><button class="btn primary sm">Save</button><span class="small mut">Admins get a notification at 80% and 100%.</span></form>
+        <p class="hint">Dollars per million tokens. Change them when Anthropic changes its prices (platform.claude.com → pricing). For <code>whisper-1</code> (OpenAI speech to text) the Input price is per million seconds of audio: 100 means $0.006 a minute.</p>
         <form id="aiPrices"><div class="scroll"><table class="mini aiprice"><thead><tr><th>Model</th><th>Input</th><th>Output</th><th>Cache read</th><th>Cache write</th></tr></thead><tbody>
           ${prices.map(([m, p]) => `<tr data-m="${esc(m)}"><td><code>${esc(m)}</code></td>${['in', 'out', 'cr', 'cw'].map((k) => `<td><input type="number" step="0.001" min="0" name="${k}" value="${p[k] ?? ''}" aria-label="${esc(m)} ${k}"></td>`).join('')}</tr>`).join('')}
           <tr data-m=""><td><input type="text" name="model" placeholder="another model, e.g. claude-opus-5-5" aria-label="Model name"></td>${['in', 'out', 'cr', 'cw'].map((k) => `<td><input type="number" step="0.001" min="0" name="${k}" aria-label="New model ${k}"></td>`).join('')}</tr>
@@ -81,7 +82,7 @@
   document.addEventListener('submit', async (e) => {
     const b = e.target.closest('#aiBudget'), p = e.target.closest('#aiPrices'); if (!b && !p) return; e.preventDefault();
     try {
-      if (b) await api('/api/ai-usage/settings', { method: 'PUT', body: { budget: b.budget.value, dailyCap: b.dailyCap.value } });
+      if (b) await api('/api/ai-usage/settings', { method: 'PUT', body: { budget: b.budget.value, dailyCap: b.dailyCap.value, sttDailyMin: b.sttDailyMin.value } });
       else {
         const prices = {};
         for (const tr of p.querySelectorAll('tr[data-m]')) {

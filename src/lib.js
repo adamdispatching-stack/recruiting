@@ -13,12 +13,12 @@ async function sessionUser(req) {
 }
 // A dispatcher works with the trucks and the active drivers: the recruiting screens are not theirs.
 const DISPATCH_OK = [/^\/api\/(cases|playbooks|orientation|places|hometime)(\/|$)/, /^\/api\/(me|logout|beat|track)(\/|$)/, /^\/api\/notices/, /^\/api\/trucks(\/|$)/, /^\/api\/truck-events\//, /^\/api\/docs(\/|$)/, /^\/api\/fleet\//,
-  /^\/api\/drivers\/\d+\/profile/, /^\/api\/team\/(\d+|me)(\/month)?$/, /^\/api\/tg\/(chats|alerts|me-code|status)(\/|$)/];
+  /^\/api\/drivers\/\d+\/profile/, /^\/api\/team\/(\d+|me)(\/month)?$/, /^\/api\/tg\/(chats|alerts|me-code|status)(\/|$)/, /^\/api\/train(\/|$)/];
 const DISPATCH_GET = [/^\/api\/companies(\/\d+)?$/, /^\/api\/active(\/\d+)?$/, /^\/api\/kb(\/search)?$/];
 // A recruiter works with leads, onboarding and the trucks (not the fleet's settings, removing a truck or deleting its
 // history). The other dispatching screens (active drivers, road cases, shops, the shift desk, the dispatchers'
-// learning) are not theirs.
-const RECRUIT_NO = [/^\/api\/(cases|playbooks|places|hometime|active)(\/|$)/, /^\/api\/fleet\/settings(\/|$)/, /^\/api\/drivers\/\d+\/profile/,
+// learning and their daily training) are not theirs.
+const RECRUIT_NO = [/^\/api\/(cases|playbooks|places|hometime|active|train)(\/|$)/, /^\/api\/fleet\/settings(\/|$)/, /^\/api\/drivers\/\d+\/profile/,
   /^\/api\/tg\/(dispatch-readiness|updates|desk|routines|notes|terms|dispatchers)(\/|$)/];
 const recruiterMay = (req) => !RECRUIT_NO.some((r) => r.test(req.path));
 const dispatcherMay = (req) => { const p = req.path; return DISPATCH_OK.some((r) => r.test(p)) || (req.method === 'GET' && DISPATCH_GET.some((r) => r.test(p))); };
