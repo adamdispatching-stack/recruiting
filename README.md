@@ -109,7 +109,7 @@ Driver records include phone numbers, emails and driving history. The website re
 
 A dispatcher lands on **My profile** (`#/me`): photo, level and XP, streak, badges, the last 14 days, the coach's
 feedback, notebook pages and a share card (a picture of the level, to save or share from the phone).
-**Daily training** (`#/daily`) is seven parts, 100 points a day: an attention-to-detail check (10), a memory check (10),
+**Daily training** (`#/daily`) is seven parts, 100 points a day (22 cases, 19 of them general): an attention-to-detail check (10), a memory check (10),
 a case with the first move, the reason and a written message (40), three general questions about the day plus one
 teammate named for good work (10), the audio note of the day, 3 to 10 minutes (15), a second recording of 30 seconds
 to 3 minutes on what the dispatcher wants to improve and why (5), a photo of the notebook
@@ -135,6 +135,49 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
   (price of `whisper-1` in the price table: per million seconds, 100 = $0.006 a minute). The daily cap and the monthly
   budget cover it, and **Recordings into text, minutes a day** limits it on its own. A recording held back by a limit
   stays as audio and is picked up later; one recording is written down at most 3 times a day however often it is replaced.
+- **Dispatchers make their own account through the bot.** The **Dispatcher training** page shows an invitation link
+  (`t.me/<bot>?start=team_<code>`). The bot asks the name and the email in a private chat, makes the account (or gives
+  a login to the account it had already made from the driver groups) and sends the password there. **New link** makes
+  the old one stop working. An admin can also press **Add a dispatcher**. The code is `src/tg/join.js`.
+- **Reminders.** A dispatcher who works today and has not finished hears from the bot at the set times (default 14:00
+  and 20:00, team time) and gets a notice on the website. Days off are skipped.
+- **Weekly digest.** On Monday at 09:00 the admins get last week in one message: who trained, the averages, who was
+  named by teammates, the "needs attention" lines from the audio notes, and what waits for a decision.
+- **Empty recordings.** When almost nothing was said, the recording's points are taken back and wait until an admin
+  listens and gives them or not (needs the text, so `OPENAI_API_KEY`).
+- **Last 30 days** on the Dispatcher training page: days trained, average, the last 7 days against the 7 before, and
+  each skill in percent with the weakest one named.
+- **Dispatchers approve each other's knowledge.** On **Build knowledge** a dispatcher sees what teammates wrote and
+  presses **This is right**. When enough of them did (12, or the number set on the Dispatcher training page), the entry
+  goes into use without an admin, the writer gets the approval XP and the admins get a notice. Nobody approves his own
+  entry, and an admin can still approve or turn off any entry. Checks: `test/kb-votes.js`.
+- **Dispatchers with each other** (checks: `test/team-play.js`):
+  - **A teammate's profile.** The names on the leaderboard open it: level, streak, badges, thanks and the approved
+    knowledge entries. The scores, the recordings and the coach's words stay with the dispatcher and the admins.
+  - **Thanks.** "Say thanks" on a teammate's profile, with the reason. It shows there with the name, gives the
+    teammate +5 XP and counts as being named. Two a day, one per teammate.
+  - **Comments on a waiting knowledge entry.** Teammates say what they do differently; the writer can improve the
+    answer (the approvals then start again), and the admin sees the comments on the knowledge base page.
+  - **The weekly duel** (`#/duel`). Every Monday the dispatchers with a login are paired (the job in
+    `src/train-jobs.js`); each pair gets one general case. A dispatcher sees the other answer only after sending his
+    own, then both see what the case teaches. +10 XP, no ranking. With an odd number one waits and is first next week.
+    The admin reads the duels on the Dispatcher training page.
+- **Habits** (checks: `test/habits.js`):
+  - **Saved days.** Every 7 trainings in a row earn one saved day (three at most). A missed working day that the week
+    does not already forgive uses one, and the streak goes on.
+  - **A missed case comes back.** A wrong first move or a wrong reason puts the case on a list; it is the day's case
+    again 3 days later, then 10, then 30, until both are right (+10 XP then).
+  - **The weak skill of the week.** On Monday the lowest skill of the last 30 days becomes the focus. The profile shows
+    it against this week's number; 10 points up in at least 3 trainings is +30 XP.
+  - **Dispatcher of the week.** On Monday, from last week: 10 points a training, 15 a thanks, 20 an approved knowledge
+    entry (at least 3 trainings). Shown above the leaderboard, +25 XP.
+  - **"Almost there".** One message a day at most (11:00 to 20:00 team time), each target once: a level 30 XP away, a
+    streak badge or a saved day one training away, a badge level one step away.
+- **Like an app on a phone (dispatchers).** A bottom bar (Home, Training, Knowledge, Duel, More) with a dot on what
+  waits, `public/manifest.webmanifest` and the icons in `public/img` so it can be put on the home screen and opens
+  full screen, and small animations that are off when the phone asks for reduced motion.
+- **Audio is kept 15 days.** After that the sound is deleted; the text and the summary stay.
+  Reminders, the digest and the clean-up are in `src/train-jobs.js` and run in the copy of the server that runs the bot.
 - **Build knowledge** (`#/know`): a dispatcher answers a question the site asks, or writes an own question and answer.
   Each entry carries their name, gives 10 XP (5 entries a day) and waits under **Knowledge base > To approve**; 15 XP more
   when an admin approves it. An entry that repeats an existing one is refused: by matching words, and with

@@ -44,6 +44,9 @@ async function caseOf(u, day, row) {
   const ok = (await q(`SELECT case_id FROM train_rules`)).rows.map((r) => r.case_id);
   if (have && ok.includes(have.id)) return have;
   const recent = (await q(`SELECT tasks->'case'->>'id' id FROM train_days WHERE user_id = $1 AND day < $2 AND tasks->'case'->>'id' IS NOT NULL ORDER BY day DESC LIMIT 11`, [u.id, day])).rows.map((r) => r.id);
+  // a case he missed comes back when it is due (3, 10, then 30 days later), before any new case
+  const again = (await q(`SELECT case_id, stage FROM train_replay WHERE user_id = $1 AND cleared_at IS NULL AND due <= $2 ORDER BY due, case_id`, [u.id, day])).rows.find((r) => { const x = T.CASE_BY_ID[r.case_id]; return x && (!x.rule || ok.includes(x.id)); });
+  if (again) { row.tasks.case = { id: again.case_id, replay: again.stage + 1 }; await setTask(u.id, day, 'case', row.tasks.case); return T.CASE_BY_ID[again.case_id]; }
   const c = T.caseFor(u.id, day, recent, ok);
   row.tasks.case = { id: c.id }; await setTask(u.id, day, 'case', row.tasks.case);
   return c;
@@ -83,17 +86,18 @@ async function streakOf(u, today) {
   const offs = new Set((await q(`SELECT day::text d FROM days_off WHERE user_id = $1 AND day >= $2::date - 400`, [u.id, today])).rows.map((r) => r.d));
   const week = hours.weekOf(u); const works = (d) => !!week[new Date(d + 'T12:00:00Z').getUTCDay()] && !offs.has(d);
   let from = T.addDays(today, -400); if (born > from) from = born;
-  let run = 0, best = 0; const frozen = new Set(); const days = [];
+  let run = 0, best = 0, bank = 0; const frozen = new Set(); const days = []; // bank: saved days, one for every 7 trainings in a row, three at most
   for (let d = from; d <= today; d = T.addDays(d, 1)) {
     let s;
-    if (done.has(d)) { run++; best = Math.max(best, run); s = 'done'; }
+    if (done.has(d)) { run++; best = Math.max(best, run); if (run % 7 === 0) bank = Math.min(3, bank + 1); s = 'done'; }
     else if (d === today) s = 'today';
     else if (!works(d)) s = 'skip';
     else if (run > 0 && !frozen.has(monday(d))) { frozen.add(monday(d)); s = 'frozen'; }
+    else if (run > 0 && bank > 0) { bank--; s = 'saved'; } // a saved day covers the miss
     else { run = 0; s = 'miss'; }
     days.push({ d, s });
   }
-  return { current: run, best, atStake: run > 0 && !done.has(today) && works(today), freezeUsed: frozen.has(monday(today)), days: days.slice(-14) };
+  return { current: run, best, atStake: run > 0 && !done.has(today) && works(today), freezeUsed: frozen.has(monday(today)), saved: bank, toSave: 7 - (run % 7), days: days.slice(-14) };
 }
 
 // ---------- badges ----------
@@ -107,7 +111,7 @@ async function counts(u) {
     FROM train_days WHERE user_id = $1`, [u.id])).rows[0];
   const notes = +(await q(`SELECT count(*)::int n FROM train_notes WHERE user_id = $1`, [u.id])).rows[0].n;
   const updates = +(await q(`SELECT count(*)::int n FROM train_voice WHERE user_id = $1 AND kind = 'update'`, [u.id])).rows[0].n;
-  const kudos = +(await q(`SELECT count(*)::int n FROM train_kudos WHERE to_id = $1`, [u.id])).rows[0].n;
+  const kudos = +(await q(`SELECT count(*)::int n FROM train_named WHERE to_id = $1`, [u.id])).rows[0].n;
   const kb = +(await q(`SELECT count(*)::int n FROM tg_knowledge WHERE added_by_id = $1`, [u.id])).rows[0].n;
   const t = (await q(`SELECT count(*) FILTER (WHERE added_by_id = $1)::int opened, count(*) FILTER (WHERE closed_by_id = $1 AND status = 'fixed')::int closed,
       count(*) FILTER (WHERE closed_by_id = $1 AND status = 'fixed' AND cost IS NOT NULL AND paid)::int paid FROM truck_events WHERE added_by_id = $1 OR closed_by_id = $1`, [u.id])).rows[0];
@@ -181,7 +185,146 @@ async function kbAsk(u) {
   if (!question) { const left = T.KB_SEED.filter((x) => !taken(x)); if (!left.length) return null; question = left[Math.floor(Math.random() * left.length)]; }
   return (await q(`INSERT INTO kb_asks (user_id, question, by) VALUES ($1, $2, $3) RETURNING id, question, by`, [u.id, question, by])).rows[0];
 }
-// an admin approved an entry a dispatcher wrote (called from the knowledge base page)
+const hesc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// ---------- habits: a missed case comes back, the weak skill of the week, the dispatcher of the week ----------
+const REPLAY_DAYS = [3, 10, 30]; const REPLAY_XP = 10; const FOCUS_XP = 30; const FOCUS_UP = 10; const BEST_XP = 25;
+// after a case: a wrong first move or a wrong reason puts it on the list; getting it right when it comes back takes it off
+async function replayAfter(userId, day, caseId, k) {
+  const missed = (k.firstPts || 0) < 10 || !k.whyRight;
+  if (k.replay) {
+    if (!missed) { await q(`UPDATE train_replay SET cleared_at = now() WHERE user_id = $1 AND case_id = $2`, [userId, caseId]); await addXp(userId, day, 'replay', `replay:${caseId}:${day}`, REPLAY_XP); return { state: 'fixed', xp: REPLAY_XP }; }
+    const days = REPLAY_DAYS[Math.min(k.replay, 2)];
+    await q(`UPDATE train_replay SET stage = stage + 1, due = $3::date + $4::int WHERE user_id = $1 AND case_id = $2`, [userId, caseId, day, days]); return { state: 'again', days };
+  }
+  if (!missed) return null;
+  await q(`INSERT INTO train_replay (user_id, case_id, stage, due, first_day) VALUES ($1, $2, 0, $3::date + $4::int, $3) ON CONFLICT (user_id, case_id) DO UPDATE SET stage = 0, due = EXCLUDED.due, cleared_at = NULL`, [userId, caseId, day, REPLAY_DAYS[0]]);
+  return { state: 'new', days: REPLAY_DAYS[0] };
+}
+const replayWaiting = async (userId) => { const r = (await q(`SELECT count(*)::int n, min(due)::text next FROM train_replay WHERE user_id = $1 AND cleared_at IS NULL`, [userId])).rows[0]; return { waiting: r.n, next: r.next }; };
+// each skill in percent over a set of finished days
+const SKILL_NAMES = { eye: 'Attention to detail', mem: 'Memory', first: 'The first move', why: 'The reason', reply: 'The message', reflect: 'Reflection' };
+const SKILL_TIPS = { eye: 'Read every line twice before you answer. Speed costs more than it saves.', mem: 'Say the numbers to yourself once before the screen changes.',
+  first: 'Before you act, ask yourself: what is the one thing that is unclear here?', why: 'After each case, say the reason in one sentence in your own words.',
+  reply: 'Write the message so the other person only has to pick or confirm.', reflect: 'Name one concrete thing, not a feeling: what happened, and what you do next time.' };
+function skillsOf(rows) {
+  const P = T.POINTS; const k = (t) => t.case || {};
+  const pct = (f) => (rows.length ? Math.round(100 * rows.reduce((a, r) => a + Math.max(0, Math.min(1, f(r.tasks) || 0)), 0) / rows.length) : null);
+  return { eye: pct((t) => (t.eye || {}).pts / P.eye), mem: pct((t) => (t.mem || {}).pts / P.mem), first: pct((t) => k(t).firstPts / 10), why: pct((t) => (k(t).whyRight ? 1 : 0)),
+    reply: pct((t) => ((k(t).pts || 0) - (k(t).firstPts || 0) - (k(t).whyRight ? 10 : 0)) / 20), reflect: pct((t) => (t.reflect || {}).pts / P.reflect) };
+}
+const doneRows = async (userId, from, to) => (await q(`SELECT tasks, score FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND day >= $2 AND day < $3`, [userId, from, to])).rows;
+// the weak skill of the week: the lowest of the last 30 days, fixed on Monday, measured again through the week
+async function weekFocusMake(userId, week) {
+  const have = (await q(`SELECT skill, before FROM train_focus WHERE user_id = $1 AND week = $2`, [userId, week])).rows[0]; if (have) return { ...have, fresh: false };
+  const rows = await doneRows(userId, T.addDays(week, -30), week); if (rows.length < 3) return null;
+  const w = Object.entries(skillsOf(rows)).filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0]; if (!w || w[1] >= 85) return null;
+  const made = (await q(`INSERT INTO train_focus (user_id, week, skill, before) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING skill, before`, [userId, week, w[0], w[1]])).rows[0];
+  return made ? { ...made, fresh: true } : null;
+}
+async function weekFocusOut(u, day) {
+  const week = weekOf(day); const f = await weekFocusMake(u.id, week); if (!f) return null;
+  const rows = await doneRows(u.id, week, T.addDays(week, 7)); const now = rows.length ? skillsOf(rows)[f.skill] : null;
+  return { skill: f.skill, name: SKILL_NAMES[f.skill], tip: SKILL_TIPS[f.skill], before: f.before, now, days: rows.length, goal: Math.min(100, f.before + FOCUS_UP), needDays: 3, xp: FOCUS_XP };
+}
+// the weeks that are over: did the skill go up? (the background job calls this)
+async function weekFocusJudge() {
+  const day = await lib.today(); const out = [];
+  for (const f of (await q(`SELECT user_id, week::text w, skill, before FROM train_focus WHERE judged_at IS NULL AND week < $1`, [weekOf(day)])).rows) {
+    const rows = await doneRows(f.user_id, f.w, T.addDays(f.w, 7)); const after = rows.length ? skillsOf(rows)[f.skill] : null;
+    const won = rows.length >= 3 && after !== null && after >= Math.min(100, f.before + FOCUS_UP);
+    await q(`UPDATE train_focus SET after = $3, won = $4, judged_at = now() WHERE user_id = $1 AND week = $2`, [f.user_id, f.w, after, won]);
+    if (won) await addXp(f.user_id, day, 'focus', `focus:${f.w}`, FOCUS_XP);
+    out.push({ userId: f.user_id, skill: SKILL_NAMES[f.skill], before: f.before, after, won, days: rows.length });
+  }
+  return out;
+}
+// the dispatcher of last week: trainings done, thanks received, knowledge that was approved (the background job calls this on Monday)
+async function bestOfWeek() {
+  const day = await lib.today(); const week = weekOf(day); const from = T.addDays(week, -7);
+  if ((await q(`SELECT 1 FROM train_best WHERE week = $1`, [from])).rows[0]) return null;
+  let top = null;
+  for (const u of (await q(`SELECT id, name FROM users WHERE active AND role = 'dispatcher' AND email NOT LIKE '%@no-login.fleethire'`)).rows) {
+    const r = (await q(`SELECT (SELECT count(*)::int FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND day >= $2 AND day < $3) days,
+      (SELECT coalesce(round(avg(score)), 0)::int FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND day >= $2 AND day < $3) avg,
+      (SELECT count(*)::int FROM train_named WHERE to_id = $1 AND day >= $2 AND day < $3) named,
+      (SELECT count(*)::int FROM tg_knowledge WHERE added_by_id = $1 AND active AND created_at::date >= $2 AND created_at::date < $3) kb`, [u.id, from, week])).rows[0];
+    const points = r.days * 10 + r.named * 15 + r.kb * 20; if (r.days < 3) continue;
+    if (!top || points > top.points || (points === top.points && r.avg > top.why.avg)) top = { id: u.id, name: u.name, points, why: r };
+  }
+  const made = (await q(`INSERT INTO train_best (week, user_id, points, why) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING week`, [from, top ? top.id : null, top ? top.points : 0, JSON.stringify(top ? top.why : {})])).rows[0];
+  if (!made || !top) return null;
+  await addXp(top.id, day, 'best', `best:${from}`, BEST_XP);
+  return { ...top, week: from, xp: BEST_XP };
+}
+const bestWhy = (w) => [w.days ? `${w.days} training${w.days === 1 ? '' : 's'}` : '', w.named ? `thanked ${w.named} time${w.named === 1 ? '' : 's'}` : '', w.kb ? `${w.kb} knowledge entr${w.kb === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(', ');
+// ---------- dispatchers with each other: a teammate's profile, thanks, comments on an entry, the weekly duel ----------
+const THANKS = { day: 2, xp: 5 }; const DUEL_XP = 10;
+const photoOf = async (id) => { const p = (await q(`SELECT at FROM user_photos WHERE user_id = $1`, [id])).rows[0]; return p ? new Date(p.at).getTime() : null; };
+async function thanksLeft(me, toId, day) {
+  const r = (await q(`SELECT count(*)::int n, count(*) FILTER (WHERE to_id = $3)::int him FROM train_thanks WHERE from_id = $1 AND day = $2`, [me.id, day, toId])).rows[0];
+  return { left: me.role === 'admin' ? 1 : Math.max(0, THANKS.day - r.n), given: r.him > 0, xp: THANKS.xp, dayMax: THANKS.day };
+}
+// what a dispatcher sees of a teammate: the level, the badges, the thanks and the approved knowledge. Never the scores, the recordings or the coach's words.
+async function mateOut(me, id) {
+  const u = (await q(`SELECT * FROM users WHERE id = $1 AND active AND role = 'dispatcher'`, [id])).rows[0]; if (!u) return null;
+  const day = await lib.today(); const streak = await streakOf(u, day); const b = await badgesOf(u, streak); const xp = await totalXp(u.id);
+  const week = +(await q(`SELECT coalesce(sum(xp), 0)::int n FROM train_xp WHERE user_id = $1 AND day > $2::date - 7`, [u.id, day])).rows[0].n;
+  const since = (await q(`SELECT (created_at AT TIME ZONE $2)::date::text d FROM users WHERE id = $1`, [u.id, db.settings.tz])).rows[0].d;
+  const named = (await q(`SELECT k.day::text d, k.text, f.name FROM train_named k JOIN users f ON f.id = k.from_id WHERE k.to_id = $1 ORDER BY k.day DESC, k.at DESC LIMIT 8`, [u.id])).rows;
+  const entries = (await q(`SELECT id, question, answer FROM tg_knowledge WHERE added_by_id = $1 AND active ORDER BY id DESC LIMIT 6`, [u.id])).rows;
+  const kbOk = +(await q(`SELECT count(*)::int n FROM tg_knowledge WHERE added_by_id = $1 AND active`, [u.id])).rows[0].n;
+  return { self: false, mate: true, today: day, person: { id: u.id, name: u.name, role: u.role, since, photo: await photoOf(u.id) }, level: T.levelOf(xp), xp: { total: xp, week },
+    streak: { current: streak.current, best: streak.best }, badges: b.list, badgeGroups: T.BADGE_GROUPS.map((g) => ({ id: g.id, name: g.name, what: g.what })), earned: b.earned, total: b.total, tiers: T.TIERS,
+    kb: { approved: kbOk, entries }, kudos: { count: b.counts.kudos, recent: named.map((k) => ({ day: k.d, text: k.text, from: k.name })) }, thanks: await thanksLeft(me, u.id, day) };
+}
+// the comments on knowledge entries, by entry
+async function kbNotes(ids, meId) {
+  const out = {}; if (!ids.length) return out;
+  for (const c of (await q(`SELECT c.entry_id, c.user_id, c.text, u.name FROM kb_comments c JOIN users u ON u.id = c.user_id WHERE c.entry_id = ANY($1::int[]) ORDER BY c.id`, [ids])).rows)
+    (out[c.entry_id] = out[c.entry_id] || []).push({ by: c.name, text: c.text, mine: c.user_id === meId });
+  return out;
+}
+// the weekly duel: two dispatchers, one case; each sees the other's answer after sending his own
+const weekOf = (day) => T.addDays(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
+const duelCases = () => T.CASES.filter((c) => !c.rule);
+async function duelPairs() { // called by the background job: pairs everyone with a login who has no duel this week
+  const week = weekOf(await lib.today());
+  const free = (await q(`SELECT u.id, u.name, EXISTS (SELECT 1 FROM train_duels d WHERE d.week = $1::date - 7 AND u.id IN (d.a_id, d.b_id)) last FROM users u
+    WHERE u.active AND u.role = 'dispatcher' AND u.email NOT LIKE '%@no-login.fleethire' AND NOT EXISTS (SELECT 1 FROM train_duels d WHERE d.week = $1 AND u.id IN (d.a_id, d.b_id))`, [week])).rows;
+  if (free.length < 2) return [];
+  free.forEach((x) => { x.r = Math.random(); }); free.sort((a, b) => (a.last - b.last) || (a.r - b.r)); // whoever sat out last week goes first, so the one left over changes
+  const made = [];
+  for (let i = 0; i + 1 < free.length; i += 2) {
+    const a = free[i], b = free[i + 1];
+    const used = (await q(`SELECT case_id FROM train_duels WHERE a_id IN ($1, $2) OR b_id IN ($1, $2)`, [a.id, b.id])).rows.map((r) => r.case_id);
+    const all = duelCases(); const pool = all.filter((c) => !used.includes(c.id)); const c = (pool.length ? pool : all)[Math.floor(Math.random() * (pool.length || all.length))];
+    const d = (await q(`INSERT INTO train_duels (week, a_id, b_id, case_id) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id`, [week, a.id, b.id, c.id])).rows[0];
+    if (d) made.push({ id: d.id, week, a, b, title: c.title });
+  }
+  return made;
+}
+async function duelView(d, me) {
+  const first = d.a_id === me.id; const c = T.CASE_BY_ID[d.case_id] || { title: 'A case', situation: '', first: { options: [] } };
+  const o = (await q(`SELECT id, name FROM users WHERE id = $1`, [first ? d.b_id : d.a_id])).rows[0] || { id: 0, name: 'A teammate' };
+  const mine = first ? d.a_text : d.b_text, theirs = first ? d.b_text : d.a_text; const both = !!(mine && theirs);
+  const best = [...c.first.options].sort((x, y) => y.pts - x.pts)[0];
+  return { id: d.id, week: d.w, with: { id: o.id, name: o.name, photo: await photoOf(o.id) }, title: c.title, situation: c.situation, mine: mine || null, theirDone: !!theirs, theirs: both ? theirs : null,
+    best: both && best ? { move: best.t, note: best.note } : null };
+}
+// dispatchers approve each other's entries: when enough of them said yes, the entry goes into use without an admin
+const kbNeed = () => { const n = Math.round(+((db.settings.train || {}).kbVotes)); return n >= 1 && n <= 200 ? n : 12; };
+const KB_VOTES = `(SELECT count(*)::int FROM kb_votes v JOIN users vu ON vu.id = v.user_id WHERE v.entry_id = k.id AND vu.active AND vu.role = 'dispatcher')`;
+async function kbTeamApprove(id) {
+  const need = kbNeed(); const row = (await q(`SELECT ${KB_VOTES} n FROM tg_knowledge k WHERE k.id = $1`, [id])).rows[0]; const votes = row ? +row.n : 0;
+  if (votes < need) return { votes, need, approved: false };
+  const k = (await q(`UPDATE tg_knowledge SET active = true, review = false, approved_by = $2 WHERE id = $1 AND NOT active AND review RETURNING *`, [id, `the team (${votes} dispatchers)`])).rows[0];
+  if (!k) return { votes, need, approved: false };
+  await kbApproved(k).catch(() => {});
+  for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows)
+    await db.notify(db.pool, a.id, 'kb', `${votes} dispatchers approved a knowledge base entry by ${k.added_by || 'a dispatcher'}, so it is in use now: ${String(k.question).slice(0, 200)}`, '#/kb').catch(() => {});
+  return { votes, need, approved: true };
+}
+// an admin (or enough dispatchers) approved an entry a dispatcher wrote
 async function kbApproved(k) {
   if (!k || !k.added_by_id) return;
   const day = await lib.today();
@@ -190,15 +333,40 @@ async function kbApproved(k) {
 }
 // ---------- the recordings as text: OpenAI writes down what was said, Claude sums it up (both in the background) ----------
 const isEnglish = (l) => !l || /^(en|english)$/i.test(l);
-const VCOLS = `id, day::text d, seconds, kind, transcript, lang, summary, ai_state, ai_error`;
+const VCOLS = `id, day::text d, seconds, kind, transcript, lang, summary, ai_state, ai_error, held, purged_at`;
 const vOut = (v) => { const s = v.summary || null; const ready = v.ai_state === 'done';
   return { id: v.id, day: v.d, seconds: v.seconds, kind: v.kind, state: ready ? 'done' : v.ai_state === 'fail' ? 'fail' : stt.on() ? 'wait' : 'off', error: v.ai_state === 'fail' ? v.ai_error : null,
-    english: ready ? isEnglish(v.lang) && (!s || s.english !== false) : null, lang: v.lang || null, empty: !!(s && s.empty), summary: s ? s.summary : null, points: s ? s.points || [] : [], attention: s ? s.attention || '' : '', transcript: v.transcript || null }; };
+    english: ready ? isEnglish(v.lang) && (!s || s.english !== false) : null, lang: v.lang || null, empty: !!(s && s.empty), summary: s ? s.summary : null, points: s ? s.points || [] : [], attention: s ? s.attention || '' : '', transcript: v.transcript || null, held: v.held || null, audio: !v.purged_at }; };
+// a recording with almost nothing said: its points wait until an admin gives them (or not)
+const slotOfKind = (kind) => (kind === 'improve' ? 'grow' : 'voice');
+async function holdPoints(v) {
+  if (!(await q(`UPDATE train_voice SET held = 'wait' WHERE id = $1 AND held IS NULL RETURNING id`, [v.id])).rows[0]) return;
+  const slot = slotOfKind(v.kind); const row = (await q(`SELECT tasks, done_at FROM train_days WHERE user_id = $1 AND day = $2`, [v.user_id, v.d])).rows[0];
+  const t = row && row.tasks[slot]; if (!t || !t.pts) return;
+  await setTask(v.user_id, v.d, slot, { ...t, pts: 0, heldPts: t.pts }); await addXp(v.user_id, v.d, 'task', `${v.d}:${slot}`, 0);
+  if (row.done_at) await q(`UPDATE train_days SET score = greatest(0, score - $3) WHERE user_id = $1 AND day = $2`, [v.user_id, v.d, t.pts]);
+  await db.notify(db.pool, v.user_id, 'voice', `Almost nothing was said in your ${v.kind === 'improve' ? 'recording about what to improve' : 'audio note'}, so its ${t.pts} points wait until your manager has listened.`, '#/me').catch(() => {});
+}
+async function heldDecision(id, give) {
+  const v = (await q(`SELECT id, user_id, kind, day::text d, held FROM train_voice WHERE id = $1`, [id])).rows[0];
+  if (!v || v.held !== 'wait') return false;
+  const slot = slotOfKind(v.kind); let pts = 0;
+  if (give) {
+    const row = (await q(`SELECT tasks, done_at FROM train_days WHERE user_id = $1 AND day = $2`, [v.user_id, v.d])).rows[0]; const t = row && row.tasks[slot];
+    if (t) { pts = t.heldPts || T.POINTS[slot]; const next = { ...t, pts }; delete next.heldPts;
+      await setTask(v.user_id, v.d, slot, next); await addXp(v.user_id, v.d, 'task', `${v.d}:${slot}`, pts);
+      if (row.done_at) await q(`UPDATE train_days SET score = least(100, score + $3) WHERE user_id = $1 AND day = $2`, [v.user_id, v.d, pts]); }
+  }
+  await q(`UPDATE train_voice SET held = $2 WHERE id = $1`, [id, give ? 'yes' : 'no']);
+  await db.notify(db.pool, v.user_id, 'voice', give ? `Your manager gave the ${pts} points for your recording of ${v.d}.` : `No points for your recording of ${v.d}: almost nothing was said. Talk it through properly next time.`, '#/me').catch(() => {});
+  return true;
+}
+const worksOn = async (u, day) => !!hours.weekOf(u)[new Date(day + 'T12:00:00Z').getUTCDay()] && !(await q(`SELECT 1 FROM days_off WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
 const voiceBusy = new Set();
 async function voiceText(id) {
   if (!stt.on() || voiceBusy.has(id)) return; voiceBusy.add(id); let again = false;
   try {
-    const v = (await q(`SELECT id, user_id, kind, mime, data, seconds, transcript, lang, ai_runs, at::text a FROM train_voice WHERE id = $1`, [id])).rows[0]; if (!v) return;
+    const v = (await q(`SELECT id, user_id, kind, day::text d, mime, data, seconds, transcript, lang, ai_runs, purged_at, at::text a FROM train_voice WHERE id = $1`, [id])).rows[0]; if (!v || v.purged_at) return;
     await q(`UPDATE train_voice SET ai_state = 'work', ai_error = NULL, ai_tries = ai_tries + 1 WHERE id = $1`, [id]);
     let words = v.transcript, lang = v.lang;
     if (words === null) {
@@ -218,6 +386,7 @@ async function voiceText(id) {
       sum = T.voiceClean(((j.content || []).find((x) => x.type === 'tool_use') || {}).input);
     }
     if (!(await q(`UPDATE train_voice SET summary = $2, ai_state = 'done' WHERE id = $1 AND at::text = $3`, [id, sum ? JSON.stringify(sum) : null, v.a])).rowCount) { again = true; return; }
+    if (sum && sum.empty) await holdPoints(v);
     if (!isEnglish(lang) || (sum && !sum.english)) await db.notify(db.pool, v.user_id, 'voice', `Your ${v.kind === 'improve' ? 'recording about what to improve' : 'audio note'} was not in English. Please record in English, so your manager and the whole team can use it.`, '#/me').catch(() => {});
   } catch (e) {
     // held back by a limit: not a failed try, so it is picked up again when the limit allows
@@ -227,7 +396,7 @@ async function voiceText(id) {
 // recordings left without text (the server restarted, or the service was down): picked up when an admin opens the team page
 async function voiceCatchUp() {
   if (!stt.on()) return;
-  const rows = (await q(`SELECT id FROM train_voice WHERE ai_state IS DISTINCT FROM 'done' AND ai_tries < 3 AND at > now() - interval '7 days' ORDER BY id DESC LIMIT 6`)).rows;
+  const rows = (await q(`SELECT id FROM train_voice WHERE ai_state IS DISTINCT FROM 'done' AND purged_at IS NULL AND ai_tries < 3 AND at > now() - interval '7 days' ORDER BY id DESC LIMIT 6`)).rows;
   for (const r of rows) await voiceText(r.id);
 }
 const rec = (v, slot) => ({ done: !!(v && v.id), id: (v || {}).id || null, seconds: (v || {}).seconds || 0, pts: (v || {}).pts || 0, min: VOICE[slot].min, max: VOICE[slot].max });
@@ -239,7 +408,7 @@ async function todayOf(u) {
   const best = c.first.options.find((o) => o.pts === 10);
   return { day, done: !!row.done_at, score: row.score, points: T.POINTS, ai: claude.on(), stt: stt.on(), parts: parts(t), feedback: row.feedback || null,
     eye: pub(e, es), mem: pub(m, t.mem || {}),
-    case: { id: c.id, title: c.title, situation: c.situation, pts: k.pts || 0, done: caseDone(k),
+    case: { id: c.id, title: c.title, situation: c.situation, replay: k.replay || 0, pts: k.pts || 0, done: caseDone(k),
       first: { q: c.first.q, options: ord.first.map((i) => ({ i, t: c.first.options[i].t })), chosen: k.first ?? null, pts: k.firstPts ?? null, note: k.first !== undefined ? c.first.options[k.first].note : null, best: k.first !== undefined ? best.t : null },
       why: k.first === undefined ? null : { q: c.why.q, options: ord.why.map((i) => ({ i, t: c.why.options[i] })), chosen: k.why ?? null, right: k.why !== undefined ? !!k.whyRight : null, rightText: k.why !== undefined ? c.why.options[c.why.right] : null, explain: k.why !== undefined ? c.why.explain : null },
       write: k.why === undefined ? null : { ask: c.write.ask, reply: k.reply || '', model: k.reply ? c.write.model : null, points: k.reply ? c.write.points : null, self: k.self || null, ai: k.ai || null } },
@@ -291,6 +460,8 @@ async function finish(u) {
 module.exports = (app) => {
   // ---------- the profile ----------
   app.get('/api/train/me', needUser, wrap(async (req, res) => {
+    const want = +req.query.user || 0; // a dispatcher opens a teammate: the public part only
+    if (want && want !== req.user.id && req.user.role === 'dispatcher') { const m = await mateOut(req.user, want); return m ? res.json(m) : res.status(404).json({ error: 'Dispatcher not found' }); }
     const u = await who(req, res); if (!u) return;
     const day = await lib.today(); const tz = db.settings.tz;
     const row = (await q(`SELECT tasks, score, done_at FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0] || { tasks: {}, score: null, done_at: null };
@@ -304,13 +475,13 @@ module.exports = (app) => {
     const avg7 = (await q(`SELECT round(avg(score))::int n FROM (SELECT score FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL ORDER BY day DESC LIMIT 7) s`, [u.id])).rows[0].n;
     const kbXp = +(await q(`SELECT coalesce(sum(xp), 0)::int n FROM train_xp WHERE user_id = $1 AND kind = 'kb'`, [u.id])).rows[0].n;
     const kbOk = +(await q(`SELECT count(*)::int n FROM tg_knowledge WHERE added_by_id = $1 AND active`, [u.id])).rows[0].n;
-    const kudos = (await q(`SELECT k.day::text d, k.text, f.name FROM train_kudos k JOIN users f ON f.id = k.from_id WHERE k.to_id = $1 ORDER BY k.day DESC, k.id DESC LIMIT 8`, [u.id])).rows;
+    const kudos = (await q(`SELECT k.day::text d, k.text, f.name FROM train_named k JOIN users f ON f.id = k.from_id WHERE k.to_id = $1 ORDER BY k.day DESC, k.at DESC LIMIT 8`, [u.id])).rows;
     const voices = (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 ORDER BY day DESC, kind DESC LIMIT 10`, [u.id])).rows;
     const since = (await q(`SELECT (created_at AT TIME ZONE $2)::date::text d FROM users WHERE id = $1`, [u.id, tz])).rows[0].d;
     res.json({ self: u.id === req.user.id, today: day,
       person: { id: u.id, name: u.name, role: u.role, since, photo: photo ? new Date(photo.at).getTime() : null },
       level: T.levelOf(xp), levels: T.LEVELS.map(([at, name], i) => ({ n: i + 1, at, name })), xp: { total: xp, today: x.today, week: x.week },
-      streak, day: { done: !!row.done_at, score: row.score, parts: parts(row.tasks), max: 100 },
+      streak, skillWeek: await weekFocusOut(u, day), replay: await replayWaiting(u.id), day: { done: !!row.done_at, score: row.score, parts: parts(row.tasks), max: 100 },
       badges: b.list, badgeGroups: T.BADGE_GROUPS.map((g) => ({ id: g.id, name: g.name, what: g.what })), earned: b.earned, total: b.total, tiers: T.TIERS,
       stats: { sessions: b.counts.sessions, avg: b.counts.avg, avg7, perfect: b.counts.perfect, eye: b.counts.eye, bestMoves: b.counts.ask },
       tickets: { opened7: tk.opened7, closed7: tk.closed7, open: tk.open, opened: b.counts.opened, closed: b.counts.closed },
@@ -385,7 +556,7 @@ module.exports = (app) => {
       const pts = (k.firstPts || 0) + (k.whyRight ? 10 : 0) + replyPts;
       await setTask(u.id, day, 'case', { ...k, self, selfTicks: ticks, replyPts, pts, at: new Date().toISOString() });
       await addXp(u.id, day, 'task', `${day}:case`, pts);
-      return res.json({ pts, replyPts });
+      return res.json({ pts, replyPts, replay: await replayAfter(u.id, day, c.id, k) });
     }
     bad('Unknown step');
   }));
@@ -421,7 +592,7 @@ module.exports = (app) => {
     if (buf.length > 16 * 1024 * 1024) return res.status(413).json({ error: 'The recording is too big to save. Record a shorter one.' });
     const id = (await q(`INSERT INTO train_voice (user_id, day, kind, mime, seconds, size, data) VALUES ($1, $2, $3, $4, $5, $6, $7)
       ON CONFLICT (user_id, day, kind) DO UPDATE SET mime = EXCLUDED.mime, seconds = EXCLUDED.seconds, size = EXCLUDED.size, data = EXCLUDED.data, at = now(),
-        transcript = NULL, lang = NULL, summary = NULL, ai_state = NULL, ai_error = NULL, ai_tries = 0 RETURNING id`, [u.id, day, V.kind, mime, seconds, buf.length, buf])).rows[0].id;
+        transcript = NULL, lang = NULL, summary = NULL, ai_state = NULL, ai_error = NULL, ai_tries = 0, held = NULL, purged_at = NULL RETURNING id`, [u.id, day, V.kind, mime, seconds, buf.length, buf])).rows[0].id;
     await setTask(u.id, day, slot, { id, seconds, pts: T.POINTS[slot], at: new Date().toISOString() });
     await addXp(u.id, day, 'task', `${day}:${slot}`, T.POINTS[slot]);
     res.json({ ok: true, id, pts: T.POINTS[slot] });
@@ -436,8 +607,9 @@ module.exports = (app) => {
     res.json({ ok: true });
   }));
   app.get('/api/train/voice/:id', needUser, wrap(async (req, res) => {
-    const v = (await q(`SELECT user_id, mime, data FROM train_voice WHERE id = $1`, [+req.params.id || 0])).rows[0];
+    const v = (await q(`SELECT user_id, mime, data, purged_at FROM train_voice WHERE id = $1`, [+req.params.id || 0])).rows[0];
     if (!v || (v.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'Not found' });
+    if (v.purged_at) return res.status(410).json({ error: 'The audio was deleted after 15 days. The text is kept.' });
     res.set({ 'Content-Type': v.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(v.data);
   }));
   // the notebook page: one photo a day (a new one replaces it until the training is finished)
@@ -472,7 +644,8 @@ module.exports = (app) => {
     for (const u of people) { const st = await streakOf(u, day); const L = T.levelOf(u.xp);
       out.push({ id: u.id, name: u.name, photo: u.photo_at ? new Date(u.photo_at).getTime() : null, level: L.n, levelName: L.name, week: u.week, streak: st.current, today: u.today, me: u.id === req.user.id }); }
     out.sort((a, b) => b.week - a.week || b.streak - a.streak || a.name.localeCompare(b.name));
-    res.json({ people: out.map((p, i) => ({ ...p, rank: i + 1 })) });
+    const bw = (await q(`SELECT b.week::text w, b.why, u.id, u.name FROM train_best b JOIN users u ON u.id = b.user_id WHERE b.week = $1::date - 7`, [weekOf(day)])).rows[0];
+    res.json({ best: bw ? { id: bw.id, name: bw.name, why: bestWhy(bw.why), me: bw.id === req.user.id } : null, people: out.map((p, i) => ({ ...p, rank: i + 1 })) });
   }));
 
   // ---------- one finished day, in full (his own, or an admin) ----------
@@ -507,13 +680,28 @@ module.exports = (app) => {
   // ---------- the knowledge base, built by the dispatchers ----------
   app.get('/api/train/kb', needUser, wrap(async (req, res) => {
     const u = req.user; const day = await lib.today();
-    const mine = (await q(`SELECT id, question, answer, active, review, created_at FROM tg_knowledge WHERE added_by_id = $1 ORDER BY id DESC LIMIT 60`, [u.id])).rows;
+    const mine = (await q(`SELECT k.id, k.question, k.answer, k.active, k.review, k.created_at, ${KB_VOTES} votes FROM tg_knowledge k WHERE k.added_by_id = $1 ORDER BY k.id DESC LIMIT 60`, [u.id])).rows;
     const today = +(await q(`SELECT count(*)::int n FROM train_xp WHERE user_id = $1 AND kind = 'kb' AND day = $2 AND ref LIKE 'add:%'`, [u.id, day])).rows[0].n;
     const xp = +(await q(`SELECT coalesce(sum(xp), 0)::int n FROM train_xp WHERE user_id = $1 AND kind = 'kb'`, [u.id])).rows[0].n;
     const ask = await kbAsk(u);
-    res.json({ ai: claude.on(), stt: stt.on(), points: KB_XP, dayMax: KB_DAY_MAX, today, xp, ask: ask ? { id: ask.id, question: ask.question, by: ask.by } : null,
+    const others = (await q(`SELECT k.id, k.question, k.answer, k.added_by, k.added_by_id, k.created_at, ${KB_VOTES} votes, EXISTS (SELECT 1 FROM kb_votes m WHERE m.entry_id = k.id AND m.user_id = $1) voted
+      FROM tg_knowledge k WHERE NOT k.active AND k.review AND k.added_by_id IS NOT NULL AND k.added_by_id <> $1 ORDER BY voted, k.id DESC LIMIT 40`, [u.id])).rows;
+    const N = await kbNotes([...others.map((x) => x.id), ...mine.filter((x) => !x.active && x.review).map((x) => x.id)], u.id);
+    res.json({ need: kbNeed(), canVote: u.role === 'dispatcher', review: others.map((x) => ({ id: x.id, question: x.question, answer: x.answer, by: x.added_by || null, byId: x.added_by_id, votes: x.votes, voted: x.voted, at: x.created_at, notes: N[x.id] || [] })),
+      ai: claude.on(), stt: stt.on(), points: KB_XP, dayMax: KB_DAY_MAX, today, xp, ask: ask ? { id: ask.id, question: ask.question, by: ask.by } : null,
       counts: { added: mine.length, approved: mine.filter((x) => x.active).length, waiting: mine.filter((x) => !x.active && x.review).length },
-      mine: mine.map((x) => ({ id: x.id, question: x.question, answer: x.answer, state: x.active ? 'use' : x.review ? 'wait' : 'off', at: x.created_at })) });
+      mine: mine.map((x) => ({ id: x.id, question: x.question, answer: x.answer, state: x.active ? 'use' : x.review ? 'wait' : 'off', votes: x.votes, at: x.created_at, notes: N[x.id] || [] })) });
+  }));
+  // a dispatcher says a teammate's entry is right (or takes it back); enough of them approve it
+  app.post('/api/train/kb/:id/vote', needUser, wrap(async (req, res) => {
+    const u = req.user; if (u.role !== 'dispatcher') return res.status(403).json({ error: 'Dispatchers approve here. An admin approves on the knowledge base page.' });
+    const k = (await q(`SELECT id, added_by_id, active, review FROM tg_knowledge WHERE id = $1`, [+req.params.id || 0])).rows[0];
+    if (!k || !k.added_by_id) return res.status(404).json({ error: 'Not found' });
+    if (k.added_by_id === u.id) return res.status(400).json({ error: 'You cannot approve your own entry' });
+    if (k.active || !k.review) return res.status(409).json({ error: 'This entry is no longer waiting for approval' });
+    if ((req.body || {}).on === false) await q(`DELETE FROM kb_votes WHERE entry_id = $1 AND user_id = $2`, [k.id, u.id]);
+    else await q(`INSERT INTO kb_votes (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [k.id, u.id]);
+    res.json({ ok: true, ...(await kbTeamApprove(k.id)) });
   }));
   app.post('/api/train/kb/skip', needUser, wrap(async (req, res) => {
     await q(`UPDATE kb_asks SET state = 'skipped' WHERE user_id = $1 AND state = 'open'`, [req.user.id]);
@@ -538,6 +726,127 @@ module.exports = (app) => {
     res.json({ ok: true, id, xp });
   }));
 
+  // what waits for him, for the dots on the app's bottom bar
+  app.get('/api/train/nudge', needUser, wrap(async (req, res) => {
+    const u = req.user; const day = await lib.today();
+    const row = (await q(`SELECT done_at FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
+    const d = (await q(`SELECT a_id, a_text, b_text FROM train_duels WHERE week = $2 AND $1 IN (a_id, b_id)`, [u.id, weekOf(day)])).rows[0];
+    const know = +(await q(`SELECT count(*)::int n FROM tg_knowledge k WHERE NOT k.active AND k.review AND k.added_by_id IS NOT NULL AND k.added_by_id <> $1 AND NOT EXISTS (SELECT 1 FROM kb_votes v WHERE v.entry_id = k.id AND v.user_id = $1)`, [u.id])).rows[0].n;
+    res.json({ training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
+  }));
+  // ---------- thanks on a teammate's profile ----------
+  app.post('/api/train/thanks', needUser, wrap(async (req, res) => {
+    const u = req.user; const b = req.body || {}; if (!['dispatcher', 'admin'].includes(u.role)) return res.status(403).json({ error: 'Not for this account' });
+    const to = (await q(`SELECT id, name FROM users WHERE id = $1 AND active AND role = 'dispatcher'`, [+b.to || 0])).rows[0];
+    if (!to || to.id === u.id) return res.status(400).json({ error: 'Choose a teammate' });
+    const why = text(b.text, 300); if (why.length < 10) return res.status(400).json({ error: 'Write what they did, in a sentence' });
+    const day = await lib.today(); const t = await thanksLeft(u, to.id, day);
+    if (t.given) return res.status(409).json({ error: `You already thanked ${to.name} today` });
+    if (!t.left) return res.status(429).json({ error: `You can thank ${THANKS.day} teammates a day. More tomorrow.` });
+    const id = (await q(`INSERT INTO train_thanks (from_id, to_id, day, text) VALUES ($1, $2, $3, $4) RETURNING id`, [u.id, to.id, day, why])).rows[0].id;
+    await addXp(to.id, day, 'thanks', `thanks:${id}`, THANKS.xp);
+    await db.notify(db.pool, to.id, 'kudos', `${u.name} thanked you (+${THANKS.xp} XP): ${why}`, '#/me').catch(() => {});
+    await require('./train-jobs').tell(to.id, `<b>${hesc(u.name)} thanked you</b> (+${THANKS.xp} XP): ${hesc(why)}`).catch(() => {});
+    res.json({ ok: true, xp: THANKS.xp });
+  }));
+  // ---------- comments on a waiting knowledge entry, and the writer improving it ----------
+  app.post('/api/train/kb/:id/comment', needUser, wrap(async (req, res) => {
+    const u = req.user; if (!['dispatcher', 'admin'].includes(u.role)) return res.status(403).json({ error: 'Not for this account' });
+    const k = (await q(`SELECT id, question, added_by_id, active, review FROM tg_knowledge WHERE id = $1`, [+req.params.id || 0])).rows[0];
+    if (!k || !k.added_by_id) return res.status(404).json({ error: 'Not found' });
+    if (k.active || !k.review) return res.status(409).json({ error: 'This entry is no longer waiting for approval' });
+    const t = text((req.body || {}).text, 500); if (t.length < 10) return res.status(400).json({ error: 'Write the comment in a full sentence' });
+    if (+(await q(`SELECT count(*)::int n FROM kb_comments WHERE entry_id = $1 AND user_id = $2`, [k.id, u.id])).rows[0].n >= 5) return res.status(429).json({ error: 'Five comments on one entry is the limit' });
+    await q(`INSERT INTO kb_comments (entry_id, user_id, text) VALUES ($1, $2, $3)`, [k.id, u.id, t]);
+    if (k.added_by_id !== u.id) await db.notify(db.pool, k.added_by_id, 'kb', `${u.name} commented on your entry "${String(k.question).slice(0, 80)}": ${t.slice(0, 200)}`, '#/know').catch(() => {});
+    res.json({ ok: true });
+  }));
+  app.post('/api/train/kb/:id/edit', needUser, wrap(async (req, res) => {
+    const u = req.user; const k = (await q(`SELECT id, answer, added_by_id, active, review FROM tg_knowledge WHERE id = $1`, [+req.params.id || 0])).rows[0];
+    if (!k || k.added_by_id !== u.id) return res.status(404).json({ error: 'Not found' });
+    if (k.active || !k.review) return res.status(409).json({ error: 'Only an entry that still waits can be changed here' });
+    const answer = text((req.body || {}).answer, 1500); if (answer.length < 40) return res.status(400).json({ error: 'Write a fuller answer: what to do, and why' });
+    if (answer === k.answer) return res.status(400).json({ error: 'Nothing was changed' });
+    await q(`UPDATE tg_knowledge SET answer = $2, updated_at = now() WHERE id = $1`, [k.id, answer]);
+    const cleared = (await q(`DELETE FROM kb_votes WHERE entry_id = $1 RETURNING user_id`, [k.id])).rows.length; // they approved the old text
+    res.json({ ok: true, cleared });
+  }));
+  // ---------- the weekly duel ----------
+  app.get('/api/train/duel', needUser, wrap(async (req, res) => {
+    const u = req.user; const week = weekOf(await lib.today());
+    const rows = (await q(`SELECT *, week::text w FROM train_duels WHERE $1 IN (a_id, b_id) ORDER BY week DESC LIMIT 6`, [u.id])).rows;
+    const now = rows.find((d) => d.w === week); const past = [];
+    for (const d of rows.filter((x) => x.w !== week && x.a_text && x.b_text).slice(0, 4)) past.push(await duelView(d, u));
+    res.json({ week, xp: DUEL_XP, duel: now ? await duelView(now, u) : null, past });
+  }));
+  app.post('/api/train/duel', needUser, wrap(async (req, res) => {
+    const u = req.user; const day = await lib.today(); const week = weekOf(day);
+    const d = (await q(`SELECT *, week::text w FROM train_duels WHERE week = $2 AND $1 IN (a_id, b_id)`, [u.id, week])).rows[0];
+    if (!d) return res.status(404).json({ error: 'You have no duel this week' });
+    const first = d.a_id === u.id; if (first ? d.a_text : d.b_text) return res.status(409).json({ error: 'Your answer is already in' });
+    const t = text((req.body || {}).text, 1200); if (t.length < 60) return res.status(400).json({ error: 'Write a fuller answer: what you do first, the words you use, and why' });
+    await q(`UPDATE train_duels SET ${first ? 'a_text = $2, a_at = now()' : 'b_text = $2, b_at = now()'} WHERE id = $1`, [d.id, t]);
+    await addXp(u.id, day, 'duel', `duel:${d.id}`, DUEL_XP);
+    const other = first ? d.b_id : d.a_id; const done = !!(first ? d.b_text : d.a_text);
+    const msg = done ? `${u.name} answered the duel. Both answers are open now: read how they handled the same case.` : `${u.name} answered this week's duel. Write yours to see their answer.`;
+    await db.notify(db.pool, other, 'training', msg, '#/duel').catch(() => {});
+    await require('./train-jobs').tell(other, `<b>Weekly duel.</b> ${hesc(msg)}`, ['Open the duel', require('./tg/join').site() + '/#/duel']).catch(() => {});
+    res.json({ ok: true, xp: DUEL_XP });
+  }));
+  app.get('/api/train/duels', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const rows = (await q(`SELECT d.id, d.week::text w, d.case_id, d.a_text, d.b_text, a.name an, b.name bn FROM train_duels d JOIN users a ON a.id = d.a_id JOIN users b ON b.id = d.b_id WHERE d.week > now()::date - 21 ORDER BY d.week DESC, d.id`)).rows;
+    res.json({ week: weekOf(await lib.today()), duels: rows.map((d) => ({ id: d.id, week: d.w, title: (T.CASE_BY_ID[d.case_id] || {}).title || d.case_id, a: { name: d.an, text: d.a_text }, b: { name: d.bn, text: d.b_text } })) });
+  }));
+  // ---------- held points: an admin listens and decides ----------
+  app.post('/api/train/voice/:id/points', needUser, lib.needAdmin, wrap(async (req, res) => {
+    if (!(await heldDecision(+req.params.id || 0, !!(req.body || {}).give))) return res.status(400).json({ error: 'Nothing is waiting for this recording' });
+    res.json({ ok: true });
+  }));
+
+  // ---------- set-up (admin): the invitation link for the bot, reminders, the weekly digest ----------
+  const setupOut = async () => { const jobs = require('./train-jobs'); const c = db.settings.train || {}; const j = await require('./tg/join').link();
+    return { bot: j.bot, link: j.link, botOn: require('./tg/bot').on(), remind: c.remind !== false, remindAt: jobs.times(), digest: c.digest !== false, keepDays: jobs.VOICE_KEEP_DAYS, kbVotes: kbNeed(), dispatchers: +(await q(`SELECT count(*)::int n FROM users WHERE active AND role = 'dispatcher'`)).rows[0].n }; };
+  app.get('/api/train/setup', needUser, lib.needAdmin, wrap(async (req, res) => res.json(await setupOut())));
+  app.post('/api/train/setup', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const b = req.body || {}; const c = { ...(db.settings.train || {}) };
+    if (b.remind !== undefined) c.remind = !!b.remind;
+    if (b.digest !== undefined) c.digest = !!b.digest;
+    if (b.remindAt !== undefined) {
+      const t = (Array.isArray(b.remindAt) ? b.remindAt : []).map((x) => String(x).trim()).filter(Boolean);
+      if (!t.length || t.length > 3 || t.some((x) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x))) return res.status(400).json({ error: 'One to three times, like 14:00' });
+      c.remindAt = [...new Set(t)].sort();
+    }
+    if (b.kbVotes !== undefined) { const n = Math.round(+b.kbVotes); if (!(n >= 1 && n <= 200)) return res.status(400).json({ error: 'Approvals needed: a number from 1 to 200' }); c.kbVotes = n; }
+    await db.saveSetting('train', c);
+    if (b.kbVotes !== undefined) for (const w of (await q(`SELECT id FROM tg_knowledge WHERE NOT active AND review AND added_by_id IS NOT NULL`)).rows) await kbTeamApprove(w.id); // a lower number may already be reached
+    if (b.newLink) await require('./tg/join').link({ fresh: true });
+    await lib.act(req.user, 'admin', null, 'Dispatcher training set-up changed').catch(() => {});
+    res.json(await setupOut());
+  }));
+  // last week's digest, as the admins get it on Monday
+  app.get('/api/train/digest', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const day = await lib.today(); const dow = (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7; const from = T.addDays(day, -dow - (req.query.week === 'this' ? 0 : 7));
+    res.json({ from, html: await require('./train-jobs').digestText(from) });
+  }));
+
+  // ---------- the last 30 days (admin): how much each one trained, and where each one is weak ----------
+  app.get('/api/train/trends', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const day = await lib.today(); const P = T.POINTS; const out = [];
+    const people = (await q(`SELECT id, name FROM users WHERE active AND role = 'dispatcher' ORDER BY lower(name)`)).rows;
+    const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+    for (const u of people) {
+      const rows = (await q(`SELECT day::text d, score, tasks FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND day > $2::date - 30 ORDER BY day`, [u.id, day])).rows;
+      const pct = (f) => (rows.length ? Math.round(100 * rows.reduce((a, r) => a + Math.max(0, Math.min(1, f(r.tasks) || 0)), 0) / rows.length) : null);
+      const k = (t) => t.case || {};
+      const skills = { eye: pct((t) => (t.eye || {}).pts / P.eye), mem: pct((t) => (t.mem || {}).pts / P.mem), first: pct((t) => k(t).firstPts / 10), why: pct((t) => (k(t).whyRight ? 1 : 0)),
+        reply: pct((t) => ((k(t).pts || 0) - (k(t).firstPts || 0) - (k(t).whyRight ? 10 : 0)) / 20), reflect: pct((t) => (t.reflect || {}).pts / P.reflect) };
+      const weakest = rows.length >= 3 ? Object.entries(skills).sort((a, b) => a[1] - b[1])[0] : null;
+      const d7 = T.addDays(day, -7), d14 = T.addDays(day, -14);
+      out.push({ id: u.id, name: u.name, days: rows.length, avg: avg(rows.map((r) => r.score)), last7: avg(rows.filter((r) => r.d > d7).map((r) => r.score)), prev7: avg(rows.filter((r) => r.d <= d7 && r.d > d14).map((r) => r.score)),
+        skills, weakest: weakest && weakest[1] < 75 ? weakest[0] : null });
+    }
+    res.json({ today: day, skills: [['eye', 'Attention'], ['mem', 'Memory'], ['first', 'First move'], ['why', 'The reason'], ['reply', 'The message'], ['reflect', 'Reflection']], people: out.sort((a, b) => b.days - a.days || (b.avg || 0) - (a.avg || 0)) });
+  }));
   // ---------- the team (admin): every dispatcher at a glance ----------
   app.get('/api/train/team', needUser, lib.needAdmin, wrap(async (req, res) => {
     const day = await lib.today();
@@ -552,7 +861,7 @@ module.exports = (app) => {
       const p = d ? parts(d.tasks) : {};
       out.push({ id: u.id, name: u.name, photo: !!(await q(`SELECT 1 FROM user_photos WHERE user_id = $1`, [u.id])).rows[0], level: T.levelOf(xp), xp, streak: st.current, best: st.best, atStake: st.atStake,
         today: { done: !!(d && d.done_at), score: d ? d.score : null, parts: Object.values(p).filter(Boolean).length }, sessions: a.sessions, week: a.week, last: a.last, avg7: a.avg7, opened7: tk.opened7, closed7: tk.closed7,
-        named7: +(await q(`SELECT count(*)::int n FROM train_kudos WHERE to_id = $1 AND day > $2::date - 7`, [u.id, day])).rows[0].n,
+        named7: +(await q(`SELECT count(*)::int n FROM train_named WHERE to_id = $1 AND day > $2::date - 7`, [u.id, day])).rows[0].n,
         said: (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 AND day = $2 ORDER BY kind DESC`, [u.id, day])).rows.map(vOut) });
     }
     voiceCatchUp().catch(() => {});
@@ -561,5 +870,18 @@ module.exports = (app) => {
 };
 module.exports.ticket = ticket;
 module.exports.streakOf = streakOf;
+module.exports.worksOn = worksOn;
+module.exports.parts = parts;
+module.exports.heldDecision = heldDecision;
 module.exports.finish = finish;
 module.exports.kbApproved = kbApproved;
+module.exports.holdPoints = holdPoints;
+module.exports.duelPairs = duelPairs;
+module.exports.totalXp = totalXp;
+module.exports.badgesOf = badgesOf;
+module.exports.weekFocusMake = weekFocusMake;
+module.exports.weekFocusJudge = weekFocusJudge;
+module.exports.bestOfWeek = bestOfWeek;
+module.exports.bestWhy = bestWhy;
+module.exports.SKILL_NAMES = SKILL_NAMES;
+module.exports.replayAfter = replayAfter;

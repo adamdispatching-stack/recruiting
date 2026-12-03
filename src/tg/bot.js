@@ -472,6 +472,7 @@ async function handleUpdate(u) {
     const s4 = /^\/start\s+s4_(\S+)/.exec(m.text || '');
     if (s4) return require('./mvr').privateStart(m, s4[1]);
     if (m.text && await require('./mvr').privateMessage(m)) return; // the last 4 of the SSN: never saved as a message
+    if (await require('./join').privateMessage(m, m.from ? await person(m.from) : null)) return; // a dispatcher making his website account (the invitation link): his email is not kept as a message
     if (await require('./hire').privateMessage(m, m.from ? await person(m.from) : null)) return; // a dispatcher candidate registering: their details go to the application, not to the chat history
     // kept, so the Chrome extension (same bot) can read your replies to its alerts through the website
     if (m.text) await saveMessage(m);

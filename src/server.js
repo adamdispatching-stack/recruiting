@@ -125,6 +125,7 @@ require('./guard').install();
     require('./api-coach').start();
     if (require('./tg/bot').on()) { require('./tg/bot').start(); require('./tg/eld').start(); require('./tg/onboard').start(); require('./tg/acct'); require('./tg/summary').start(); require('./tg/weekly').start(); require('./tg/digest').start(); require('./tg/profile').start(); require('./tg/dispatchers').start(); require('./tg/team').start(); require('./tg/journey').start(); require('./tg/learn').start(); require('./api-hire').start(); }
     if (require('./tg/bot').on()) require('./tg/cases').start(); else { require('./tg/cases').seed().catch(() => {}); require('./tg/routines').seed().catch(() => {}); }
+    require('./train-jobs').start(); // dispatcher training: reminders, the weekly digest, old audio
     require('./needed').start(); // verified drivers missing the arrival date, company or truck
     require('./idle').start(); // idle time and idle alerts, checked every minute
     const backup = require('./backup'); setInterval(() => backup.tick().catch((e) => guard.record('backup', e)), 10 * 60000);

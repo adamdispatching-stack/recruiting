@@ -756,11 +756,31 @@ async function migrate() {
     ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_error TEXT;
     ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_tries INT NOT NULL DEFAULT 0;
     ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS ai_runs INT NOT NULL DEFAULT 0;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS held TEXT;
+    ALTER TABLE train_voice ADD COLUMN IF NOT EXISTS purged_at TIMESTAMPTZ;
+    CREATE TABLE IF NOT EXISTS train_join (tg_id BIGINT PRIMARY KEY, chat_id BIGINT NOT NULL, step TEXT NOT NULL DEFAULT 'name', data JSONB NOT NULL DEFAULT '{}', user_id INT REFERENCES users(id) ON DELETE SET NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
     -- the knowledge base, built by the dispatchers: who wrote an entry, and the questions the site asked each one
     ALTER TABLE tg_knowledge ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
     CREATE TABLE IF NOT EXISTS kb_asks (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, question TEXT NOT NULL, by TEXT NOT NULL DEFAULT 'site',
       state TEXT NOT NULL DEFAULT 'open', entry_id INT, at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE INDEX IF NOT EXISTS kb_asks_user ON kb_asks(user_id, state);
+    -- dispatchers approve each other's knowledge base entries: enough of them put an entry into use without an admin
+    CREATE TABLE IF NOT EXISTS kb_votes (entry_id INT NOT NULL REFERENCES tg_knowledge(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (entry_id, user_id));
+    -- dispatchers with each other: thanks on a profile, comments on a waiting knowledge entry, the weekly duel
+    CREATE TABLE IF NOT EXISTS train_thanks (id SERIAL PRIMARY KEY, from_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, text TEXT NOT NULL,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (from_id, to_id, day));
+    CREATE INDEX IF NOT EXISTS train_thanks_to ON train_thanks(to_id, day);
+    CREATE OR REPLACE VIEW train_named AS SELECT from_id, to_id, day, text, at, 'day'::text kind FROM train_kudos UNION ALL SELECT from_id, to_id, day, text, at, 'thanks'::text FROM train_thanks;
+    CREATE TABLE IF NOT EXISTS kb_comments (id SERIAL PRIMARY KEY, entry_id INT NOT NULL REFERENCES tg_knowledge(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE INDEX IF NOT EXISTS kb_comments_entry ON kb_comments(entry_id, id);
+    CREATE TABLE IF NOT EXISTS train_duels (id SERIAL PRIMARY KEY, week DATE NOT NULL, a_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, b_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL,
+      a_text TEXT, b_text TEXT, a_at TIMESTAMPTZ, b_at TIMESTAMPTZ, at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (week, a_id), UNIQUE (week, b_id));
+    -- habits: a missed case comes back, the weak skill of the week, the dispatcher of the week
+    CREATE TABLE IF NOT EXISTS train_replay (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL, stage INT NOT NULL DEFAULT 0, due DATE NOT NULL, first_day DATE NOT NULL,
+      cleared_at TIMESTAMPTZ, PRIMARY KEY (user_id, case_id));
+    CREATE TABLE IF NOT EXISTS train_focus (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, week DATE NOT NULL, skill TEXT NOT NULL, before INT NOT NULL, after INT, won BOOLEAN, judged_at TIMESTAMPTZ, PRIMARY KEY (user_id, week));
+    CREATE TABLE IF NOT EXISTS train_best (week DATE PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE SET NULL, points INT NOT NULL DEFAULT 0, why JSONB NOT NULL DEFAULT '{}', at TIMESTAMPTZ NOT NULL DEFAULT now());
     -- shop tickets (truck_events): who opened, closed and marked each one paid
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS closed_by_id INT REFERENCES users(id) ON DELETE SET NULL;

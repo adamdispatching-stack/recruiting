@@ -18,7 +18,9 @@ module.exports = (app) => {
     const rows = (await q(`SELECT k.id, k.kind, k.topic, k.question, k.answer, k.source, k.added_by, k.approved_by, k.uses, k.seen, k.active, k.review, k.variants, k.conflict_note,
         k.place_key, k.city, k.state, k.created_at, coalesce(k.last_seen, k.created_at) last_seen, k.updated_at, k.locked, k.tidied,
         (SELECT array_agg(DISTINCT coalesce(d.name, c.title)) FROM tg_chats c LEFT JOIN drivers d ON d.id = c.driver_id WHERE c.chat_id = ANY(k.chats)) groups,
-        cardinality(k.chats) ngroups
+        cardinality(k.chats) ngroups${reader ? '' : `, k.added_by_id,
+        (SELECT count(*)::int FROM kb_votes v JOIN users vu ON vu.id = v.user_id WHERE v.entry_id = k.id AND vu.active AND vu.role = 'dispatcher') votes,
+        (SELECT json_agg(json_build_object('by', cu.name, 'text', c.text) ORDER BY c.id) FROM kb_comments c JOIN users cu ON cu.id = c.user_id WHERE c.entry_id = k.id) notes`}
       FROM tg_knowledge k WHERE k.kind = ANY($1::text[]) ${reader ? 'AND k.active' : ''} ORDER BY k.active DESC, k.seen DESC, k.id DESC LIMIT 3000`, [kinds])).rows;
     const more = (await q(`SELECT (SELECT count(*)::int FROM tg_terms WHERE active) terms, (SELECT count(*)::int FROM places WHERE NOT hidden) places, (SELECT count(*)::int FROM tg_playbooks WHERE active) playbooks`)).rows[0];
     res.json({ entries: rows, topics: kb.TOPICS, kinds: Object.fromEntries(Object.entries(kb.KINDS).filter(([k]) => kinds.includes(k))), recruiter: req.user.role === 'member', auto: (db.settings.tg || {}).kbAuto !== false, autoGroups: kb.AUTO_GROUPS, more,

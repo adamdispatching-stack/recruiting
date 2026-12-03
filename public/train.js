@@ -97,7 +97,9 @@
   async function viewMe(params) {
     const live = App.drawing(); const who = params.get('user');
     const r = await api('/api/train/me' + (who ? '?user=' + encodeURIComponent(who) : '')); if (!live()) return;
+    if (r.mate) { P = r; return drawMate(r); }
     const board = r.self ? await api('/api/train/board').catch(() => null) : null; if (!live()) return;
+    const duel = r.self && S.me.role === 'dispatcher' ? await api('/api/train/duel').catch(() => null) : null; if (!live()) return;
     P = r; const L = r.level, st = r.streak, d = r.day; const admin = S.me.role === 'admin';
     document.title = (r.self ? 'My profile' : r.person.name) + ' · FleetHire';
     const partsDone = PARTS.filter(([k]) => d.parts[k]).length; const pu = photoUrl(r.person);
@@ -121,17 +123,24 @@
           <div class="gm-num"><b>${num(r.xp.week)}</b><span>XP this week</span></div><div class="gm-num"><b>${r.earned}<small> / ${r.total}</small></b><span>badge levels</span></div></div>
       </section>
       ${today}
-      ${board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2><ol class="gm-board">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${esc(p.name)}${p.me ? ' (you)' : ''}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>` : ''}
+      ${duel && duel.duel ? `<a class="gm-duel${duel.duel.mine ? '' : ' todo'}" href="#/duel"><i>VS</i><span><b>This week's duel with ${esc(firstName(duel.duel.with.name))}</b><small>${duelLine(duel)}</small></span></a>` : ''}
+      ${r.skillWeek ? `<section class="gm-focusw"><div class="tt"><b>This week's focus: ${esc(r.skillWeek.name)}</b><span>+${r.skillWeek.xp} XP</span></div>
+        <div class="gm-fbars"><div><span>Last 30 days</span><i><u data-w="${r.skillWeek.before}"></u></i><b>${r.skillWeek.before}%</b></div><div><span>This week</span><i><u class="now" data-w="${r.skillWeek.now ?? 0}"></u></i><b>${r.skillWeek.now === null ? '–' : r.skillWeek.now + '%'}</b></div></div>
+        <p>Reach ${r.skillWeek.goal}% in at least ${r.skillWeek.needDays} trainings this week (${r.skillWeek.days} done so far). ${esc(r.skillWeek.tip)}</p></section>` : ''}
+      ${r.replay && r.replay.waiting ? `<p class="gm-back">${svg('clock', 15)}<span>${r.replay.waiting} case${r.replay.waiting === 1 ? '' : 's'} you missed will come back${r.replay.next ? ', the next on ' + esc(dayText(r.replay.next, { month: 'short', day: 'numeric' })) : ''}. Get it right then and it is off the list (+10 XP).</span></p>` : ''}
+      ${r.self ? installHtml() : ''}
+      ${board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2>${board.best ? `<div class="gm-best"><i aria-hidden="true">★</i><span><b>Dispatcher of the week: ${esc(board.best.name)}${board.best.me ? ' (you)' : ''}</b><small>${esc(board.best.why)}</small></span></div>` : ''}<ol class="gm-board">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${p.me ? esc(p.name) + ' (you)' : `<a href="#/me?user=${p.id}">${esc(p.name)}</a>`}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>` : ''}
       <h2>Last 14 days <small>best streak ${st.best}</small></h2>
       <ul class="gm-days">${[...Array.from({ length: 14 - st.days.length }, () => ({ s: 'skip', d: '' })), ...st.days].map((x) => `<li class="${x.s}" title="${x.d ? esc(dayText(x.d)) : ''}"><i></i>${x.d ? new Date(x.d + 'T12:00:00Z').getUTCDate() : '&nbsp;'}</li>`).join('')}</ul>
-      <ul class="gm-leg"><li><i class="done"></i>Done</li><li><i class="miss"></i>Missed</li><li><i class="frozen"></i>Forgiven (one working day a week)</li><li><i class="skip"></i>Day off</li></ul>
+      <ul class="gm-leg"><li><i class="done"></i>Done</li><li><i class="miss"></i>Missed</li><li><i class="frozen"></i>Forgiven (one working day a week)</li><li><i class="saved"></i>Saved day</li><li><i class="skip"></i>Day off</li></ul>
+      ${r.self && st.saved !== undefined ? `<p class="gm-save"><b>${st.saved}</b> saved day${st.saved === 1 ? '' : 's'} (3 at most). ${st.saved < 3 ? `You earn one for every 7 trainings in a row: ${st.toSave} to go.` : 'A saved day covers a missed day, so the streak goes on.'}</p>` : ''}
       <h2>Badges <small>${r.earned} of ${r.total} levels</small></h2>
       ${badgeGroups(r)}
       ${lastFb ? `<h2>Coach feedback <small>${esc(dayText(lastFb.day))}</small></h2>${fbHtml(lastFb.feedback)}` : ''}
       ${r.focus && (r.focus.goal || r.focus.tip || r.focus.improve.length) ? `<h2>Your focus <small>from your manager's review</small></h2><div class="gm-fb">
         ${r.focus.goal ? `<div class="n"><span><b>Goal</b>${esc(r.focus.goal)}</span></div>` : ''}${r.focus.improve.map((x) => `<div class="n"><span><b>Work on</b>${esc(x)}</span></div>`).join('')}${r.focus.tip ? `<div class="n"><span><b>Tip</b>${esc(r.focus.tip)}</span></div>` : ''}</div>` : ''}
       ${r.kudos && r.kudos.recent.length ? `<h2>Recognition <small>named by teammates ${r.kudos.count} time${r.kudos.count === 1 ? '' : 's'}</small></h2><ul class="gm-kudos">${r.kudos.recent.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul>` : ''}
-      ${r.voices && r.voices.length ? `<h2>Recordings <small>the audio note, and what to improve</small></h2><ul class="gm-voices">${r.voices.map((v) => `<li><span>${esc(dayText(v.day))}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span><audio controls preload="none" src="/api/train/voice/${v.id}"></audio>${saidHtml(v)}</li>`).join('')}</ul>` : ''}
+      ${r.voices && r.voices.length ? `<h2>Recordings <small>the audio note, and what to improve</small></h2><ul class="gm-voices">${r.voices.map((v) => `<li><span>${esc(dayText(v.day))}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : ''}
       <h2>Knowledge base <small>built by the team</small></h2>
       <div class="gm-trio"><a href="#/know"><b>${r.kb.added}</b><span>entries you wrote</span></a><a href="#/know"><b>${r.kb.approved}</b><span>approved</span></a><a href="#/know"><b>${num(r.kb.xp)}</b><span>XP from them</span></a></div>
       ${r.self ? `<a class="gm-go alt" href="#/know" style="margin-top:10px">Add what you know<small>+10 XP each</small></a>
@@ -153,6 +162,67 @@
       try { const p = await shrink(f, 400, true); await api('/api/train/photo', { method: 'POST', body: { mime: p.mime, data: p.data } }); toast('Photo saved'); viewMe(params); } catch (err) { App.fail(err); }
     };
   }
+  // a teammate's profile, as another dispatcher sees it: the level, the badges, the thanks, the approved knowledge
+  const firstName = (n) => String(n || '').split(' ')[0];
+  function drawMate(r) {
+    const L = r.level; const pu = photoUrl(r.person); const fn = esc(firstName(r.person.name)); document.title = r.person.name + ' · FleetHire';
+    view.innerHTML = header('me') + `<main><div class="gm">
+      <a class="back" href="#/me">← My profile</a>
+      <section class="gm-hero"><div class="gm-top"><button type="button" class="gm-ava" disabled>${ring(84, 3, L.next ? L.pct : 100)}
+            <span class="pic">${pu ? `<img src="${pu}" alt="">` : esc(initials(r.person.name))}</span><span class="lv" title="Level ${L.n}">${L.n}</span></button>
+          <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div></div>
+        <div class="gm-nums"><div class="gm-num ${r.streak.current ? 'fire' : 'cold'}"><b>${r.streak.current ? svg('flame', 18) : ''}${r.streak.current}</b><span>day streak</span></div>
+          <div class="gm-num"><b>${num(r.xp.week)}</b><span>XP this week</span></div><div class="gm-num"><b>${r.earned}<small> / ${r.total}</small></b><span>badge levels</span></div></div>
+      </section>
+      <div class="gm-thank">${r.thanks.given ? `<p class="gm-tip">You thanked ${fn} today. It is on this page with your name.</p>`
+        : r.thanks.left ? `<button type="button" class="gm-go" data-act="gmThank">Say thanks to ${fn}<small>+${r.thanks.xp} XP for ${fn}</small></button>`
+        : `<p class="gm-tip">You thanked ${r.thanks.dayMax} teammates today. More tomorrow.</p>`}</div>
+      <h2>Thanks and recognition <small>${r.kudos.count} time${r.kudos.count === 1 ? '' : 's'}</small></h2>
+      ${r.kudos.recent.length ? `<ul class="gm-kudos">${r.kudos.recent.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul>` : `<p class="gm-card gm-tip" style="margin:0">Nobody has thanked ${fn} yet. Be the first.</p>`}
+      <h2>Badges <small>${r.earned} of ${r.total} levels</small></h2>
+      ${badgeGroups(r)}
+      <h2>Knowledge ${fn} wrote <small>${r.kb.approved} approved</small></h2>
+      ${r.kb.entries.length ? `<ul class="gm-know">${r.kb.entries.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b></div><p>${esc(x.answer)}</p></li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">No approved entry yet.</p>'}
+    </div></main>`;
+    fill();
+  }
+  App.on('gmThank', () => { if (!P || !P.mate) return;
+    App.dialog(`<form class="dform" id="gmThankF"><h2>Thank ${esc(P.person.name)}</h2><label class="fld">What did they do?<textarea name="text" maxlength="300" rows="4" required placeholder="Like: covered my load at night so the driver was not left waiting"></textarea></label>
+      <p class="hint">It shows on their profile with your name, and they get +${P.thanks.xp} XP.</p><div class="drow"><button class="btn primary">Send thanks</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`); });
+  const shut = () => { const d = document.getElementById('dlg'); if (d && d.open) d.close(); };
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; if (!f || !['gmThankF', 'knNoteF', 'knEditF'].includes(f.id)) return; e.preventDefault(); const b = f.querySelector('button.primary'); if (b) b.disabled = true;
+    try {
+      if (f.id === 'gmThankF') { await api('/api/train/thanks', { method: 'POST', body: { to: P.person.id, text: f.text.value } }); shut(); toast('Thanks sent'); return App.render(); }
+      if (f.id === 'knNoteF') { await api('/api/train/kb/' + f.dataset.id + '/comment', { method: 'POST', body: { text: f.text.value } }); shut(); toast('Comment added'); }
+      if (f.id === 'knEditF') { const r = await api('/api/train/kb/' + f.dataset.id + '/edit', { method: 'POST', body: { answer: f.text.value } }); shut(); toast(r.cleared ? 'Saved. The approvals start again, because the text changed.' : 'Saved'); }
+      const y = window.scrollY; K = await api('/api/train/kb'); drawKnow(); window.scrollTo(0, y);
+    } catch (err) { if (b) b.disabled = false; toast(err.message || 'Could not save', true); }
+  });
+
+  // =====================================================================================================
+  // The weekly duel (#/duel): one case for two dispatchers; each sees the other's answer after sending his own
+  // =====================================================================================================
+  const duelLine = (D) => { const d = D.duel, fn = esc(firstName(d.with.name)); return !d.mine ? `One case, two answers. Write yours: +${D.xp} XP` : d.theirs ? `Both answered. Read how ${fn} handled it` : `Your answer is in. Waiting for ${fn}`; };
+  const duelBody = (d) => `<div class="gm-mine"><b>Your answer</b>${esc(d.mine)}</div><div class="gm-mine gm-their"><b>${esc(d.with.name)}'s answer</b>${esc(d.theirs)}</div>${d.best ? `<div class="gm-res ok"><b>What the case teaches</b>${esc(d.best.move)} ${esc(d.best.note)}</div>` : ''}`;
+  async function viewDuel() {
+    const live = App.drawing(); const r = await api('/api/train/duel'); if (!live()) return; document.title = 'Weekly duel · FleetHire'; const d = r.duel; const fn = d ? esc(firstName(d.with.name)) : '';
+    view.innerHTML = header('me') + `<main><div class="gm gm-run">
+      <a class="back" href="#/me">← My profile</a>
+      <section class="gm-part"><p class="gm-kick">Weekly duel<span>+${r.xp} XP</span></p><h1>${d ? `You and ${esc(d.with.name)}` : 'No duel this week'}</h1>
+        <p class="gm-tip" style="margin:0">${d ? 'The same case for both of you. You see the other answer after you send yours. Nobody is ranked: the point is to see how someone else thinks.' : 'Pairs are made on Monday. This week the number of dispatchers was odd, or your account is new. You are first in line next Monday.'}</p></section>
+      ${d ? `<h2>${esc(d.title)}</h2><section class="gm-part"><p class="gm-ask">${esc(d.situation)}</p>
+        ${d.mine && d.theirs ? duelBody(d) + `<a class="gm-go alt" style="margin-top:12px" href="#/me?user=${d.with.id}">Say thanks to ${fn}<small>on the profile</small></a>`
+        : d.mine ? `<div class="gm-mine"><b>Your answer</b>${esc(d.mine)}</div><p class="gm-tip" style="margin:12px 0 0">Waiting for ${fn}. You get a notice when both answers are open.</p>`
+        : `<label class="fq" for="du-a">What do you do first, and what exactly do you write or say? Add why.</label>
+          <textarea id="du-a" maxlength="1200" placeholder="Your first move, the words you would use, and the reason."></textarea>
+          ${d.theirDone ? `<p class="gm-tip" style="margin:10px 0 0">${fn} has already answered.</p>` : ''}<button type="button" class="gm-next" data-act="duSend">Send my answer</button>`}</section>` : ''}
+      ${r.past.length ? `<h2>Earlier duels</h2>${r.past.map((p) => `<details class="gm-past"><summary>${esc(p.title)} <small>with ${esc(p.with.name)}</small></summary>${duelBody(p)}</details>`).join('')}` : ''}
+    </div></main>`;
+  }
+  App.on('duSend', async (b) => { const v = (document.getElementById('du-a').value || '').trim(); if (v.length < 60) return toast('Write a fuller answer: what you do first, the words you use, and why', true);
+    b.disabled = true; try { const r = await api('/api/train/duel', { method: 'POST', body: { text: v } }); toast(`Sent. +${r.xp} XP`); App.render(); } catch (e) { b.disabled = false; toast(e.message || 'Could not send', true); } });
+  App.route(/^#[/]duel$/, viewDuel);
   App.on('gmPhoto', () => {
     if (!P || !P.self) return;
     if (!P.person.photo) return document.getElementById('gmfile').click();
@@ -170,8 +240,8 @@
         <p class="kv"><b>The reason:</b> ${c.whyRight ? 'right' : 'not right'}</p><div class="gm-mine"><b>The message sent</b>${esc(c.reply)}</div>${c.ai ? `<p class="kv"><b>Coach, ${c.ai.replyScore} of 5:</b> ${esc(c.ai.note)}</p>` : ''}<div class="gm-model"><b>A strong message</b>${esc(c.model)}</div>` : ''}
       ${r.reflect ? `<h3>Reflection · ${r.reflectPts} XP</h3>${r.reflect.map((x) => `<p class="kv"><b>${esc(x.q)}</b><br>${esc(x.a)}</p>`).join('')}` : ''}
       ${r.kudos ? `<p class="kv"><b>Worked hard today: ${esc(r.kudos.name)}</b><br>${esc(r.kudos.text)}</p>` : ''}
-      ${r.voice ? `<h3>Audio note · ${mmss(r.voice.seconds)}</h3><audio class="gm-audio" controls preload="none" src="/api/train/voice/${r.voice.id}"></audio>${saidHtml(r.voice)}` : ''}
-      ${r.grow ? `<h3>What I want to improve · ${mmss(r.grow.seconds)}</h3><audio class="gm-audio" controls preload="none" src="/api/train/voice/${r.grow.id}"></audio>${saidHtml(r.grow)}` : ''}
+      ${r.voice ? `<h3>Audio note · ${mmss(r.voice.seconds)}</h3>${player(r.voice, 'gm-audio')}${saidHtml(r.voice)}` : ''}
+      ${r.grow ? `<h3>What I want to improve · ${mmss(r.grow.seconds)}</h3>${player(r.grow, 'gm-audio')}${saidHtml(r.grow)}` : ''}
       ${r.note ? `<h3>Notebook</h3><img class="page" src="/api/train/note/${r.note}" alt="Notebook page">` : ''}
       <div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`);
   });
@@ -329,7 +399,7 @@
       body = `<div class="gm-mine"><b>Your message</b>${esc(m.reply)}</div><div class="gm-model"><b>A strong message</b>${esc(m.model)}</div>${m.ai ? `<div class="gm-res info"><b>Coach: ${m.ai.replyScore} of 5</b>${esc(m.ai.note)}</div>` : ''}
         <div class="gm-res ok"><b>Case done. +${c.pts} XP</b>${D.ai && !D.done ? 'The coach marks your message when you finish today.' : ''}</div><button type="button" class="gm-next" data-act="gmNext">Continue</button>`;
     }
-    return `<section class="gm-part">${kick('case', 'Case', c.done ? `+${c.pts} XP` : 'up to 40 XP')}<h1>${esc(c.title)}</h1><p class="gm-sit">${esc(c.situation)}</p>${body}</section>`;
+    return `<section class="gm-part">${kick('case', 'Case', c.done ? `+${c.pts} XP` : 'up to 40 XP')}<h1>${esc(c.title)}</h1>${c.replay ? '<p class="gm-back" style="margin:0 0 10px"><span><b>This case is back.</b> You missed part of it before. Get the first move and the reason right and it is off your list.</span></p>' : ''}<p class="gm-sit">${esc(c.situation)}</p>${body}</section>`;
   }
   App.on('gmCasePick', (b) => { U.pick = +b.dataset.i; drawDaily(true); });
   App.on('gmCaseSend', async (b) => { const step = b.dataset.step; if (U.pick === undefined) return; await api('/api/train/case', { method: 'POST', body: { step, value: U.pick } }); await reload(); U.pick = undefined; U.hold = step; drawDaily(true); });
@@ -337,7 +407,7 @@
   document.addEventListener('input', (e) => { if (e.target.id === 'gmreply') U.reply = e.target.value; });
   App.on('gmReply', async () => { const v = (document.getElementById('gmreply').value || '').trim(); if (v.length < 20) return toast('Write the full message you would send', true);
     await api('/api/train/case', { method: 'POST', body: { step: 'reply', value: v } }); await reload(); U.reply = ''; drawDaily(); });
-  App.on('gmSelf', async () => { const value = [0, 1, 2].map((i) => document.getElementById('gmt' + i).checked); const r = await api('/api/train/case', { method: 'POST', body: { step: 'self', value } }); await reload(); toast(`+${r.pts} XP`); drawDaily(); });
+  App.on('gmSelf', async () => { const value = [0, 1, 2].map((i) => document.getElementById('gmt' + i).checked); const r = await api('/api/train/case', { method: 'POST', body: { step: 'self', value } }); await reload(); toast(r.replay && r.replay.state === 'fixed' ? `Fixed this time. +${r.pts + r.replay.xp} XP` : r.replay ? `+${r.pts} XP. This case comes back in ${r.replay.days} days` : `+${r.pts} XP`); drawDaily(); });
 
   // ---------- part 3: the reflection ----------
   const draftKey = () => `gm-reflect-${S.me.id}-${D.day}`;
@@ -362,12 +432,18 @@
     await reload(); toast(`+${r.pts} XP`); U.part = nextPart(); drawDaily();
   });
 
+  // the player, or a line when the audio is gone (kept 15 days; the text stays)
+  const player = (v, cls) => (v.audio === false ? '<p class="gm-gone">The audio was deleted after 15 days. The text is kept.</p>' : `<audio${cls ? ` class="${cls}"` : ''} controls preload="none" src="/api/train/voice/${v.id}"></audio>`);
+  // points held back because almost nothing was said: the admin decides, the dispatcher sees that it waits
+  const heldHtml = (v) => (v.held === 'wait' ? (S.me.role === 'admin' ? `<div class="gm-held"><span>Almost nothing was said, so the points wait for you. Listen, then decide.</span><button type="button" class="btn sm primary" data-act="gmHeld" data-id="${v.id}" data-give="1">Give the points</button><button type="button" class="btn sm plain" data-act="gmHeld" data-id="${v.id}" data-give="0">No points</button></div>`
+    : '<span class="gm-pill warn">The points wait for your manager</span>') : v.held === 'no' ? '<span class="gm-pill warn">No points for this recording</span>' : '');
+  App.on('gmHeld', async (b) => { const give = b.dataset.give === '1'; await api('/api/train/voice/' + b.dataset.id + '/points', { method: 'POST', body: { give } }); toast(give ? 'Points given' : 'No points for this one'); App.render(); });
   // what was said in a recording: the AI's summary, what needs the manager, and the full text
   const saidHtml = (v) => {
     if (!v || !v.state || v.state === 'off') return '';
     if (v.state === 'wait') return `<div class="gm-sum wait">The text and the summary are being written. Open this page again in a minute.</div>`;
     if (v.state === 'fail') return `<div class="gm-sum bad">The text could not be written${v.error ? ': ' + esc(v.error) : '.'} <button type="button" class="btn plain" data-act="gmVoiceText" data-id="${v.id}">Try again</button></div>`;
-    return `<div class="gm-sum">${v.english === false ? `<span class="gm-pill warn">Not in English${v.lang && !/^en/i.test(v.lang) ? ': ' + esc(v.lang.charAt(0).toUpperCase() + v.lang.slice(1)) : ''}</span>` : ''}${v.empty ? '<span class="gm-pill warn">Almost nothing was said</span>' : ''}
+    return `<div class="gm-sum">${heldHtml(v)}${v.english === false ? `<span class="gm-pill warn">Not in English${v.lang && !/^en/i.test(v.lang) ? ': ' + esc(v.lang.charAt(0).toUpperCase() + v.lang.slice(1)) : ''}</span>` : ''}${v.empty ? '<span class="gm-pill warn">Almost nothing was said</span>' : ''}
       ${v.summary ? `<p>${esc(v.summary)}</p>` : ''}${v.points && v.points.length ? `<ul>${v.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
       ${v.attention ? `<p class="att"><b>Needs attention</b>${esc(v.attention)}</p>` : ''}
       ${v.transcript ? `<details><summary>Full text</summary><p>${esc(v.transcript)}</p></details>` : ''}</div>`;
@@ -507,7 +583,7 @@
   // An admin: every dispatcher's training
   // =====================================================================================================
   async function viewTeam() {
-    const live = App.drawing(); const [r, rules] = await Promise.all([api('/api/train/team'), api('/api/train/rules')]); if (!live()) return;
+    const live = App.drawing(); const [r, rules, setup, trends, duels] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels')]); if (!live()) return;
     document.title = 'Dispatcher training · FleetHire'; const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
     view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
       <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th><th></th></tr></thead><tbody>
@@ -515,9 +591,33 @@
         <td>${p.level.n} · ${esc(p.level.name)}</td><td class="n">${num(p.xp)}</td><td class="n">${p.streak}<span class="mut"> (best ${p.best})</span></td>
         <td>${p.today.done ? `<span class="gm-pill ok">Done · ${p.today.score}</span>` : p.today.parts ? `<span class="gm-pill warn">${p.today.parts} of 7</span>` : '<span class="gm-pill">Not started</span>'}</td>
         <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td><a class="btn sm" href="#/me?user=${p.id}">Open profile</a></td></tr>`).join('') || '<tr><td colspan="10" class="hint">No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.</td></tr>'}
-      </tbody></table></div><div class="gm" style="max-width:none"><h2>Today's recordings <small>what each dispatcher said</small></h2>
+      </tbody></table></div><div class="gm" style="max-width:none">
+      <h2>Set-up <small>accounts, reminders, the weekly digest</small></h2>
+      <form id="gmSetup" class="gm-setup">
+        <div class="blk"><b>Dispatchers make their own account</b>
+          ${setup.link ? `<p>Send this link to a dispatcher. The bot asks the name and the email, makes the account and sends the password in the private chat.</p>
+            <div class="lnk"><input type="text" readonly value="${esc(setup.link)}" id="gmJoinLink" aria-label="Invitation link"><button type="button" class="btn sm primary" data-act="gmCopyLink">Copy</button><button type="button" class="btn sm plain" data-act="gmNewLink" title="The old link stops working">New link</button></div>`
+          : `<p>${setup.botOn ? 'The bot is starting. Open this page again in a minute for the link.' : 'The Telegram bot is not running here, so there is no link. Use Add a dispatcher above.'}</p>`}</div>
+        <div class="blk"><b>Reminders</b><label class="chk"><input type="checkbox" name="remind" ${setup.remind ? 'checked' : ''}> The bot reminds a dispatcher who has not finished today's training (working days only)</label>
+          <div class="gm-tm">${[0, 1].map((i) => `<label>${i ? 'and at' : 'At'} <input type="time" name="t${i}" value="${esc(setup.remindAt[i] || '')}"></label>`).join('')}<span>team time</span></div></div>
+        <div class="blk"><b>Weekly digest</b><label class="chk"><input type="checkbox" name="digest" ${setup.digest ? 'checked' : ''}> Every Monday at 09:00 the admins get last week in one message, from the bot and on the website</label>
+          <button type="button" class="btn sm plain" data-act="gmDigest">Show last week's digest</button></div>
+        <div class="blk"><b>Knowledge base</b><p>Dispatchers approve each other's entries. When this many say an entry is right, it goes into use without you. You can still approve or turn off any entry yourself.</p>
+          <div class="gm-tm"><label>Approvals needed <input type="number" name="kbVotes" min="1" max="200" step="1" value="${setup.kbVotes}" style="width:76px"></label><span>${setup.dispatchers} dispatcher${setup.dispatchers === 1 ? ' has' : 's have'} an account${setup.kbVotes > setup.dispatchers - 1 ? '. With this number no entry can be approved by the team yet: the writer does not count' : ''}</span></div></div>
+        <div class="blk"><b>Recordings</b><p>The audio is deleted after ${setup.keepDays} days. The text and the summary stay.</p></div>
+        <div class="drow"><button class="btn primary">Save</button></div>
+      </form>
+      ${duels.duels.length ? `<h2>Weekly duels <small>two dispatchers, one case, both answers</small></h2>${duels.duels.map((d) => `<details class="gm-past"><summary>${esc(d.a.name)} and ${esc(d.b.name)}: ${esc(d.title)} <small>${d.week === duels.week ? 'this week' : esc(dayText(d.week, { month: 'short', day: 'numeric' }))} · ${d.a.text && d.b.text ? 'both answered' : d.a.text || d.b.text ? 'one answered' : 'no answer yet'}</small></summary>
+        ${[d.a, d.b].map((p) => `<div class="gm-mine"><b>${esc(p.name)}</b>${p.text ? esc(p.text) : 'No answer yet.'}</div>`).join('')}</details>`).join('')}` : ''}
+      <h2>Last 30 days <small>how much each one trained, and where each one is weak</small></h2>
+      <div class="sheet"><table class="gm-team gm-trend"><thead><tr><th>Dispatcher</th><th class="n">Days</th><th class="n">Average</th><th class="n">Last 7 / the 7 before</th>${trends.skills.map(([, n]) => `<th class="n">${n}</th>`).join('')}<th>Weakest</th></tr></thead><tbody>
+      ${trends.people.map((p) => `<tr><th scope="row"><a href="#/me?user=${p.id}">${esc(p.name)}</a></th><td class="n">${p.days}</td><td class="n">${p.avg ?? '–'}</td><td class="n">${p.last7 ?? '–'} / ${p.prev7 ?? '–'}${p.last7 !== null && p.prev7 !== null && p.last7 !== p.prev7 ? `<span class="${p.last7 > p.prev7 ? 'up' : 'dn'}">${p.last7 > p.prev7 ? '▲' : '▼'}</span>` : ''}</td>
+        ${trends.skills.map(([k]) => { const v = p.skills[k]; return `<td class="n"><span class="sk ${v === null ? '' : v < 50 ? 'lo' : v < 75 ? 'mid' : 'hi'}">${v === null ? '–' : v + '%'}</span></td>`; }).join('')}
+        <td>${p.weakest ? esc((trends.skills.find(([k]) => k === p.weakest) || [])[1] || '') : p.days >= 3 ? 'None under 75%' : 'Too few days'}</td></tr>`).join('') || '<tr><td colspan="11" class="hint">No dispatchers yet.</td></tr>'}
+      </tbody></table></div>
+      <h2>Today's recordings <small>what each dispatcher said</small></h2>
       ${r.stt ? '' : '<p class="gm-tip">Speech to text is not set up, so there is no text or summary yet: add OPENAI_API_KEY on Railway.</p>'}
-      ${said.length ? `<ul class="gm-voices">${said.map(([p, v]) => `<li><span>${esc(p.name)}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span><audio controls preload="none" src="/api/train/voice/${v.id}"></audio>${saidHtml(v)}</li>`).join('')}</ul>` : '<p class="gm-tip">No recordings yet today.</p>'}
+      ${said.length ? `<ul class="gm-voices">${said.map(([p, v]) => `<li><span>${esc(p.name)}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : '<p class="gm-tip">No recordings yet today.</p>'}
       <h2>Cases that state a company rule</h2>
       <p class="gm-tip">A dispatcher gets one of these cases only after you approve the rule as it is written here. The other ${rules.open} cases teach general habits (ask the missing question, think one step ahead, stay respectful) and state no company rule.</p>
       <ul class="gm-rules">${rules.cases.map((c) => `<li class="${c.approved ? 'ok' : ''}"><div><b>${esc(c.title)}</b><p>${esc(c.rule)}</p><span>${c.approved ? `Approved${c.by ? ' by ' + esc(c.by) : ''}: used in the training` : 'Not approved: not used in the training'}</span></div>
@@ -533,6 +633,16 @@
     d.querySelector('#gmDisp').onsubmit = async (e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.role = 'dispatcher';
       try { await api('/api/users', { method: 'POST', body: b }); d.close(); toast(b.name + ' can now sign in'); App.go('#/training'); App.render && App.render(); } catch (err) { d.querySelector('#gmDispErr').textContent = err.message; } };
   }));
+  // the set-up card on the Dispatcher training page
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest && e.target.closest('#gmSetup'); if (!f) return; e.preventDefault();
+    try { await api('/api/train/setup', { method: 'POST', body: { remind: f.remind.checked, digest: f.digest.checked, remindAt: [f.t0.value, f.t1.value].filter(Boolean), kbVotes: +f.kbVotes.value } }); toast('Saved'); App.render(); } catch (err) { toast(err.message, true); }
+  });
+  App.on('gmCopyLink', async () => { const i = document.getElementById('gmJoinLink'); if (!i) return; try { await navigator.clipboard.writeText(i.value); toast('Link copied'); } catch (e) { i.select(); toast('Select the link and copy it', true); } });
+  App.on('gmNewLink', async () => { if (!window.confirm('Make a new invitation link? The old one stops working.')) return; await api('/api/train/setup', { method: 'POST', body: { newLink: true } }); toast('New link made'); App.render(); });
+  App.on('gmDigest', async () => { const r = await api('/api/train/digest'); const d = document.createElement('div'); d.innerHTML = String(r.html || 'Nothing to show yet.').replace(/\n/g, '<br>');
+    d.querySelectorAll('*').forEach((n) => { if (!['B', 'BR'].includes(n.tagName)) n.replaceWith(document.createTextNode(n.textContent)); });
+    App.dialog(`<div class="dform"><h2>Last week's digest</h2><div class="gm-digest">${d.innerHTML}</div><div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`); });
   App.on('gmRule', async (b) => { const on = b.dataset.on === '1'; await api('/api/train/rules', { method: 'POST', body: { id: b.dataset.id, approved: on } }); toast(on ? 'Approved. Dispatchers can get this case now.' : 'Approval removed'); App.go('#/training'); });
   document.addEventListener('click', (e) => { const r = e.target.closest('table.gm-team tr[data-u]'); if (r && !e.target.closest('a')) App.go('#/me?user=' + r.dataset.u); });
 
@@ -541,6 +651,12 @@
   // =====================================================================================================
   let K = null; let KD = { answer: '', q: '', a: '', dup: null, where: '' };
   const dupHtml = (where) => (KD.dup && KD.where === where ? `<div class="gm-res no"><b>This is already in the knowledge base</b>"${esc(KD.dup.question)}"${KD.dup.by ? `, added by ${esc(KD.dup.by)}` : ''}. Add something that is not there yet: a different situation, or advice the entry does not have.</div>` : '');
+  const notesHtml = (n) => (n && n.length ? `<ul class="gm-cm">${n.map((c) => `<li><b>${esc(c.by)}${c.mine ? ' (you)' : ''}</b>${esc(c.text)}</li>`).join('')}</ul>` : '');
+  App.on('knNote', (b) => App.dialog(`<form class="dform" id="knNoteF" data-id="${+b.dataset.id}"><h2>Comment on this entry</h2><label class="fld">What would you add, or do differently?<textarea name="text" maxlength="500" rows="4" required placeholder="Like: I call the yard first, because the photo often does not show the row number"></textarea></label>
+    <p class="hint">The writer and the team see it with your name. The writer can improve the entry.</p><div class="drow"><button class="btn primary">Add the comment</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`));
+  App.on('knEdit', (b) => { const x = K.mine.find((y) => y.id === +b.dataset.id); if (!x) return;
+    App.dialog(`<form class="dform wide" id="knEditF" data-id="${x.id}"><h2>Improve your answer</h2><p class="hint">${esc(x.question)}</p><label class="fld">What to do, and why<textarea name="text" maxlength="1500" rows="8" required>${esc(x.answer)}</textarea></label>
+      <p class="hint">${x.votes ? `The ${x.votes} approval${x.votes === 1 ? '' : 's'} so far start again, because teammates approved the old text.` : 'You can change it until it is approved.'}</p><div class="drow"><button class="btn primary">Save</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`); });
   async function viewKnow() {
     const live = App.drawing(); K = await api('/api/train/kb'); if (!live()) return; document.title = 'Build the knowledge base · FleetHire'; drawKnow();
   }
@@ -549,7 +665,7 @@
     view.innerHTML = header('know') + `<main><div class="gm gm-run">
       <a class="back" href="#/me">← My profile</a>
       <section class="gm-part"><p class="gm-kick">Knowledge base<span>${num(k.xp)} XP earned</span></p><h1>Write down what you know</h1>
-        <p class="gm-tip" style="margin:0">Every entry carries your name and helps the next dispatcher. +${k.points.add} XP when you add one${left ? ` (${left} more today)` : ' (today\'s limit is reached, you can still add)'}, +${k.points.approved} XP when an admin approves it. General know-how only: no single loads, no numbers to remember.</p></section>
+        <p class="gm-tip" style="margin:0">Every entry carries your name and helps the next dispatcher. +${k.points.add} XP when you add one${left ? ` (${left} more today)` : ' (today\'s limit is reached, you can still add)'}, +${k.points.approved} XP when it is approved: by ${k.need} dispatchers, or by an admin. General know-how only: no single loads, no numbers to remember.</p></section>
       <div class="gm-trio" style="margin-top:12px"><div><b>${k.counts.added}</b><span>you wrote</span></div><div><b>${k.counts.approved}</b><span>approved</span></div><div><b>${k.counts.waiting}</b><span>waiting for approval</span></div></div>
       ${k.ask ? `<h2>A question for you <small>${k.ask.by === 'ai' ? 'asked by the AI' : 'from the site'}</small></h2>
       <section class="gm-part"><p class="gm-ask">${esc(k.ask.question)}</p>
@@ -562,8 +678,13 @@
         <textarea id="kn-a" maxlength="1500" placeholder="The steps, in the order you do them, and the reason behind them.">${esc(KD.a)}</textarea>${dupHtml('own')}
         <p class="gm-tip" style="margin:10px 0 0">${k.ai ? 'The AI checks that it is not already there, by meaning, not only by words.' : 'The site checks that it is not already there.'}</p>
         <button type="button" class="gm-next" data-act="knAdd">Add to the knowledge base</button></section>
+      ${k.review.length ? `<h2>Approve what teammates wrote <small>${k.need} approvals put an entry into use</small></h2>
+      <ul class="gm-know">${k.review.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.voted ? 'ok' : 'warn'}">${x.votes} of ${k.need}</span></div><p>${esc(x.answer)}</p>
+        <div class="gm-vt"><span>${x.by ? `By <a href="#/me?user=${x.byId}">${esc(x.by)}</a>` : ''}</span>${k.canVote ? (x.voted ? `<button type="button" class="btn sm plain" data-act="knVote" data-id="${x.id}" data-on="0">You approved · take it back</button>` : `<button type="button" class="btn sm primary" data-act="knVote" data-id="${x.id}" data-on="1">This is right</button>`) : ''}</div>
+        ${notesHtml(x.notes)}<button type="button" class="linkbtn gm-cmb" data-act="knNote" data-id="${x.id}">${x.notes.length ? 'Add a comment' : 'I do it differently: comment'}</button></li>`).join('')}</ul>
+      <p class="gm-tip" style="margin:8px 0 0">Approve only what you would tell a new dispatcher yourself. If it is wrong or half right, leave it: an admin reads everything that waits.</p>` : ''}
       <h2>Your entries <small><a href="#/kb">Read the whole knowledge base</a></small></h2>
-      ${k.mine.length ? `<ul class="gm-know">${k.mine.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.state === 'use' ? 'ok' : x.state === 'wait' ? 'warn' : ''}">${x.state === 'use' ? 'Approved' : x.state === 'wait' ? 'Waiting for approval' : 'Turned off'}</span></div><p>${esc(x.answer)}</p></li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">Nothing yet. Answer the question above: that is your first entry.</p>'}
+      ${k.mine.length ? `<ul class="gm-know">${k.mine.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.state === 'use' ? 'ok' : x.state === 'wait' ? 'warn' : ''}">${x.state === 'use' ? 'Approved' : x.state === 'wait' ? `Waiting · ${x.votes} of ${k.need}` : 'Turned off'}</span></div><p>${esc(x.answer)}</p>${x.state === 'wait' ? notesHtml(x.notes) + `<div class="gm-vt"><span>${x.notes.length ? 'Teammates commented. You can improve the answer.' : ''}</span><button type="button" class="btn sm plain" data-act="knEdit" data-id="${x.id}">Improve the answer</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">Nothing yet. Answer the question above: that is your first entry.</p>'}
     </div></main>`;
   }
   document.addEventListener('input', (e) => { const m = { 'kn-answer': 'answer', 'kn-q': 'q', 'kn-a': 'a' }[e.target.id]; if (m) KD[m] = e.target.value; });
@@ -578,7 +699,51 @@
   App.on('knAnswer', (b) => { const v = (document.getElementById('kn-answer').value || '').trim(); if (v.length < 40) return toast('Write a fuller answer: what you do, and why', true); return knSend({ askId: K.ask.id, answer: v }, 'ask', b); });
   App.on('knAdd', (b) => { const qv = (document.getElementById('kn-q').value || '').trim(), av = (document.getElementById('kn-a').value || '').trim();
     if (qv.length < 12) return toast('Write the question or the situation in a full sentence', true); if (av.length < 40) return toast('Write a fuller answer: what to do, and why', true); return knSend({ question: qv, answer: av }, 'own', b); });
+  App.on('knVote', async (b) => { b.disabled = true;
+    try { const r = await api('/api/train/kb/' + b.dataset.id + '/vote', { method: 'POST', body: { on: b.dataset.on === '1' } }); toast(r.approved ? 'Approved by the team. It is in the knowledge base now.' : b.dataset.on === '1' ? `Counted: ${r.votes} of ${r.need}` : 'Taken back'); }
+    catch (e) { toast(e.message || 'Could not save', true); }
+    const y = window.scrollY; K = await api('/api/train/kb'); drawKnow(); window.scrollTo(0, y); });
   App.on('knSkip', async (b) => { b.disabled = true; const r = await api('/api/train/kb/skip', { method: 'POST', body: {} }); K.ask = r.ask; KD.answer = ''; KD.dup = null; drawKnow(); });
+  // =====================================================================================================
+  // The app shell for dispatchers on a phone: a bottom bar, the home-screen install, small animations
+  // =====================================================================================================
+  const TABS = [['#/me', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', ''], ['#/daily', 'Training', 'M13 2L4 14h7l-1 8 9-12h-7z', 'training'], ['#/know', 'Knowledge', 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM19 19v2H6', 'know'], ['#/duel', 'Duel', 'M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1', 'duel']];
+  let nudgeAt = 0, nudge = {};
+  const inApp = () => !!(S.me && S.me.role === 'dispatcher');
+  function tabs() {
+    let n = document.getElementById('gmTabs'); const on = inApp(); document.body.classList.toggle('gm-app', on);
+    if (!on) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement('nav'); n.id = 'gmTabs'; n.className = 'gm-tabs'; n.setAttribute('aria-label', 'Main');
+      n.innerHTML = TABS.map(([h, t, p, k]) => `<a href="${h}" data-k="${k}"><span><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg><i hidden></i></span>${t}</a>`).join('')
+        + '<button type="button" id="gmMore"><span><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>More</button>';
+      document.body.appendChild(n);
+      n.querySelector('#gmMore').addEventListener('click', () => { const b = document.querySelector('.navbtn'); if (b) { window.scrollTo({ top: 0 }); b.click(); } }); }
+    const path = location.hash.split('?')[0]; const mate = location.hash.includes('?user=');
+    n.querySelectorAll('a').forEach((a) => { const here = a.getAttribute('href') === path && !(mate && path === '#/me'); a.classList.toggle('on', here); if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      const dot = a.querySelector('i'), k = a.dataset.k; dot.hidden = !(k && nudge[k]) || here; });
+    if (Date.now() - nudgeAt > 60000) { nudgeAt = Date.now(); api('/api/train/nudge').then((r) => { nudge = r || {}; tabs(); }).catch(() => {}); }
+  }
+  window.addEventListener('hashchange', () => setTimeout(tabs, 0));
+  new MutationObserver(() => { tabs(); }).observe(document.getElementById('app'), { childList: true });
+  // XP earned: a small burst of colour from the message
+  function burst(el) { if (calm()) return; const r = el.getBoundingClientRect(); const box = document.createElement('div'); box.className = 'gm-burst'; box.style.left = (r.left + r.width / 2) + 'px'; box.style.top = r.top + 'px';
+    for (let i = 0; i < 16; i++) { const s = document.createElement('i'); const a = (Math.PI * 2 * i) / 16 + Math.random() * 0.4, d = 46 + Math.random() * 54; s.style.setProperty('--x', Math.cos(a) * d + 'px'); s.style.setProperty('--y', (Math.sin(a) * d - 34) + 'px'); s.style.background = ['#E8B321', '#19A974', '#fff', '#5B8DEF'][i % 4]; box.appendChild(s); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 950); }
+  const toastEl = document.getElementById('toast');
+  if (toastEl) new MutationObserver(() => { if (!toastEl.hidden && !toastEl.classList.contains('bad') && /[+][0-9]+ XP/.test(toastEl.textContent)) { toastEl.classList.remove('pop'); void toastEl.offsetWidth; toastEl.classList.add('pop'); burst(toastEl); } }).observe(toastEl, { childList: true, attributes: true, attributeFilter: ['hidden'] });
+  // the home screen: Android offers the install itself, an iPhone needs two taps that we explain once
+  let installEvt = null; window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; const c = document.getElementById('gmInstall'); if (c) c.outerHTML = installHtml(); });
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  function installHtml() {
+    let off = false; try { off = localStorage.getItem('gmInstallOff') === '1'; } catch (e) { /* storage off */ }
+    if (!inApp() || standalone() || off || innerWidth > 900) return '';
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (!installEvt && !ios) return '';
+    return `<section class="gm-install" id="gmInstall"><b>Put FleetHire on your home screen</b><p>${installEvt ? 'It opens like an app, full screen, with one tap.' : 'Tap the Share button below, then "Add to Home Screen". It opens like an app, full screen.'}</p>
+      <div>${installEvt ? '<button type="button" class="btn sm primary" data-act="gmInstall">Add to home screen</button>' : ''}<button type="button" class="btn sm plain" data-act="gmInstallOff">Not now</button></div></section>`;
+  }
+  App.on('gmInstall', async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* closed */ } installEvt = null; const c = document.getElementById('gmInstall'); if (c) c.remove(); });
+  App.on('gmInstallOff', () => { try { localStorage.setItem('gmInstallOff', '1'); } catch (e) { /* storage off */ } const c = document.getElementById('gmInstall'); if (c) c.remove(); });
   App.route(/^#\/know$/, viewKnow);
   App.route(/^#\/me$/, viewMe);
   App.route(/^#\/daily$/, viewDaily);
