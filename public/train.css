@@ -606,3 +606,9 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 }
 @media (min-width:901px) and (prefers-reduced-motion:reduce){ body.gm-app main{animation:none} }
 @keyframes gmInD{from{opacity:0}}
+
+.gm-team .who small.gm-pill{margin-left:8px;font-size:11px;font-weight:600;white-space:nowrap}
+.gm-team td.acts{white-space:nowrap}
+.gm-off{margin:14px 0 0;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.gm-off summary{cursor:pointer;font-weight:700} .gm-off summary small{font-weight:500;color:var(--mut);margin-left:6px}
+.gm-off ul{margin:10px 0 2px;padding:0;list-style:none} .gm-off li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}

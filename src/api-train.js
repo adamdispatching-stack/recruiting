@@ -965,6 +965,23 @@ module.exports = (app) => {
     res.json({ today: day, skills: [['eye', 'Attention'], ['mem', 'Memory'], ['first', 'First move'], ['why', 'The reason'], ['reply', 'The message'], ['reflect', 'Reflection']], people: out.sort((a, b) => b.days - a.days || (b.avg || 0) - (a.avg || 0)) });
   }));
   // ---------- the team (admin): every dispatcher at a glance ----------
+  // ---------- not a dispatcher: a driver or a fleet owner the bot took for one in the driver groups (admin) ----------
+  // Off: the account is switched off (no sign-in, out of every list) and his Telegram is no longer read as a dispatcher's.
+  // The link to his Telegram stays, so the bot does not make the account again. On again: the reverse.
+  app.get('/api/train/off', needUser, lib.needAdmin, wrap(async (req, res) => res.json({ people: (await q(`SELECT id, name, email, from_tg FROM users WHERE NOT active AND role = 'dispatcher' ORDER BY lower(name)`)).rows
+    .map((u) => ({ id: u.id, name: u.name, noLogin: String(u.email).endsWith('@no-login.fleethire'), fromBot: !!u.from_tg })) })));
+  app.post('/api/train/off', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const b = req.body || {}; const on = b.on === true;
+    const u = (await q(`SELECT id, name, active FROM users WHERE id = $1 AND role = 'dispatcher'`, [+b.id || 0])).rows[0]; if (!u) return res.status(404).json({ error: 'Dispatcher not found' });
+    if (u.active === on) return res.json({ ok: true });
+    await q(`UPDATE users SET active = $2 WHERE id = $1`, [u.id, on]);
+    if (on) await q(`UPDATE tg_people SET role = 'dispatch' WHERE user_id = $1 AND role IS NULL`, [u.id]);
+    else { await q(`DELETE FROM sessions WHERE user_id = $1`, [u.id]); await q(`UPDATE tg_people SET role = NULL WHERE user_id = $1 AND role = 'dispatch'`, [u.id]); }
+    await lib.loadGone();
+    await lib.act(req.user, 'admin', null, on ? `Made ${u.name} a dispatcher again` : `Marked ${u.name} as not a dispatcher: access removed`).catch(() => {});
+    res.json({ ok: true });
+  }));
+
   app.get('/api/train/team', needUser, lib.needAdmin, wrap(async (req, res) => {
     const day = await lib.today();
     const people = (await q(`SELECT * FROM users WHERE active AND role = 'dispatcher' ORDER BY lower(name)`)).rows; const out = [];
@@ -979,6 +996,7 @@ module.exports = (app) => {
       out.push({ id: u.id, name: u.name, photo: !!(await q(`SELECT 1 FROM user_photos WHERE user_id = $1`, [u.id])).rows[0], level: T.levelOf(xp), xp, streak: st.current, best: st.best, atStake: st.atStake,
         today: { done: !!(d && d.done_at), score: d ? d.score : null, parts: Object.values(p).filter(Boolean).length }, sessions: a.sessions, week: a.week, last: a.last, avg7: a.avg7, opened7: tk.opened7, closed7: tk.closed7,
         named7: +(await q(`SELECT count(*)::int n FROM train_named WHERE to_id = $1 AND day > $2::date - 7`, [u.id, day])).rows[0].n,
+        noLogin: String(u.email).endsWith('@no-login.fleethire'), fromBot: !!u.from_tg,
         said: (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 AND day = $2 ORDER BY kind DESC`, [u.id, day])).rows.map(vOut) });
     }
     voiceCatchUp().catch(() => {});

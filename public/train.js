@@ -631,15 +631,16 @@
   // An admin: every dispatcher's training
   // =====================================================================================================
   async function viewTeam() {
-    const live = App.drawing(); const [r, rules, setup, trends, duels, shop] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels'), api('/api/train/shop/admin')]); if (!live()) return;
+    const live = App.drawing(); const [r, rules, setup, trends, duels, shop, off] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels'), api('/api/train/shop/admin'), api('/api/train/off').catch(() => ({ people: [] }))]); if (!live()) return;
     document.title = 'Dispatcher training · FleetHire'; const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
     view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
       <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th><th></th></tr></thead><tbody>
-      ${r.people.map((p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<a href="#/me?user=${p.id}">${esc(p.name)}</a></span></th>
+      ${r.people.map((p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<a href="#/me?user=${p.id}">${esc(p.name)}</a>${p.noLogin ? '<small class="gm-pill" title="The bot made this account from the driver groups. Nobody can sign in with it yet.">from Telegram, no login</small>' : ''}</span></th>
         <td>${p.level.n} · ${esc(p.level.name)}</td><td class="n">${num(p.xp)}</td><td class="n">${p.streak}<span class="mut"> (best ${p.best})</span></td>
         <td>${p.today.done ? `<span class="gm-pill ok">Done · ${p.today.score}</span>` : p.today.parts ? `<span class="gm-pill warn">${p.today.parts} of 7</span>` : '<span class="gm-pill">Not started</span>'}</td>
-        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td><a class="btn sm" href="#/me?user=${p.id}">Open profile</a></td></tr>`).join('') || '<tr><td colspan="10" class="hint">No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.</td></tr>'}
+        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td class="acts"><a class="btn sm" href="#/me?user=${p.id}">Open profile</a> <button type="button" class="btn sm plain" data-act="gmNotDisp" data-id="${p.id}" data-name="${esc(p.name)}">Not a dispatcher</button></td></tr>`).join('') || '<tr><td colspan="10" class="hint">No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.</td></tr>'}
       </tbody></table></div><div class="gm" style="max-width:none">
+      ${off.people.length ? `<details class="gm-off"><summary>Switched off: ${off.people.length} <small>not dispatchers, or no longer with us</small></summary><ul>${off.people.map((p) => `<li><span>${esc(p.name)}${p.fromBot ? ' <small class="mut">· the bot made this account</small>' : ''}</span><button type="button" class="btn sm" data-act="gmDispOn" data-id="${p.id}" data-name="${esc(p.name)}">Dispatcher again</button></li>`).join('')}</ul></details>` : ''}
       <h2>Set-up <small>accounts, reminders, the weekly digest</small></h2>
       <form id="gmSetup" class="gm-setup">
         <div class="blk"><b>Dispatchers make their own account</b>
@@ -673,6 +674,12 @@
         <button type="button" class="btn ${c.approved ? 'plain' : 'primary'}" data-act="gmRule" data-id="${c.id}" data-on="${c.approved ? 0 : 1}">${c.approved ? 'Remove approval' : 'Approve'}</button></li>`).join('')}</ul></div></main>`;
   }
   // a dispatcher's account: name, email and a password the admin hands over
+  App.on('gmNotDisp', (b) => App.dialog(`<div class="gm-dlg"><h2>${esc(b.dataset.name)} is not a dispatcher?</h2>
+      <p>Use this for a driver or a fleet owner the bot took for a dispatcher. The account is switched off: no sign-in, no place in the leaderboard, duels or team lists, and the bot stops reading this Telegram account as a dispatcher. Nothing is deleted, and you can undo it under "Switched off" on this page.</p>
+      <div class="drow"><button type="button" class="btn primary" data-act="gmNotDispYes" data-id="${+b.dataset.id}">Switch off</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></div>`));
+  const dispSwitch = async (b, on) => { b.disabled = true; try { await api('/api/train/off', { method: 'POST', body: { id: +b.dataset.id, on } }); document.getElementById('dlg')?.close(); toast(on ? 'A dispatcher again' : 'Switched off'); App.render(); } catch (e) { b.disabled = false; toast(e.message || 'Could not save', true); } };
+  App.on('gmNotDispYes', (b) => dispSwitch(b, false));
+  App.on('gmDispOn', (b) => dispSwitch(b, true));
   App.on('gmAddDisp', () => App.dialog(`<form id="gmDisp" class="dform"><h2>Add a dispatcher</h2>
       <label class="fld">Name<input name="name" type="text" required maxlength="80" autocomplete="off"></label>
       <label class="fld">Email (they sign in with it)<input name="email" type="email" required autocomplete="off"></label>
@@ -693,7 +700,7 @@
     d.querySelectorAll('*').forEach((n) => { if (!['B', 'BR'].includes(n.tagName)) n.replaceWith(document.createTextNode(n.textContent)); });
     App.dialog(`<div class="dform"><h2>Last week's digest</h2><div class="gm-digest">${d.innerHTML}</div><div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`); });
   App.on('gmRule', async (b) => { const on = b.dataset.on === '1'; await api('/api/train/rules', { method: 'POST', body: { id: b.dataset.id, approved: on } }); toast(on ? 'Approved. Dispatchers can get this case now.' : 'Approval removed'); App.go('#/training'); });
-  document.addEventListener('click', (e) => { const r = e.target.closest('table.gm-team tr[data-u]'); if (r && !e.target.closest('a')) App.go('#/me?user=' + r.dataset.u); });
+  document.addEventListener('click', (e) => { const r = e.target.closest('table.gm-team tr[data-u]'); if (r && !e.target.closest('a, button')) App.go('#/me?user=' + r.dataset.u); });
 
   // =====================================================================================================
   // The knowledge base, built by the dispatchers (#/know)

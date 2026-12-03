@@ -178,6 +178,11 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
   full screen, and small animations that are off when the phone asks for reduced motion.
   The profile is in four tabs (Today, Progress, Badges, Activity), a teammate's page in three (Thanks, Badges, Knowledge),
   the badge groups open on a tap, and the leaderboard shows the first five until asked.
+- **Not a dispatcher** (checks: `test/not-dispatcher.js`). The bot sometimes takes a driver or a fleet owner in the driver
+  groups for a dispatcher. On the Dispatcher training page an admin presses **Not a dispatcher** on that row: the account
+  is switched off (no sign-in, out of the leaderboard, duels and team lists) and that Telegram account is no longer read
+  as a dispatcher's. The Telegram link stays, so the bot does not make the account again. **Switched off** on the same
+  page lists them, with **Dispatcher again** to undo.
 - **On a computer** (1180 px and wider) a dispatcher's home page is two columns: the profile on the left, the reward shop
   and the leaderboard staying on the right. Weekly duel and Reward shop are in the side menu.
 - **Badge pictures.** A badge can have its own five pictures, `public/img/badges/<badge id>-<level 1 to 5>.webp`. Make them

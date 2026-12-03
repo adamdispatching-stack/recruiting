@@ -64,7 +64,7 @@ async function tick() {
   await require('./accounts').tick().catch((e) => console.error('tg accounts', e.message));
   if (!bot.state.me || !ai.on()) return;
   await q(`UPDATE tg_promises SET state = 'unknown', closed_at = now() WHERE state = 'open' AND at < now() - interval '10 days'`); // nobody could tell
-  const due = (await q(`SELECT p.tg_id FROM tg_people p WHERE (p.role = 'dispatch' OR EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.role = 'dispatcher')) AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > now() - interval '30 days') >= $1
+  const due = (await q(`SELECT p.tg_id FROM tg_people p WHERE (p.role = 'dispatch' OR EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.active AND du.role = 'dispatcher')) AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > now() - interval '30 days') >= $1
     AND (p.profile_at IS NULL OR (p.profile_at < now() - interval '3 days' AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > p.profile_at) >= 10))`, [MIN_MSGS])).rows;
   for (const d of due) await build(d.tg_id).catch((e) => console.error('tg dispatcher', e.message));
 }

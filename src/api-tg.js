@@ -431,7 +431,7 @@ module.exports = (app) => {
     let dispatchers = [];
     if (req.user.role === 'admin') {
       dispatchers = (await q(`${REPLY_SQL} SELECT p.tg_id::text tg_id, p.name, p.profile, p.profile_at, coalesce(cnt.n, 0) msgs30, (SELECT count(DISTINCT m.chat_id)::int FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > now() - interval '30 days') groups,
-        round(rep.med::numeric, 0)::int reply_min, rep.n replies FROM tg_people p LEFT JOIN cnt ON cnt.from_id = p.tg_id LEFT JOIN rep ON rep.from_id = p.tg_id WHERE (p.role = 'dispatch' OR EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.role = 'dispatcher')) ORDER BY coalesce(cnt.n, 0) DESC`, ['30 days'])).rows;
+        round(rep.med::numeric, 0)::int reply_min, rep.n replies FROM tg_people p LEFT JOIN cnt ON cnt.from_id = p.tg_id LEFT JOIN rep ON rep.from_id = p.tg_id WHERE (p.role = 'dispatch' OR EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.active AND du.role = 'dispatcher')) ORDER BY coalesce(cnt.n, 0) DESC`, ['30 days'])).rows;
     }
     res.json({ groups: g, messages30: m, updates: { ...u, accuracy }, practices: k, promises: p, ready, dispatchers, settings: { workMode: (db.settings.tg || {}).workMode || 'watch' } });
   }));
