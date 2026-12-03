@@ -81,7 +81,9 @@ async function until(f, ms = 10000) { for (let i = 0; i < ms / 100; i++) { const
     ok(['Trucks', 'Active drivers', 'Road cases', 'Telegram', 'Knowledge base'].every((x) => d.items.includes(x)) && !['Leads', 'Onboarding', 'Team', 'Shift desk', 'Badges'].some((x) => d.items.includes(x)), 'dispatcher menu: ' + d.items.join(', '));
     await sleep(1200); await d.p.goto(BASE + '/#/telegram'); await d.p.waitForSelector('.fbtabs', { timeout: 8000 });
     const tabs = await d.p.$$eval('.fbtabs button', (x) => x.map((e) => e.textContent)); ok(!tabs.includes('Bot history') && !tabs.includes('Autopilot'), 'a dispatcher\'s Telegram tabs: ' + tabs.join(', '));
-    await d.p.goto(BASE + '/#/team/' + sam); await sleep(800); ok(!(await d.p.textContent('main')).includes('Sam Senior'), 'a dispatcher opening Sam\'s page sees nothing of Sam');
+    await d.p.goto(BASE + '/#/team/' + sam); await sleep(800); // he lands on his own profile; the leaderboard there names the other dispatchers (name, level, XP, streak) and nothing else does
+    const seen = await d.p.evaluate(() => { const m = document.querySelector('main').cloneNode(true); m.querySelectorAll('.gm-board').forEach((x) => x.remove()); return { hash: location.hash, text: m.textContent }; });
+    ok(seen.hash === '#/me' && seen.text.includes('Dan Dispatch') && !seen.text.includes('Sam Senior'), 'a dispatcher opening Sam\'s page lands on his own profile and sees nothing of Sam\'s page: ' + seen.hash);
     const ad = await menu('admin@example.com', 'test-password-123', '/tmp/shot/menu-admin.png');
     ok(['Leads', 'Trucks', 'Shift desk', 'Team', 'Knowledge base'].every((x) => ad.items.includes(x)), 'admin menu: everything');
     ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join('; ') : ''));
