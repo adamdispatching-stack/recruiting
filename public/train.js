@@ -81,9 +81,12 @@
   // =====================================================================================================
   let P = null; // the profile on screen (for the share card and the dialogs)
   const PARTS = [['eye', 'eye', 'Attention'], ['mem', 'bolt', 'Memory'], ['case', 'cases', 'Case'], ['reflect', 'pen', 'Reflection'], ['voice', 'mic', 'Audio note'], ['grow', 'bulb', 'Improve'], ['note', 'book', 'Notebook']];
+  // badges that have their own pictures: public/img/badges/<id>-<level 1 to 5>.webp (made with tools/badge-art.py)
+  const ART = new Set(['d_streak', 'd_sessions']);
+  const artSrc = (id, lv) => `/img/badges/${id}-${lv}.webp`;
   function badgeCard(b) {
     const prev = b.level ? b.need[b.level - 1] : 0; const pc = b.next ? Math.max(3, Math.min(100, ((b.have - prev) / (b.next - prev)) * 100)) : 100;
-    return `<li class="gm-b t${b.level}"><span class="med">${svg(b.icon, 22)}</span><div><div class="hd"><b>${esc(b.name)}</b><span class="lvn">${b.level ? TIER[b.level] : 'Locked'}</span></div>
+    return `<li class="gm-b t${b.level}${ART.has(b.id) ? ' art' : ''}">${ART.has(b.id) ? `<button type="button" class="med pic${b.level ? '' : ' off'}" data-act="gmArt" data-id="${esc(b.id)}" aria-label="See the five levels of ${esc(b.name)}"><img src="${artSrc(b.id, b.level || 1)}" alt="" loading="lazy" width="64" height="64"></button>` : `<span class="med">${svg(b.icon, 22)}</span>`}<div><div class="hd"><b>${esc(b.name)}</b><span class="lvn">${b.level ? TIER[b.level] : 'Locked'}</span></div>
       <p>${esc(b.what)}</p>
       <ol class="gm-lv" aria-label="Levels">${b.need.map((n, i) => `<li class="${i < b.level ? 'on t' + (i + 1) : i === b.level ? 'nxt' : ''}"><b>${num(n)}</b><span>${esc(TIER[i + 1])}</span></li>`).join('')}</ol>
       <div class="pbar"><i data-w="${pc.toFixed(0)}" style="width:0"></i></div><span class="nx">${b.next ? `${num(b.have)} of ${num(b.next)} ${esc(b.unit)} for ${esc(b.nextName)}` : `${num(b.have)} ${esc(b.unit)} · top level`}</span></div></li>`;
@@ -92,7 +95,7 @@
   function badgeGroups(r) {
     return (r.badgeGroups || []).map((g) => { const list = r.badges.filter((b) => b.group === g.id); if (!list.length) return '';
       const got = list.reduce((a, b) => a + b.level, 0);
-      return `<section class="gm-bg"><header><div><b>${esc(g.name)}</b><span>${esc(g.what)}</span></div><small>${got} of ${list.length * 5} levels</small></header><ul class="gm-badges">${list.map(badgeCard).join('')}</ul></section>`; }).join('');
+      return `<section class="gm-bg"><header role="button" tabindex="0" aria-expanded="false" data-act="gmGrp"><div><b>${esc(g.name)}</b><span>${esc(g.what)}</span></div><small>${got} of ${list.length * 5} levels</small><i aria-hidden="true"></i></header><ul class="gm-badges">${list.map(badgeCard).join('')}</ul></section>`; }).join('');
   }
   async function viewMe(params) {
     const live = App.drawing(); const who = params.get('user');
@@ -111,9 +114,9 @@
           <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="${d.parts[k] ? 'ok' : ''}"><i>${svg(d.parts[k] ? 'tick' : ic, 16)}</i>${name}</li>`).join('')}</ul>
           ${st.atStake ? `<p class="gm-warn">${svg('clock', 15)}<span>${r.self ? 'Your' : 'The'} ${st.current}-day streak ends tonight unless today is finished.</span></p>` : ''}
           ${r.self ? `<a class="gm-go" href="#/daily">${partsDone ? 'Continue' : 'Start'}<small>up to +100 XP</small></a>` : ''}</section>`;
-    view.innerHTML = header(r.self ? 'me' : 'training') + `<main><div class="gm">
+    view.innerHTML = header(r.self ? 'me' : 'training') + `<main><div class="gm" data-tab="${homeTab}">
       ${!r.self && admin ? '<a class="back" href="#/training">← Dispatcher training</a>' : ''}
-      <section class="gm-hero">${r.self ? '<button type="button" class="gm-share" data-act="gmShare">' + svg('share', 14) + 'Share</button>' : ''}
+      <section class="gm-hero">${r.self && S.me.role === 'dispatcher' ? `<a class="gm-coins" href="#/shop" aria-label="${num(r.coins)} XP to spend in the reward shop"><i></i>${num(r.coins)} <small>to spend</small></a>` : ''}${r.self ? '<button type="button" class="gm-share" data-act="gmShare">' + svg('share', 14) + 'Share</button>' : ''}
         <div class="gm-top"><button type="button" class="gm-ava" data-act="gmPhoto" ${r.self ? 'aria-label="Change your photo"' : 'disabled'}>${ring(84, 3, L.next ? L.pct : 100)}
             <span class="pic">${pu ? `<img src="${pu}" alt="">` : esc(initials(r.person.name))}</span><span class="lv" title="Level ${L.n}">${L.n}</span>${r.self ? '<span class="cam" aria-hidden="true">' + svg('camera', 13) + '</span>' : ''}</button>
           <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div></div>
@@ -122,41 +125,65 @@
         <div class="gm-nums"><div class="gm-num ${st.current ? 'fire' : 'cold'}"><b>${st.current ? svg('flame', 18) : ''}${st.current}</b><span>day streak</span></div>
           <div class="gm-num"><b>${num(r.xp.week)}</b><span>XP this week</span></div><div class="gm-num"><b>${r.earned}<small> / ${r.total}</small></b><span>badge levels</span></div></div>
       </section>
+      <div class="gm-seg" role="tablist" aria-label="Sections">${[['today', 'Today'], ['progress', 'Progress'], ['badges', 'Badges'], ['more', 'Activity']].map(([k, t]) => `<button type="button" role="tab" data-act="gmTab" data-tab="${k}" aria-selected="${homeTab === k}">${t}</button>`).join('')}</div>
+      <div class="gm-pane" data-pane="today">
+      ${r.self ? '<p class="gm-live" id="gmLive" hidden></p>' : ''}
+      ${r.story ? `<a class="gm-duel gm-storyc" href="#/story"><i>▶</i><span><b>Your ${esc(monthName(r.story.month))} is ready</b><small>Your month in a few screens</small></span></a>` : ''}
       ${today}
       ${duel && duel.duel ? `<a class="gm-duel${duel.duel.mine ? '' : ' todo'}" href="#/duel"><i>VS</i><span><b>This week's duel with ${esc(firstName(duel.duel.with.name))}</b><small>${duelLine(duel)}</small></span></a>` : ''}
       ${r.skillWeek ? `<section class="gm-focusw"><div class="tt"><b>This week's focus: ${esc(r.skillWeek.name)}</b><span>+${r.skillWeek.xp} XP</span></div>
         <div class="gm-fbars"><div><span>Last 30 days</span><i><u data-w="${r.skillWeek.before}"></u></i><b>${r.skillWeek.before}%</b></div><div><span>This week</span><i><u class="now" data-w="${r.skillWeek.now ?? 0}"></u></i><b>${r.skillWeek.now === null ? '–' : r.skillWeek.now + '%'}</b></div></div>
         <p>Reach ${r.skillWeek.goal}% in at least ${r.skillWeek.needDays} trainings this week (${r.skillWeek.days} done so far). ${esc(r.skillWeek.tip)}</p></section>` : ''}
       ${r.replay && r.replay.waiting ? `<p class="gm-back">${svg('clock', 15)}<span>${r.replay.waiting} case${r.replay.waiting === 1 ? '' : 's'} you missed will come back${r.replay.next ? ', the next on ' + esc(dayText(r.replay.next, { month: 'short', day: 'numeric' })) : ''}. Get it right then and it is off the list (+10 XP).</span></p>` : ''}
+      ${r.lookBack ? `<section class="gm-then"><p class="k">A month ago you said you wanted to improve</p><blockquote>${esc(r.lookBack.said)}</blockquote>
+        ${r.lookBack.then !== null ? `<p class="n">Your average then <b>${r.lookBack.then}</b>, now <b class="${r.lookBack.now >= r.lookBack.then ? 'up' : ''}">${r.lookBack.now}</b>${r.lookBack.skill ? `. ${esc(r.lookBack.skill.name)} went from ${r.lookBack.skill.from}% to ${r.lookBack.skill.to}%` : ''}.</p>` : ''}<small>${esc(dayText(r.lookBack.day))}</small></section>` : ''}
       ${r.self ? installHtml() : ''}
-      ${board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2>${board.best ? `<div class="gm-best"><i aria-hidden="true">★</i><span><b>Dispatcher of the week: ${esc(board.best.name)}${board.best.me ? ' (you)' : ''}</b><small>${esc(board.best.why)}</small></span></div>` : ''}<ol class="gm-board">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${p.me ? esc(p.name) + ' (you)' : `<a href="#/me?user=${p.id}">${esc(p.name)}</a>`}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>` : ''}
+      ${board && board.people.length > 1 ? `<h2>Leaderboard <small>XP in the last 7 days</small></h2>${board.best ? `<div class="gm-best"><i aria-hidden="true">★</i><span><b>Dispatcher of the week: ${esc(board.best.name)}${board.best.me ? ' (you)' : ''}</b><small>${esc(board.best.why)}</small></span></div>` : ''}<ol class="gm-board${board.people.length > 5 ? ' short' : ''}">${board.people.map((p) => `<li class="${p.me ? 'me' : ''}${p.rank <= 3 ? ' r' + p.rank : ''}"><span class="rk">${p.rank}</span><span class="av">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : esc(initials(p.name))}</span><span class="nm"><b>${p.me ? esc(p.name) + ' (you)' : `<a href="#/me?user=${p.id}">${esc(p.name)}</a>`}</b><small>Level ${p.level} · ${esc(p.levelName)}${p.streak ? ` · ${p.streak}-day streak` : ''}${p.today ? ' · done today' : ''}</small></span><span class="xp">${num(p.week)}<small>XP</small></span></li>`).join('')}</ol>${board.people.length > 5 ? `<button type="button" class="gm-all" data-act="gmBoardAll">Show all ${board.people.length}</button>` : ''}` : ''}
+      </div>
+      <div class="gm-pane" data-pane="progress">
       <h2>Last 14 days <small>best streak ${st.best}</small></h2>
       <ul class="gm-days">${[...Array.from({ length: 14 - st.days.length }, () => ({ s: 'skip', d: '' })), ...st.days].map((x) => `<li class="${x.s}" title="${x.d ? esc(dayText(x.d)) : ''}"><i></i>${x.d ? new Date(x.d + 'T12:00:00Z').getUTCDate() : '&nbsp;'}</li>`).join('')}</ul>
       <ul class="gm-leg"><li><i class="done"></i>Done</li><li><i class="miss"></i>Missed</li><li><i class="frozen"></i>Forgiven (one working day a week)</li><li><i class="saved"></i>Saved day</li><li><i class="skip"></i>Day off</li></ul>
       ${r.self && st.saved !== undefined ? `<p class="gm-save"><b>${st.saved}</b> saved day${st.saved === 1 ? '' : 's'} (3 at most). ${st.saved < 3 ? `You earn one for every 7 trainings in a row: ${st.toSave} to go.` : 'A saved day covers a missed day, so the streak goes on.'}</p>` : ''}
+      </div>
+      <div class="gm-pane" data-pane="badges">
+      ${secretsHtml(r.secrets, r.self)}
       <h2>Badges <small>${r.earned} of ${r.total} levels</small></h2>
       ${badgeGroups(r)}
+      </div>
+      <div class="gm-pane" data-pane="progress">
       ${lastFb ? `<h2>Coach feedback <small>${esc(dayText(lastFb.day))}</small></h2>${fbHtml(lastFb.feedback)}` : ''}
       ${r.focus && (r.focus.goal || r.focus.tip || r.focus.improve.length) ? `<h2>Your focus <small>from your manager's review</small></h2><div class="gm-fb">
         ${r.focus.goal ? `<div class="n"><span><b>Goal</b>${esc(r.focus.goal)}</span></div>` : ''}${r.focus.improve.map((x) => `<div class="n"><span><b>Work on</b>${esc(x)}</span></div>`).join('')}${r.focus.tip ? `<div class="n"><span><b>Tip</b>${esc(r.focus.tip)}</span></div>` : ''}</div>` : ''}
+      </div>
+      <div class="gm-pane" data-pane="more">
       ${r.kudos && r.kudos.recent.length ? `<h2>Recognition <small>named by teammates ${r.kudos.count} time${r.kudos.count === 1 ? '' : 's'}</small></h2><ul class="gm-kudos">${r.kudos.recent.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul>` : ''}
       ${r.voices && r.voices.length ? `<h2>Recordings <small>the audio note, and what to improve</small></h2><ul class="gm-voices">${r.voices.map((v) => `<li><span>${esc(dayText(v.day))}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : ''}
       <h2>Knowledge base <small>built by the team</small></h2>
       <div class="gm-trio"><a href="#/know"><b>${r.kb.added}</b><span>entries you wrote</span></a><a href="#/know"><b>${r.kb.approved}</b><span>approved</span></a><a href="#/know"><b>${num(r.kb.xp)}</b><span>XP from them</span></a></div>
-      ${r.self ? `<a class="gm-go alt" href="#/know" style="margin-top:10px">Add what you know<small>+10 XP each</small></a>
-      <a class="gm-fab" href="#/know" aria-label="Add what you know to the knowledge base, 10 XP each"><i>+10</i><span>Add what you know<small>XP for every entry</small></span></a>` : ''}
+      ${r.self ? `<a class="gm-go alt" href="#/know" style="margin-top:10px">Add what you know<small>+10 XP each</small></a>` : ''}</div>
+      ${r.self ? `<a class="gm-fab" href="#/know" aria-label="Add what you know to the knowledge base, 10 XP each"><i>+10</i><span>Add what you know<small>XP for every entry</small></span></a>` : ''}
+      <div class="gm-pane" data-pane="more">
       <h2>Shop tickets <small>last 7 days</small></h2>
       <div class="gm-trio"><a href="#/tickets"><b>${r.tickets.opened7}</b><span>opened</span></a><a href="#/tickets"><b>${r.tickets.closed7}</b><span>closed</span></a><a href="#/tickets"><b>${r.tickets.open}</b><span>still open</span></a></div>
+      </div>
+      <div class="gm-pane" data-pane="progress">
       <h2>Numbers</h2>
       <div class="gm-trio"><div><b>${r.stats.sessions}</b><span>trainings done</span></div><div><b>${r.stats.avg7 ?? '–'}</b><span>average, last 7</span></div><div><b>${r.stats.perfect}</b><span>scores of 90+</span></div></div>
+      </div>
+      <div class="gm-pane" data-pane="more">
       ${r.notes.length ? `<h2>Notebook <small>your pages</small></h2><ul class="gm-notes">${r.notes.map((n) => `<li><button type="button" data-act="gmNote" data-id="${n.id}" data-day="${n.day}"><img src="/api/train/note/${n.id}" alt="Notebook page, ${esc(dayText(n.day))}" loading="lazy"><span>${esc(dayText(n.day, { month: 'short', day: 'numeric' }))}</span></button></li>`).join('')}</ul>` : ''}
+      </div>
+      <div class="gm-pane" data-pane="progress">
       ${r.history.some((h) => h.done) ? `<h2>Past trainings</h2><ul class="gm-hist">${r.history.filter((h) => h.done).map((h) => `<li><button type="button" data-act="gmDay" data-day="${h.day}"><span>${esc(dayText(h.day))}</span><span class="sc${h.score >= 80 ? '' : h.score >= 60 ? ' mid' : ' low'}">${h.score}</span><span aria-hidden="true">›</span></button></li>`).join('')}</ul>` : ''}
       <h2>Levels</h2>
       <ol class="gm-lvls">${r.levels.map((l) => `<li class="${l.n < L.n ? 'got' : l.n === L.n ? 'now' : ''}"><b>${l.n}. ${esc(l.name)}</b>${num(l.at)} XP</li>`).join('')}</ol>
+      </div>
       <input type="file" id="gmfile" accept="image/*" hidden>
     </div></main>`;
     fill();
     const cur = document.querySelector('.gm-lvls .now'); if (cur) cur.parentNode.scrollLeft = cur.offsetLeft - 60;
+    if (r.self) { levelCheck(r); liveLine(); }
     document.getElementById('gmfile').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try { const p = await shrink(f, 400, true); await api('/api/train/photo', { method: 'POST', body: { mime: p.mime, data: p.data } }); toast('Photo saved'); viewMe(params); } catch (err) { App.fail(err); }
@@ -166,7 +193,7 @@
   const firstName = (n) => String(n || '').split(' ')[0];
   function drawMate(r) {
     const L = r.level; const pu = photoUrl(r.person); const fn = esc(firstName(r.person.name)); document.title = r.person.name + ' · FleetHire';
-    view.innerHTML = header('me') + `<main><div class="gm">
+    view.innerHTML = header('me') + `<main><div class="gm gm-mate" data-tab="today">
       <a class="back" href="#/me">← My profile</a>
       <section class="gm-hero"><div class="gm-top"><button type="button" class="gm-ava" disabled>${ring(84, 3, L.next ? L.pct : 100)}
             <span class="pic">${pu ? `<img src="${pu}" alt="">` : esc(initials(r.person.name))}</span><span class="lv" title="Level ${L.n}">${L.n}</span></button>
@@ -177,12 +204,18 @@
       <div class="gm-thank">${r.thanks.given ? `<p class="gm-tip">You thanked ${fn} today. It is on this page with your name.</p>`
         : r.thanks.left ? `<button type="button" class="gm-go" data-act="gmThank">Say thanks to ${fn}<small>+${r.thanks.xp} XP for ${fn}</small></button>`
         : `<p class="gm-tip">You thanked ${r.thanks.dayMax} teammates today. More tomorrow.</p>`}</div>
+      <div class="gm-seg three" role="tablist" aria-label="Sections">${[['today', 'Thanks'], ['badges', 'Badges'], ['more', 'Knowledge']].map(([k, t], i) => `<button type="button" role="tab" data-act="gmTab" data-tab="${k}" aria-selected="${!i}">${t}</button>`).join('')}</div>
+      <div class="gm-pane" data-pane="today">
       <h2>Thanks and recognition <small>${r.kudos.count} time${r.kudos.count === 1 ? '' : 's'}</small></h2>
       ${r.kudos.recent.length ? `<ul class="gm-kudos">${r.kudos.recent.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul>` : `<p class="gm-card gm-tip" style="margin:0">Nobody has thanked ${fn} yet. Be the first.</p>`}
+      </div><div class="gm-pane" data-pane="badges">
+      ${secretsHtml(r.secrets, false)}
       <h2>Badges <small>${r.earned} of ${r.total} levels</small></h2>
       ${badgeGroups(r)}
+      </div><div class="gm-pane" data-pane="more">
       <h2>Knowledge ${fn} wrote <small>${r.kb.approved} approved</small></h2>
       ${r.kb.entries.length ? `<ul class="gm-know">${r.kb.entries.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b></div><p>${esc(x.answer)}</p></li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">No approved entry yet.</p>'}
+      </div>
     </div></main>`;
     fill();
   }
@@ -223,6 +256,18 @@
   App.on('duSend', async (b) => { const v = (document.getElementById('du-a').value || '').trim(); if (v.length < 60) return toast('Write a fuller answer: what you do first, the words you use, and why', true);
     b.disabled = true; try { const r = await api('/api/train/duel', { method: 'POST', body: { text: v } }); toast(`Sent. +${r.xp} XP`); App.render(); } catch (e) { b.disabled = false; toast(e.message || 'Could not send', true); } });
   App.route(/^#[/]duel$/, viewDuel);
+  // the profile in four tabs, so the first screen is what matters today
+  let homeTab = 'today';
+  App.on('gmTab', (b) => { const g = b.closest('.gm'); if (!g.classList.contains('gm-mate')) homeTab = b.dataset.tab; g.dataset.tab = b.dataset.tab; g.querySelectorAll('.gm-seg button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    fill(); const cur = g.querySelector('.gm-lvls .now'); if (cur) cur.parentNode.scrollLeft = cur.offsetLeft - 60; });
+  App.on('gmGrp', (b) => { const open = b.parentNode.classList.toggle('open'); b.setAttribute('aria-expanded', String(open)); if (open) { fill(); const cur = b.parentNode.querySelector('.gm-lvls .now'); if (cur) cur.parentNode.scrollLeft = cur.offsetLeft - 60; } });
+  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('header[data-act=gmGrp]')) { e.preventDefault(); e.target.click(); } });
+  App.on('gmArt', (el) => { const b = ((P && P.badges) || []).find((x) => x.id === el.dataset.id); if (!b) return;
+    App.dialog(`<div class="gm-dlg gm-art"><h2>${esc(b.name)}</h2><p class="small mut" style="margin:0 0 10px">${esc(b.what)}</p>
+      <img class="big${b.level ? '' : ' off'}" src="${artSrc(b.id, b.level || 1)}" alt="" width="200" height="200">
+      <ol>${b.need.map((n, i) => `<li class="${i < b.level ? 'on' : ''}"><img src="${artSrc(b.id, i + 1)}" alt="" width="52" height="52"><b>${esc(TIER[i + 1])}</b><span>${num(n)}</span></li>`).join('')}</ol>
+      <div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`); });
+  App.on('gmBoardAll', (b) => { const o = b.previousElementSibling; if (o) o.classList.remove('short'); b.remove(); });
   App.on('gmPhoto', () => {
     if (!P || !P.self) return;
     if (!P.person.photo) return document.getElementById('gmfile').click();
@@ -583,7 +628,7 @@
   // An admin: every dispatcher's training
   // =====================================================================================================
   async function viewTeam() {
-    const live = App.drawing(); const [r, rules, setup, trends, duels] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels')]); if (!live()) return;
+    const live = App.drawing(); const [r, rules, setup, trends, duels, shop] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels'), api('/api/train/shop/admin')]); if (!live()) return;
     document.title = 'Dispatcher training · FleetHire'; const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
     view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
       <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th><th></th></tr></thead><tbody>
@@ -607,6 +652,7 @@
         <div class="blk"><b>Recordings</b><p>The audio is deleted after ${setup.keepDays} days. The text and the summary stay.</p></div>
         <div class="drow"><button class="btn primary">Save</button></div>
       </form>
+      ${shopAdminHtml(shop)}
       ${duels.duels.length ? `<h2>Weekly duels <small>two dispatchers, one case, both answers</small></h2>${duels.duels.map((d) => `<details class="gm-past"><summary>${esc(d.a.name)} and ${esc(d.b.name)}: ${esc(d.title)} <small>${d.week === duels.week ? 'this week' : esc(dayText(d.week, { month: 'short', day: 'numeric' }))} · ${d.a.text && d.b.text ? 'both answered' : d.a.text || d.b.text ? 'one answered' : 'no answer yet'}</small></summary>
         ${[d.a, d.b].map((p) => `<div class="gm-mine"><b>${esc(p.name)}</b>${p.text ? esc(p.text) : 'No answer yet.'}</div>`).join('')}</details>`).join('')}` : ''}
       <h2>Last 30 days <small>how much each one trained, and where each one is weak</small></h2>
@@ -744,6 +790,113 @@
   }
   App.on('gmInstall', async () => { if (!installEvt) return; installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* closed */ } installEvt = null; const c = document.getElementById('gmInstall'); if (c) c.remove(); });
   App.on('gmInstallOff', () => { try { localStorage.setItem('gmInstallOff', '1'); } catch (e) { /* storage off */ } const c = document.getElementById('gmInstall'); if (c) c.remove(); });
+  // =====================================================================================================
+  // Wow: the level-up screen, rare badges, the live line, the month as a story, the reward shop
+  // =====================================================================================================
+  const monthName = (ym) => new Date(ym + '-15T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+  const partyQ = [];
+  function celebrate(o) { partyQ.push(o); if (partyQ.length === 1) showParty(); }
+  function showParty() {
+    const o = partyQ[0]; if (!o) return; const d = document.createElement('div'); d.className = 'gm-party'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', o.kicker + ': ' + o.title);
+    d.innerHTML = `<div class="in"><p class="k">${esc(o.kicker)}</p><div class="orb"><b>${esc(o.big)}</b></div><h2>${esc(o.title)}</h2><p>${esc(o.sub)}</p><button type="button" class="gm-go">Continue</button></div>`;
+    document.body.appendChild(d); const orb = d.querySelector('.orb'); setTimeout(() => { if (d.isConnected) burst(orb); }, 350); setTimeout(() => { if (d.isConnected) burst(orb); }, 900);
+    const b = d.querySelector('button'); b.focus(); b.addEventListener('click', () => { d.remove(); partyQ.shift(); showParty(); });
+  }
+  // a new level since the last visit on this phone, and any rare badge just found
+  function levelCheck(r) {
+    const k = 'gmLvl' + r.person.id; let was = 0; try { was = +localStorage.getItem(k) || 0; localStorage.setItem(k, String(r.level.n)); } catch (e) { was = 0; }
+    if (was && r.level.n > was) celebrate({ kicker: 'Level up', big: String(r.level.n), title: r.level.name, sub: r.level.next ? `${num(r.level.next - r.xp.total)} XP to ${r.level.nextName}.` : 'The top level. Nobody is above you.' });
+    for (const s of (r.secrets ? r.secrets.earned : [])) if (s.fresh) celebrate({ kicker: 'Rare badge found', big: '◆', title: s.name, sub: `${s.what}. ${s.holders} of ${r.secrets.team} dispatchers have it. +${r.secrets.xp} XP.` });
+  }
+  function secretsHtml(s, mine) {
+    if (!s || (!mine && !s.earned.length)) return '';
+    return `<h2>Rare badges <small>${s.earned.length} found${mine ? ` · ${s.hidden} still hidden` : ''}</small></h2><ul class="gm-rare">${s.earned.map((x) => `<li class="got"><i aria-hidden="true">◆</i><span><b>${esc(x.name)}</b>${esc(x.what)}<small>${x.holders} of ${s.team} dispatchers have it</small></span></li>`).join('')}
+      ${mine && s.hidden ? `<li><i aria-hidden="true">?</i><span><b>${s.hidden} hidden badge${s.hidden === 1 ? '' : 's'}</b>Nobody is told how to earn them. You find out when you do.</span></li>` : ''}</ul>`;
+  }
+  // what teammates just did, one line at a time
+  let liveT = null;
+  async function liveLine() {
+    clearInterval(liveT); const el = document.getElementById('gmLive'); if (!el) return; let ev = [];
+    try { ev = (await api('/api/train/live')).events || []; } catch (e) { return; } if (!ev.length || !el.isConnected) return;
+    const ago = (t) => { const m = Math.max(1, Math.round((Date.now() - new Date(t)) / 60000)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : 'yesterday'; };
+    let i = 0; const show = () => { if (!el.isConnected) return clearInterval(liveT); const e = ev[i % ev.length]; i++; el.classList.remove('in'); void el.offsetWidth; el.innerHTML = `<i></i><span>${esc(e.text)}</span><small>${ago(e.at)}</small>`; el.classList.add('in'); };
+    el.hidden = false; show(); if (ev.length > 1) liveT = setInterval(show, 4200);
+  }
+  // ----- the month as a story (#/story): a few full screens, tap to go on -----
+  function storyClose() { const o = document.getElementById('gmStory'); if (o) o.remove(); document.body.classList.remove('gm-story-on'); }
+  window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/story')) storyClose(); });
+  async function viewStory(params) {
+    const live = App.drawing(); const m = params.get('month'); const r = await api('/api/train/story' + (m ? '?month=' + encodeURIComponent(m) + (params.get('now') ? '&now=1' : '') : '')); if (!live()) return; const s = r.story;
+    document.title = 'Your month · FleetHire'; storyClose();
+    view.innerHTML = header('me') + `<main><div class="gm gm-run"><a class="back" href="#/me">← My profile</a><section class="gm-part"><h1>${s ? 'Your ' + esc(monthName(s.month)) : 'No story yet'}</h1>
+      <p class="gm-tip" style="margin:0">${s ? 'Your month in a few screens.' : 'It appears at the start of a month, when the month before has at least one finished training.'}</p>${s ? '<button type="button" class="gm-next" data-act="stAgain">Play it</button>' : ''}</section></div></main>`;
+    if (!s) return; const M = monthName(s.month); const S2 = [];
+    S2.push(['Your ' + M, String(s.days), s.days === 1 ? 'training finished' : 'trainings finished', `${num(s.xp)} XP in one month, ${firstName(s.name)}.`]);
+    S2.push(['Your best day', String(s.best.score), 'out of 100', `${dayText(s.best.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Your average for the month was ${s.avg}.`]);
+    if (s.strongest) S2.push(['Your strongest skill', s.strongest.pct + '%', s.strongest.name, 'This is where teammates can learn from you.']);
+    if (s.grew) S2.push(['What grew most', '+' + s.grew.up, s.grew.name, `From ${s.grew.from}% the month before to ${s.grew.to}%.`]);
+    if (s.thanks.count) S2.push(['Your team noticed', String(s.thanks.count), s.thanks.count === 1 ? 'time a teammate thanked you' : 'times teammates thanked you', `"${s.thanks.text}" (${s.thanks.from})`]);
+    if (s.kb || s.duels) S2.push(['You gave back', String(s.kb + s.duels), 'things for the team', [s.kb ? `${s.kb} knowledge entr${s.kb === 1 ? 'y' : 'ies'} approved` : '', s.duels ? `${s.duels} duel${s.duels === 1 ? '' : 's'} answered` : ''].filter(Boolean).join(', ') + '.']);
+    if (s.said) S2.push(['In your own words', '"', 'from your audio notes', s.said]);
+    S2.push(['Where you stand', String(s.level.n), 'Level ' + s.level.n + ' · ' + s.level.name, s.level.next ? `${num(s.level.next - s.level.xp)} XP to ${s.level.nextName}. See you next month.` : 'The top level. See you next month.']);
+    storySlides = S2; storyPlay();
+  }
+  let storySlides = [];
+  function storyPlay() {
+    storyClose(); if (!storySlides.length) return; let i = 0; const o = document.createElement('div'); o.id = 'gmStory'; o.className = 'gm-story'; document.body.appendChild(o); document.body.classList.add('gm-story-on');
+    const draw = () => { const [k, big, unit, line] = storySlides[i];
+      o.innerHTML = `<ol class="sbars">${storySlides.map((_, j) => `<li class="${j < i ? 'done' : j === i ? 'cur' : ''}"><i></i></li>`).join('')}</ol><button type="button" class="x" aria-label="Close">×</button>
+        <div class="sl c${i % 4}"><p class="k">${esc(k)}</p><b class="big">${esc(big)}</b><p class="u">${esc(unit)}</p><p class="l">${esc(line)}</p></div><p class="hint">${i + 1 < storySlides.length ? 'Tap to go on' : 'Tap to close'}</p>`;
+      o.querySelector('.x').addEventListener('click', (e) => { e.stopPropagation(); storyClose(); });
+      const cur = o.querySelector('.sbars .cur i'); if (cur) cur.addEventListener('animationend', next); };
+    const next = () => { if (i + 1 >= storySlides.length) return storyClose(); i++; draw(); };
+    o.addEventListener('click', (e) => { if (e.clientX < innerWidth * 0.28 && i > 0) { i--; draw(); } else next(); });
+    draw();
+  }
+  App.on('stAgain', storyPlay);
+  App.route(/^#[/]story$/, viewStory);
+  // ----- the reward shop (#/shop) -----
+  async function viewShop() {
+    const live = App.drawing(); const r = await api('/api/train/shop'); if (!live()) return; document.title = 'Reward shop · FleetHire';
+    const pill = { wait: ['warn', 'Waiting for approval'], given: ['ok', 'Yours'], refused: ['', 'Not approved, XP returned'] };
+    view.innerHTML = header('me') + `<main><div class="gm gm-run">
+      <a class="back" href="#/me">← My profile</a>
+      <section class="gm-part"><p class="gm-kick">Reward shop<span>${num(r.earned)} XP earned in all</span></p><h1>${num(r.balance)} XP to spend</h1>
+        <p class="gm-tip" style="margin:0">Spending does not lower your level: the level counts everything you ever earned. Your manager approves each request.</p></section>
+      <h2>Rewards</h2>
+      ${r.rewards.length ? `<ul class="gm-shop">${r.rewards.map((x) => { const short = x.cost - r.balance; return `<li><div><b>${esc(x.name)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}<small>${x.perMonth === 1 ? 'Once a month' : x.perMonth + ' times a month'}</small></div>
+        <div class="buy"><span>${num(x.cost)} XP</span>${!x.left ? '<em>Taken this month</em>' : short > 0 ? `<em>${num(short)} XP to go</em>` : `<button type="button" class="btn sm primary" data-act="shBuy" data-id="${x.id}" data-name="${esc(x.name)}" data-cost="${x.cost}">Get it</button>`}</div></li>`; }).join('')}</ul>`
+        : '<p class="gm-card gm-tip" style="margin:0">Nothing is offered yet. Your manager adds the rewards.</p>'}
+      ${r.orders.length ? `<h2>Your requests</h2><ul class="gm-know">${r.orders.map((o) => `<li><div class="hd"><b>${esc(o.name)} <small style="font-weight:500">· ${num(o.cost)} XP</small></b><span class="gm-pill ${pill[o.state][0]}">${pill[o.state][1]}</span></div></li>`).join('')}</ul>` : ''}
+    </div></main>`;
+  }
+  App.on('shBuy', (b) => App.dialog(`<div class="gm-dlg"><h2>${esc(b.dataset.name)}</h2><p>This takes <b>${num(+b.dataset.cost)} XP</b> from what you can spend. Your level stays. Your manager approves the request.</p>
+      <div class="drow"><button type="button" class="btn primary" data-act="shBuyYes" data-id="${+b.dataset.id}">Ask for it</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></div>`));
+  App.on('shBuyYes', async (b) => { b.disabled = true;
+    try { await api('/api/train/shop/buy', { method: 'POST', body: { id: +b.dataset.id } }); document.getElementById('dlg')?.close(); toast('Asked. Your manager approves it.'); App.render(); } catch (e) { b.disabled = false; toast(e.message || 'Could not ask', true); } });
+  App.route(/^#[/]shop$/, viewShop);
+  // the admin's side of the shop, on the Dispatcher training page
+  let SHOP = null;
+  const shopAdminHtml = (shop) => { SHOP = shop; const wait = shop.orders.filter((o) => o.state === 'wait'), done = shop.orders.filter((o) => o.state !== 'wait').slice(0, 8);
+    return `<h2>Reward shop <small>what dispatchers get for their XP</small></h2>
+      ${wait.length ? `<ul class="gm-know" style="margin-bottom:10px">${wait.map((o) => `<li><div class="hd"><b>${esc(o.who)} asks for: ${esc(o.name)} <small style="font-weight:500">· ${num(o.cost)} XP</small></b></div>
+        <div class="gm-vt"><span>${esc(dayText(String(o.at).slice(0, 10)))}</span><span><button type="button" class="btn sm primary" data-act="shDecide" data-id="${o.id}" data-give="1">Given</button> <button type="button" class="btn sm plain" data-act="shDecide" data-id="${o.id}" data-give="0">Refuse</button></span></div></li>`).join('')}</ul>` : ''}
+      <div class="gm-card" style="overflow-x:auto"><table class="gm-team gm-trend"><thead><tr><th>Reward</th><th class="n">Price</th><th class="n">A month, each</th><th>Offered</th><th></th></tr></thead><tbody>
+        ${shop.rewards.map((x) => `<tr><td><b>${esc(x.name)}</b>${x.note ? `<br><span class="small mut">${esc(x.note)}</span>` : ''}</td><td class="n">${num(x.cost)} XP</td><td class="n">${x.perMonth}</td><td>${x.active ? '<span class="gm-pill ok">Yes</span>' : '<span class="gm-pill">No</span>'}</td><td><button type="button" class="btn sm" data-act="shEdit" data-id="${x.id}">Edit</button></td></tr>`).join('') || '<tr><td colspan="5" class="hint">No reward yet. Add what you are ready to give: a later start, first pick of a day off, lunch, a bonus.</td></tr>'}
+      </tbody></table></div><button type="button" class="btn sm primary" style="margin-top:8px" data-act="shEdit" data-id="0">Add a reward</button>
+      ${done.length ? `<p class="small mut" style="margin:10px 2px 0">Lately: ${done.map((o) => `${esc(o.who)}, ${esc(o.name)} (${o.state === 'given' ? 'given' : 'refused'})`).join(' · ')}</p>` : ''}`; };
+  App.on('shDecide', async (b) => { b.disabled = true; try { await api('/api/train/shop/order/' + b.dataset.id, { method: 'POST', body: { give: b.dataset.give === '1' } }); toast(b.dataset.give === '1' ? 'Marked as given. The dispatcher is told.' : 'Refused. The XP went back.'); App.render(); } catch (e) { toast(e.message, true); } });
+  App.on('shEdit', (b) => { const x = (SHOP ? SHOP.rewards : []).find((y) => y.id === +b.dataset.id) || { id: 0, name: '', note: '', cost: 500, perMonth: 1, active: true };
+    App.dialog(`<form class="dform" id="shRewardF" data-id="${x.id}"><h2>${x.id ? 'Edit the reward' : 'Add a reward'}</h2>
+      <label class="fld">What they get<input type="text" name="name" maxlength="80" required value="${esc(x.name)}" placeholder="Like: start one hour later on a day you choose"></label>
+      <label class="fld">Details (optional)<input type="text" name="note" maxlength="300" value="${esc(x.note)}" placeholder="Like: agree the day with your manager first"></label>
+      <label class="fld">Price in XP<input type="number" name="cost" min="10" step="10" required value="${x.cost}"></label>
+      <label class="fld">How many times a month one dispatcher can take it<input type="number" name="per" min="1" max="31" required value="${x.perMonth}"></label>
+      <label class="chk"><input type="checkbox" name="active" ${x.active ? 'checked' : ''}> Offered in the shop now</label>
+      <p class="hint">A full training day gives up to 100 XP, so 500 XP is about a week of full trainings.</p>
+      <div class="drow"><button class="btn primary">Save</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`); });
+  document.addEventListener('submit', async (e) => { const f = e.target; if (!f || f.id !== 'shRewardF') return; e.preventDefault();
+    try { await api('/api/train/shop/reward', { method: 'POST', body: { id: +f.dataset.id || undefined, name: f.name.value, note: f.note.value, cost: +f.cost.value, perMonth: +f.per.value, active: f.active.checked } }); const d = document.getElementById('dlg'); if (d && d.open) d.close(); toast('Saved'); App.render(); } catch (err) { toast(err.message, true); } });
   App.route(/^#\/know$/, viewKnow);
   App.route(/^#\/me$/, viewMe);
   App.route(/^#\/daily$/, viewDaily);

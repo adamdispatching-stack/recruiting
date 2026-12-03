@@ -176,6 +176,22 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
 - **Like an app on a phone (dispatchers).** A bottom bar (Home, Training, Knowledge, Duel, More) with a dot on what
   waits, `public/manifest.webmanifest` and the icons in `public/img` so it can be put on the home screen and opens
   full screen, and small animations that are off when the phone asks for reduced motion.
+  The profile is in four tabs (Today, Progress, Badges, Activity), a teammate's page in three (Thanks, Badges, Knowledge),
+  the badge groups open on a tap, and the leaderboard shows the first five until asked.
+- **Badge pictures.** A badge can have its own five pictures, `public/img/badges/<badge id>-<level 1 to 5>.webp`. Make them
+  from a generated picture on a plain dark background with `python tools/badge-art.py <picture> <badge id> <level>`
+  (needs Pillow), then add the badge id to `ART` in `public/train.js`. A tap on the picture shows all five levels.
+- **Moments** (checks: `test/wow.js`):
+  - **Level up.** The first time the profile opens on a new level, a full screen says so (kept per browser).
+  - **Your month.** In the first 10 days of a month the profile offers last month as a few tap-through screens
+    (`#/story`): trainings, best day, the skill that moved most, thanks, knowledge. The bot tells about it on days 1 to 3.
+  - **Your own words.** An "improve" recording 28 to 45 days old comes back on the profile with its date.
+  - **Live line.** One line on the profile with what a teammate just did (`/api/train/live`).
+  - **Rare badges.** Eight hidden badges, +15 XP each. Nobody is told how to earn them; the profile shows the found
+    ones, how many dispatchers have each, and how many are still hidden.
+  - **Reward shop** (`#/shop`). The admin adds rewards with a price and a monthly limit on the Dispatcher training
+    page and marks each request given or refused. XP to spend = all XP earned minus requests not refused; spending
+    never lowers the level. Tables `train_rewards`, `train_orders`, `train_secret`.
 - **Audio is kept 15 days.** After that the sound is deleted; the text and the summary stay.
   Reminders, the digest and the clean-up are in `src/train-jobs.js` and run in the copy of the server that runs the bot.
 - **Build knowledge** (`#/know`): a dispatcher answers a question the site asks, or writes an own question and answer.

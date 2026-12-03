@@ -1,3 +1,6 @@
 node_modules/
 .env
 *.log
+
+# the original generated badge pictures (large); the site uses the small ones in public/img/badges
+badge_pics/

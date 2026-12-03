@@ -125,6 +125,13 @@ async function almost() {
   }
   return sent;
 }
+// the month as a story: a notice in the first days of the month, once
+async function monthly() {
+  const now = await clock(); if (+now.d.slice(8) > 3 || mins(now.hm) < 10 * 60) return 0; let n = 0;
+  for (const u of await logins()) { const s = await api().storyReady(u, now.d); if (!s || !(await once(`trainstory:${s.month}:${u.id}`))) continue; n++;
+    await say(u.id, `<b>Your month is ready.</b> Your trainings, your best day, who thanked you: last month in a few screens.`, '#/story', 'See my month'); }
+  return n;
+}
 // ---------- the weekly duel: the pairs are made here (one copy of the server, so nobody is paired twice) ----------
 async function duels() {
   const made = await api().duelPairs(); const now = await clock();
@@ -148,8 +155,9 @@ async function tick() {
   await duels().catch((e) => console.error('train duels', e.message));
   await weekly().catch((e) => console.error('train weekly', e.message));
   await almost().catch((e) => console.error('train almost', e.message));
+  await monthly().catch((e) => console.error('train monthly', e.message));
   if (Date.now() - lastPurge > 6 * 3600e3) { lastPurge = Date.now(); await purge().catch((e) => console.error('train purge', e.message)); }
 }
 function start() { setTimeout(tick, 45000); setInterval(tick, +process.env.TRAIN_TICK_MS || 5 * 60000); }
 
-module.exports = { start, tick, remind, digest, digestText, purge, times, VOICE_KEEP_DAYS, tell, duels, weekly, almost };
+module.exports = { start, tick, remind, digest, digestText, purge, times, VOICE_KEEP_DAYS, tell, duels, weekly, almost, monthly };

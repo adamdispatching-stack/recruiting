@@ -776,6 +776,12 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS kb_comments_entry ON kb_comments(entry_id, id);
     CREATE TABLE IF NOT EXISTS train_duels (id SERIAL PRIMARY KEY, week DATE NOT NULL, a_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, b_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL,
       a_text TEXT, b_text TEXT, a_at TIMESTAMPTZ, b_at TIMESTAMPTZ, at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (week, a_id), UNIQUE (week, b_id));
+    -- wow: rare badges, and the shop where XP buys what the admin offers
+    CREATE TABLE IF NOT EXISTS train_secret (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, badge_id TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, badge_id));
+    CREATE TABLE IF NOT EXISTS train_rewards (id SERIAL PRIMARY KEY, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', cost INT NOT NULL, per_month INT NOT NULL DEFAULT 1, active BOOLEAN NOT NULL DEFAULT true, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS train_orders (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, reward_id INT REFERENCES train_rewards(id) ON DELETE SET NULL, name TEXT NOT NULL, cost INT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'wait', at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ, decided_by TEXT);
+    CREATE INDEX IF NOT EXISTS train_orders_user ON train_orders(user_id, at);
     -- habits: a missed case comes back, the weak skill of the week, the dispatcher of the week
     CREATE TABLE IF NOT EXISTS train_replay (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL, stage INT NOT NULL DEFAULT 0, due DATE NOT NULL, first_day DATE NOT NULL,
       cleared_at TIMESTAMPTZ, PRIMARY KEY (user_id, case_id));

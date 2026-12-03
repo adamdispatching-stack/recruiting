@@ -257,6 +257,64 @@ async function bestOfWeek() {
   return { ...top, week: from, xp: BEST_XP };
 }
 const bestWhy = (w) => [w.days ? `${w.days} training${w.days === 1 ? '' : 's'}` : '', w.named ? `thanked ${w.named} time${w.named === 1 ? '' : 's'}` : '', w.kb ? `${w.kb} knowledge entr${w.kb === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(', ');
+// ---------- wow: the month as a story, his own words a month later, rare badges, the shop ----------
+const monthBounds = (ym) => { const [y, m] = ym.split('-').map(Number); return { from: `${ym}-01`, to: new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10) }; };
+const prevMonth = (day) => { const d = new Date(day.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
+const avgOf = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+const skillMove = (was, now) => { let top = null; for (const k of Object.keys(SKILL_NAMES)) { if (was[k] === null || now[k] === null) continue; const up = now[k] - was[k]; if (!top || up > top.up) top = { name: SKILL_NAMES[k], from: was[k], to: now[k], up }; } return top && top.up > 0 ? top : null; };
+async function storyOf(u, ym) {
+  const { from, to } = monthBounds(ym);
+  const rows = (await q(`SELECT day::text d, score, tasks FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND day >= $2 AND day < $3 ORDER BY day`, [u.id, from, to])).rows; if (!rows.length) return null;
+  const pb = monthBounds(prevMonth(from)); const before = await doneRows(u.id, pb.from, pb.to); const now = skillsOf(rows);
+  const strong = Object.entries(now).filter(([, v]) => v !== null).sort((a, b) => b[1] - a[1])[0]; const best = [...rows].sort((a, b) => b.score - a.score)[0];
+  const xp = +(await q(`SELECT coalesce(sum(xp), 0)::int n FROM train_xp WHERE user_id = $1 AND day >= $2 AND day < $3`, [u.id, from, to])).rows[0].n;
+  const th = (await q(`SELECT k.text, f.name FROM train_named k JOIN users f ON f.id = k.from_id WHERE k.to_id = $1 AND k.day >= $2 AND k.day < $3 ORDER BY k.at DESC`, [u.id, from, to])).rows;
+  const kb = +(await q(`SELECT count(*)::int n FROM tg_knowledge WHERE added_by_id = $1 AND active AND created_at::date >= $2 AND created_at::date < $3`, [u.id, from, to])).rows[0].n;
+  const duels = +(await q(`SELECT count(*)::int n FROM train_duels WHERE week >= $2 AND week < $3 AND ((a_id = $1 AND a_text IS NOT NULL) OR (b_id = $1 AND b_text IS NOT NULL))`, [u.id, from, to])).rows[0].n;
+  const said = (await q(`SELECT summary->>'summary' s FROM train_voice WHERE user_id = $1 AND day >= $2 AND day < $3 AND summary->>'summary' IS NOT NULL AND coalesce(summary->>'empty', 'false') <> 'true' ORDER BY (kind = 'improve') DESC, day DESC LIMIT 1`, [u.id, from, to])).rows[0];
+  return { month: ym, name: u.name, days: rows.length, avg: avgOf(rows.map((r) => r.score)), best: { day: best.d, score: best.score }, xp, strongest: strong ? { name: SKILL_NAMES[strong[0]], pct: strong[1] } : null,
+    grew: before.length ? skillMove(skillsOf(before), now) : null, thanks: { count: th.length, text: th[0] ? th[0].text : null, from: th[0] ? th[0].name : null }, kb, duels, said: said ? said.s : null, level: T.levelOf(await totalXp(u.id)) };
+}
+const storyReady = async (u, day) => { if (+day.slice(8) > 10) return null; const ym = prevMonth(day); const b = monthBounds(ym); return (await doneRows(u.id, b.from, b.to)).length ? { month: ym } : null; };
+// what he said he wanted to improve about a month ago, next to how the trainings went then and go now
+async function lookBack(u, day) {
+  const v = (await q(`SELECT day::text d, coalesce(summary->>'summary', left(transcript, 260)) said FROM train_voice WHERE user_id = $1 AND kind = 'improve' AND day <= $2::date - 28 AND day >= $2::date - 45
+    AND coalesce(summary->>'summary', transcript) IS NOT NULL AND coalesce(summary->>'empty', 'false') <> 'true' ORDER BY day DESC LIMIT 1`, [u.id, day])).rows[0]; if (!v || !v.said) return null;
+  const then = await doneRows(u.id, T.addDays(v.d, -13), T.addDays(v.d, 1)); const now = await doneRows(u.id, T.addDays(day, -13), T.addDays(day, 1));
+  const both = then.length >= 2 && now.length >= 2;
+  return { day: v.d, said: v.said, then: both ? avgOf(then.map((r) => r.score)) : null, now: both ? avgOf(now.map((r) => r.score)) : null, skill: both ? skillMove(skillsOf(then), skillsOf(now)) : null };
+}
+// rare badges: nobody sees what they are until someone earns one
+const SECRETS = [
+  { id: 'early', name: 'Early bird', what: 'Finished a training before 7 in the morning', sql: `EXISTS (SELECT 1 FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND extract(hour FROM done_at AT TIME ZONE $2) < 7)` },
+  { id: 'owl', name: 'Night owl', what: 'Finished a training after 11 at night', sql: `EXISTS (SELECT 1 FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND extract(hour FROM done_at AT TIME ZONE $2) >= 23)` },
+  { id: 'heart', name: 'Big heart', what: 'Thanked three teammates in one week', sql: `EXISTS (SELECT 1 FROM train_thanks WHERE from_id = $1 GROUP BY date_trunc('week', day) HAVING count(DISTINCT to_id) >= 3)` },
+  { id: 'comeback', name: 'Second chance', what: 'Got a case right when it came back', sql: `EXISTS (SELECT 1 FROM train_xp WHERE user_id = $1 AND kind = 'replay')` },
+  { id: 'sharp', name: 'Sharp week', what: 'Five trainings of 90 or more in one week', sql: `EXISTS (SELECT 1 FROM train_days WHERE user_id = $1 AND done_at IS NOT NULL AND score >= 90 GROUP BY date_trunc('week', day) HAVING count(*) >= 5)` },
+  { id: 'duelist', name: 'Duelist', what: 'Answered four weekly duels', sql: `(SELECT count(*) FROM train_duels WHERE (a_id = $1 AND a_text IS NOT NULL) OR (b_id = $1 AND b_text IS NOT NULL)) >= 4` },
+  { id: 'teacher', name: 'Teacher', what: 'The team approved a knowledge entry you wrote', sql: `EXISTS (SELECT 1 FROM tg_knowledge WHERE added_by_id = $1 AND active AND approved_by LIKE 'the team%')` },
+  { id: 'magnet', name: 'Team favourite', what: 'Thanked by five different teammates', sql: `(SELECT count(DISTINCT from_id) FROM train_named WHERE to_id = $1) >= 5` }
+];
+const SECRET_XP = 15;
+async function secretsOf(u, award) {
+  const have = Object.fromEntries((await q(`SELECT badge_id, at FROM train_secret WHERE user_id = $1`, [u.id])).rows.map((r) => [r.badge_id, r.at])); const fresh = [];
+  if (award) {
+    const now = (await q(`SELECT ${SECRETS.map((s) => `(${s.sql}) AS ${s.id}`).join(', ')}, $2::text tz`, [u.id, db.settings.tz])).rows[0]; const day = await lib.today();
+    for (const s of SECRETS) if (now[s.id] && !have[s.id]) {
+      if (!(await q(`INSERT INTO train_secret (user_id, badge_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING at`, [u.id, s.id])).rows[0]) continue;
+      have[s.id] = new Date(); fresh.push(s.id); await addXp(u.id, day, 'secret', `secret:${s.id}`, SECRET_XP); }
+  }
+  const holders = Object.fromEntries((await q(`SELECT s.badge_id, count(*)::int n FROM train_secret s JOIN users x ON x.id = s.user_id WHERE x.active AND x.role = 'dispatcher' GROUP BY 1`)).rows.map((r) => [r.badge_id, r.n]));
+  const team = +(await q(`SELECT count(*)::int n FROM users WHERE active AND role = 'dispatcher'`)).rows[0].n;
+  const earned = SECRETS.filter((s) => have[s.id]).map((s) => ({ id: s.id, name: s.name, what: s.what, at: have[s.id], holders: holders[s.id] || 1, fresh: fresh.includes(s.id) }));
+  return { earned, hidden: SECRETS.length - earned.length, team, xp: SECRET_XP };
+}
+// the shop: what he earned in XP, minus what he spent, buys what the admin offers. Levels keep counting all XP ever earned.
+async function coinsOf(userId) {
+  const xp = await totalXp(userId); const spent = +(await q(`SELECT coalesce(sum(cost), 0)::int n FROM train_orders WHERE user_id = $1 AND state <> 'refused'`, [userId])).rows[0].n;
+  return { earned: xp, spent, balance: Math.max(0, xp - spent) };
+}
+const orderOut = (o) => ({ id: o.id, name: o.name, cost: o.cost, state: o.state, at: o.at, who: o.who || undefined, by: o.decided_by || null });
 // ---------- dispatchers with each other: a teammate's profile, thanks, comments on an entry, the weekly duel ----------
 const THANKS = { day: 2, xp: 5 }; const DUEL_XP = 10;
 const photoOf = async (id) => { const p = (await q(`SELECT at FROM user_photos WHERE user_id = $1`, [id])).rows[0]; return p ? new Date(p.at).getTime() : null; };
@@ -275,7 +333,7 @@ async function mateOut(me, id) {
   const kbOk = +(await q(`SELECT count(*)::int n FROM tg_knowledge WHERE added_by_id = $1 AND active`, [u.id])).rows[0].n;
   return { self: false, mate: true, today: day, person: { id: u.id, name: u.name, role: u.role, since, photo: await photoOf(u.id) }, level: T.levelOf(xp), xp: { total: xp, week },
     streak: { current: streak.current, best: streak.best }, badges: b.list, badgeGroups: T.BADGE_GROUPS.map((g) => ({ id: g.id, name: g.name, what: g.what })), earned: b.earned, total: b.total, tiers: T.TIERS,
-    kb: { approved: kbOk, entries }, kudos: { count: b.counts.kudos, recent: named.map((k) => ({ day: k.d, text: k.text, from: k.name })) }, thanks: await thanksLeft(me, u.id, day) };
+    secrets: await secretsOf(u, false), kb: { approved: kbOk, entries }, kudos: { count: b.counts.kudos, recent: named.map((k) => ({ day: k.d, text: k.text, from: k.name })) }, thanks: await thanksLeft(me, u.id, day) };
 }
 // the comments on knowledge entries, by entry
 async function kbNotes(ids, meId) {
@@ -481,7 +539,7 @@ module.exports = (app) => {
     res.json({ self: u.id === req.user.id, today: day,
       person: { id: u.id, name: u.name, role: u.role, since, photo: photo ? new Date(photo.at).getTime() : null },
       level: T.levelOf(xp), levels: T.LEVELS.map(([at, name], i) => ({ n: i + 1, at, name })), xp: { total: xp, today: x.today, week: x.week },
-      streak, skillWeek: await weekFocusOut(u, day), replay: await replayWaiting(u.id), day: { done: !!row.done_at, score: row.score, parts: parts(row.tasks), max: 100 },
+      streak, coins: (await coinsOf(u.id)).balance, secrets: await secretsOf(u, u.id === req.user.id), lookBack: await lookBack(u, day), story: u.id === req.user.id ? await storyReady(u, day) : null, skillWeek: await weekFocusOut(u, day), replay: await replayWaiting(u.id), day: { done: !!row.done_at, score: row.score, parts: parts(row.tasks), max: 100 },
       badges: b.list, badgeGroups: T.BADGE_GROUPS.map((g) => ({ id: g.id, name: g.name, what: g.what })), earned: b.earned, total: b.total, tiers: T.TIERS,
       stats: { sessions: b.counts.sessions, avg: b.counts.avg, avg7, perfect: b.counts.perfect, eye: b.counts.eye, bestMoves: b.counts.ask },
       tickets: { opened7: tk.opened7, closed7: tk.closed7, open: tk.open, opened: b.counts.opened, closed: b.counts.closed },
@@ -734,6 +792,65 @@ module.exports = (app) => {
     const know = +(await q(`SELECT count(*)::int n FROM tg_knowledge k WHERE NOT k.active AND k.review AND k.added_by_id IS NOT NULL AND k.added_by_id <> $1 AND NOT EXISTS (SELECT 1 FROM kb_votes v WHERE v.entry_id = k.id AND v.user_id = $1)`, [u.id])).rows[0].n;
     res.json({ training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
   }));
+  // ---------- the month as a story ----------
+  app.get('/api/train/story', needUser, wrap(async (req, res) => {
+    const day = await lib.today(); const ym = /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month || '')) ? String(req.query.month) : prevMonth(day);
+    if (ym >= day.slice(0, 7) && req.query.now !== '1') return res.json({ story: null });
+    res.json({ story: await storyOf(req.user, ym) });
+  }));
+  // ---------- the live line: what teammates just did (only what the leaderboard already shows) ----------
+  app.get('/api/train/live', needUser, wrap(async (req, res) => {
+    const me = req.user.id; const ev = []; const D = `x.active AND x.role = 'dispatcher'`;
+    for (const r of (await q(`SELECT x.name, t.done_at at FROM train_days t JOIN users x ON x.id = t.user_id WHERE t.done_at > now() - interval '36 hours' AND ${D} AND x.id <> $1`, [me])).rows) ev.push({ at: r.at, text: `${r.name} finished the training` });
+    for (const r of (await q(`SELECT f.name fn, x.name tn, x.id tid, t.at FROM train_thanks t JOIN users f ON f.id = t.from_id JOIN users x ON x.id = t.to_id WHERE t.at > now() - interval '36 hours' AND ${D} AND f.id <> $1`, [me])).rows) ev.push({ at: r.at, text: r.tid === me ? `${r.fn} thanked you` : `${r.fn} thanked ${r.tn}` });
+    for (const r of (await q(`SELECT x.name, p.at FROM train_xp p JOIN users x ON x.id = p.user_id WHERE p.kind = 'kb' AND p.ref LIKE 'ok:%' AND p.at > now() - interval '36 hours' AND ${D} AND x.id <> $1`, [me])).rows) ev.push({ at: r.at, text: `${r.name}'s knowledge entry was approved` });
+    for (const r of (await q(`SELECT x.name, s.at FROM train_secret s JOIN users x ON x.id = s.user_id WHERE s.at > now() - interval '36 hours' AND ${D} AND x.id <> $1`, [me])).rows) ev.push({ at: r.at, text: `${r.name} earned a rare badge` });
+    for (const r of (await q(`SELECT x.name, p.at FROM train_xp p JOIN users x ON x.id = p.user_id WHERE p.kind = 'replay' AND p.at > now() - interval '36 hours' AND ${D} AND x.id <> $1`, [me])).rows) ev.push({ at: r.at, text: `${r.name} fixed a case that came back` });
+    ev.sort((a, b) => new Date(b.at) - new Date(a.at)); res.json({ events: ev.slice(0, 10) });
+  }));
+  // ---------- the shop ----------
+  app.get('/api/train/shop', needUser, wrap(async (req, res) => {
+    const u = req.user; const c = await coinsOf(u.id);
+    const rewards = (await q(`SELECT r.*, (SELECT count(*)::int FROM train_orders o WHERE o.reward_id = r.id AND o.user_id = $1 AND o.state <> 'refused' AND date_trunc('month', o.at) = date_trunc('month', now())) used FROM train_rewards r WHERE r.active ORDER BY r.cost, r.id`, [u.id])).rows;
+    const orders = (await q(`SELECT * FROM train_orders WHERE user_id = $1 ORDER BY id DESC LIMIT 12`, [u.id])).rows;
+    res.json({ ...c, rewards: rewards.map((r) => ({ id: r.id, name: r.name, note: r.note, cost: r.cost, perMonth: r.per_month, left: Math.max(0, r.per_month - r.used) })), orders: orders.map(orderOut) });
+  }));
+  app.post('/api/train/shop/buy', needUser, wrap(async (req, res) => {
+    const u = req.user; if (u.role !== 'dispatcher') return res.status(403).json({ error: 'The shop is for dispatchers' });
+    const r = (await q(`SELECT r.*, (SELECT count(*)::int FROM train_orders o WHERE o.reward_id = r.id AND o.user_id = $2 AND o.state <> 'refused' AND date_trunc('month', o.at) = date_trunc('month', now())) used FROM train_rewards r WHERE r.id = $1 AND r.active`, [+(req.body || {}).id || 0, u.id])).rows[0];
+    if (!r) return res.status(404).json({ error: 'This reward is no longer offered' });
+    if (r.used >= r.per_month) return res.status(409).json({ error: `You can take this ${r.per_month === 1 ? 'once' : r.per_month + ' times'} a month` });
+    const c = await coinsOf(u.id); if (c.balance < r.cost) return res.status(409).json({ error: `You need ${r.cost - c.balance} more XP for this` });
+    const id = (await q(`INSERT INTO train_orders (user_id, reward_id, name, cost) VALUES ($1, $2, $3, $4) RETURNING id`, [u.id, r.id, r.name, r.cost])).rows[0].id;
+    for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows) await db.notify(db.pool, a.id, 'training', `${u.name} asks for a reward: ${r.name} (${r.cost} XP). Give it or refuse it on the Dispatcher training page.`, '#/training').catch(() => {});
+    res.json({ ok: true, id, balance: c.balance - r.cost });
+  }));
+  app.get('/api/train/shop/admin', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const rewards = (await q(`SELECT * FROM train_rewards ORDER BY active DESC, cost, id`)).rows;
+    const orders = (await q(`SELECT o.*, x.name who FROM train_orders o JOIN users x ON x.id = o.user_id WHERE o.state = 'wait' OR o.at > now() - interval '30 days' ORDER BY (o.state = 'wait') DESC, o.id DESC LIMIT 60`)).rows;
+    res.json({ rewards: rewards.map((r) => ({ id: r.id, name: r.name, note: r.note, cost: r.cost, perMonth: r.per_month, active: r.active })), orders: orders.map(orderOut) });
+  }));
+  app.post('/api/train/shop/reward', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const b = req.body || {}; const name = text(b.name, 80), note = text(b.note, 300); const cost = Math.round(+b.cost), per = Math.round(+b.perMonth || 1);
+    if (name.length < 3) return res.status(400).json({ error: 'Give the reward a name' });
+    if (!(cost >= 10 && cost <= 100000)) return res.status(400).json({ error: 'The price is a number of XP, 10 or more' });
+    if (!(per >= 1 && per <= 31)) return res.status(400).json({ error: 'Times a month: 1 to 31' });
+    const active = b.active !== false;
+    const id = b.id ? ((await q(`UPDATE train_rewards SET name = $2, note = $3, cost = $4, per_month = $5, active = $6 WHERE id = $1 RETURNING id`, [+b.id, name, note, cost, per, active])).rows[0] || {}).id
+      : (await q(`INSERT INTO train_rewards (name, note, cost, per_month, active) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [name, note, cost, per, active])).rows[0].id;
+    if (!id) return res.status(404).json({ error: 'Not found' });
+    await lib.act(req.user, 'admin', null, `Reward shop: ${name} (${cost} XP)`).catch(() => {});
+    res.json({ ok: true, id });
+  }));
+  app.post('/api/train/shop/order/:id', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const give = !!(req.body || {}).give;
+    const o = (await q(`UPDATE train_orders SET state = $2, decided_at = now(), decided_by = $3 WHERE id = $1 AND state = 'wait' RETURNING *`, [+req.params.id || 0, give ? 'given' : 'refused', req.user.name])).rows[0];
+    if (!o) return res.status(409).json({ error: 'This request was already decided' });
+    const msg = give ? `Your reward is yours: ${o.name}. ${req.user.name} approved it.` : `Your request for "${o.name}" was not approved. The ${o.cost} XP are back in your balance.`;
+    await db.notify(db.pool, o.user_id, 'training', msg, '#/shop').catch(() => {});
+    await require('./train-jobs').tell(o.user_id, `<b>Reward shop.</b> ${hesc(msg)}`).catch(() => {});
+    res.json({ ok: true });
+  }));
   // ---------- thanks on a teammate's profile ----------
   app.post('/api/train/thanks', needUser, wrap(async (req, res) => {
     const u = req.user; const b = req.body || {}; if (!['dispatcher', 'admin'].includes(u.role)) return res.status(403).json({ error: 'Not for this account' });
@@ -885,3 +1002,8 @@ module.exports.bestOfWeek = bestOfWeek;
 module.exports.bestWhy = bestWhy;
 module.exports.SKILL_NAMES = SKILL_NAMES;
 module.exports.replayAfter = replayAfter;
+module.exports.storyOf = storyOf;
+module.exports.storyReady = storyReady;
+module.exports.lookBack = lookBack;
+module.exports.secretsOf = secretsOf;
+module.exports.coinsOf = coinsOf;

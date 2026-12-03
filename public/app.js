@@ -286,8 +286,8 @@ window.App = (() => {
     const [path, qs] = h.split('?');
     // a dispatcher's screens: trucks, active drivers, their Telegram groups, their own activity and password
     if (S.me.role === 'dispatcher' && /^#\/driver\/\d+$/.test(path)) return go(path.replace('#/driver/', '#/active/'));
-    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings|me|daily|tickets|know|duel)$/.test(path)) return go('#/me');
-    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers|me$|daily$|tickets$|know$|duel$|training$)/.test(path)) return go('#/');
+    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings|me|daily|tickets|know|duel|shop|story)$/.test(path)) return go('#/me');
+    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers|me$|daily$|tickets$|know$|duel$|shop$|story$|training$)/.test(path)) return go('#/');
     pageOpened(h);
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { try { return await fn(...m.slice(1), new URLSearchParams(qs || '')); } catch (e) { return fail(e); } } }
     go('#/');
