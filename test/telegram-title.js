@@ -463,7 +463,8 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   n = tg.sent.length; priv(X, '/empty');
   ok(await until(() => sentSince(n).some((m) => m.chat_id === X.id && /Only our team/.test(m.text))), 'someone not on the team: refused');
   n = tg.sent.length; say(HANK, '/empty', HCHAT); await sleep(600);
-  ok(!sentSince(n).length, 'a driver typing it: nothing');
+  { const got = sentSince(n); const mine = got.filter((m) => [String(HANK.id), String(HCHAT.id)].includes(String(m.chat_id)) || /empty truck|Only our team/.test(m.text || '')); // another job of the bot may write to someone else in these 600 ms: that is not an answer to him
+    ok(!mine.length, 'a driver typing it: nothing' + (got.length ? ' (sent meanwhile: ' + got.map((m) => m.chat_id + ' ' + String(m.text || '').slice(0, 60)).join(' | ') + ')' : '')); }
 
   // ---------- /onboard and management groups ----------
   await pg.query(`UPDATE drivers SET amazon_step = 'verified', mode = 'Owner-operators', truck_year = 2021, truck_model = 'Freightliner Cascadia' WHERE id = $1`, [paul]);
