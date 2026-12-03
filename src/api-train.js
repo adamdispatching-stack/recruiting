@@ -316,7 +316,7 @@ async function coinsOf(userId) {
 }
 const orderOut = (o) => ({ id: o.id, name: o.name, cost: o.cost, state: o.state, at: o.at, who: o.who || undefined, by: o.decided_by || null });
 // ---------- dispatchers with each other: a teammate's profile, thanks, comments on an entry, the weekly duel ----------
-const THANKS = { day: 2, xp: 5 }; const DUEL_XP = 10;
+const THANKS = { day: 2, xp: 5 }; const DUEL_XP = 10; const DUEL_WIN_XP = 15, DUEL_DRAW_XP = 5; // for the answer; on top for the one the AI names the stronger, or for each in a draw
 const photoOf = async (id) => { const p = (await q(`SELECT at FROM user_photos WHERE user_id = $1`, [id])).rows[0]; return p ? new Date(p.at).getTime() : null; };
 async function thanksLeft(me, toId, day) {
   const r = (await q(`SELECT count(*)::int n, count(*) FILTER (WHERE to_id = $3)::int him FROM train_thanks WHERE from_id = $1 AND day = $2`, [me.id, day, toId])).rows[0];
@@ -366,8 +366,47 @@ async function duelView(d, me) {
   const o = (await q(`SELECT id, name FROM users WHERE id = $1`, [first ? d.b_id : d.a_id])).rows[0] || { id: 0, name: 'A teammate' };
   const mine = first ? d.a_text : d.b_text, theirs = first ? d.b_text : d.a_text; const both = !!(mine && theirs);
   const best = [...c.first.options].sort((x, y) => y.pts - x.pts)[0];
+  const v = both && d.verdict ? d.verdict : null; const side = first ? 'a' : 'b', oside = first ? 'b' : 'a';
+  const result = v ? { state: v.winner === 'draw' ? 'draw' : v.winner === side ? 'won' : 'lost', why: v.reason, myScore: v[side].score, theirScore: v[oside].score, tip: v[side].tip, xp: v.winner === 'draw' ? DUEL_DRAW_XP : v.winner === side ? DUEL_WIN_XP : 0 } : null;
   return { id: d.id, week: d.w, with: { id: o.id, name: o.name, photo: await photoOf(o.id) }, title: c.title, situation: c.situation, mine: mine || null, theirDone: !!theirs, theirs: both ? theirs : null,
-    best: both && best ? { move: best.t, note: best.note } : null };
+    best: both && best ? { move: best.t, note: best.note } : null, result, judging: both && !v && claude.on() && (d.judge_tries || 0) < 3 };
+}
+// the AI reads both answers and names the stronger one. The answers go in as A and B in a random order, without names.
+// ask: for the checks, a function that stands in for the model. Returns the verdict, or null when there is none (yet).
+const judging = new Set();
+async function duelJudge(id, ask) {
+  if (judging.has(id) || (!ask && !claude.on())) return null; judging.add(id);
+  try {
+    const d = (await q(`SELECT *, week::text w FROM train_duels WHERE id = $1`, [id])).rows[0];
+    if (!d || !d.a_text || !d.b_text || d.verdict || d.judge_tries >= 3) return null;
+    await q(`UPDATE train_duels SET judge_tries = judge_tries + 1 WHERE id = $1`, [id]);
+    const c = T.CASE_BY_ID[d.case_id] || { situation: '', first: { options: [] } }; const flip = Math.random() < 0.5;
+    const body = T.duelBody(c, flip ? d.b_text : d.a_text, flip ? d.a_text : d.b_text);
+    const j = ask ? await ask(body, flip) : await claude.call({ source: 'website', feature: 'duel_judge', model: process.env.TRAIN_DUEL_MODEL || process.env.TRAIN_AI_MODEL || 'claude-sonnet-5-5', body, timeout: 60000 });
+    const x = T.duelClean(j); if (!x) return null;
+    const v = { winner: x.winner === 'draw' ? 'draw' : (x.winner === 'A') !== flip ? 'a' : 'b', reason: x.reason, a: flip ? x.b : x.a, b: flip ? x.a : x.b };
+    // "answer A" in the reason is whoever was shown first: the names go in instead
+    const names = Object.fromEntries((await q(`SELECT id, name FROM users WHERE id IN ($1, $2)`, [d.a_id, d.b_id])).rows.map((r) => [r.id, r.name.split(' ')[0]]));
+    const nameOf = (L) => names[(L === 'A') !== flip ? d.a_id : d.b_id] || 'one of them';
+    v.reason = v.reason.replace(/\banswers? ([AB])\b('s)?/gi, (m, L, s) => nameOf(L.toUpperCase()) + "'s answer");
+    const set = await q(`UPDATE train_duels SET verdict = $2, judged_at = now() WHERE id = $1 AND verdict IS NULL RETURNING id`, [id, JSON.stringify(v)]); if (!set.rows.length) return null;
+    const day = await lib.today(); const tj = require('./train-jobs'); const link = ['Open the duel', require('./tg/join').site() + '/#/duel'];
+    for (const [uid, sd, other] of [[d.a_id, 'a', d.b_id], [d.b_id, 'b', d.a_id]]) {
+      const xp = v.winner === 'draw' ? DUEL_DRAW_XP : v.winner === sd ? DUEL_WIN_XP : 0; if (xp) await addXp(uid, day, 'duel', `duelwin:${d.id}`, xp);
+      const on = names[other] || 'your teammate';
+      const msg = v.winner === 'draw' ? `The duel with ${on} is a draw: both answers were equally strong. +${xp} XP each.` : v.winner === sd ? `You won the duel with ${on}. +${xp} XP. Read why.` : `The duel is judged: ${on}'s answer was the stronger one this week. Read why, and the tip for yours.`;
+      await db.notify(db.pool, uid, 'training', msg, '#/duel').catch(() => {});
+      await tj.tell(uid, `<b>Weekly duel.</b> ${hesc(msg)}`, link).catch(() => {});
+    }
+    return v;
+  } catch (e) { return null; } // the reason is on the AI usage page; the background job tries again (3 times at most)
+  finally { judging.delete(id); }
+}
+// finished duels that have no verdict yet (the AI was off or failed when the second answer came in)
+async function duelJudgeOpen() {
+  if (!claude.on()) return 0; let n = 0;
+  for (const r of (await q(`SELECT id FROM train_duels WHERE a_text IS NOT NULL AND b_text IS NOT NULL AND verdict IS NULL AND judge_tries < 3 AND week > now()::date - 15 ORDER BY id LIMIT 5`)).rows) if (await duelJudge(r.id)) n++;
+  return n;
 }
 // dispatchers approve each other's entries: when enough of them said yes, the entry goes into use without an admin
 const kbNeed = () => { const n = Math.round(+((db.settings.train || {}).kbVotes)); return n >= 1 && n <= 200 ? n : 12; };
@@ -894,7 +933,7 @@ module.exports = (app) => {
     const rows = (await q(`SELECT *, week::text w FROM train_duels WHERE $1 IN (a_id, b_id) ORDER BY week DESC LIMIT 6`, [u.id])).rows;
     const now = rows.find((d) => d.w === week); const past = [];
     for (const d of rows.filter((x) => x.w !== week && x.a_text && x.b_text).slice(0, 4)) past.push(await duelView(d, u));
-    res.json({ week, xp: DUEL_XP, duel: now ? await duelView(now, u) : null, past });
+    res.json({ week, xp: DUEL_XP, winXp: DUEL_WIN_XP, judge: claude.on(), duel: now ? await duelView(now, u) : null, past });
   }));
   app.post('/api/train/duel', needUser, wrap(async (req, res) => {
     const u = req.user; const day = await lib.today(); const week = weekOf(day);
@@ -908,11 +947,13 @@ module.exports = (app) => {
     const msg = done ? `${u.name} answered the duel. Both answers are open now: read how they handled the same case.` : `${u.name} answered this week's duel. Write yours to see their answer.`;
     await db.notify(db.pool, other, 'training', msg, '#/duel').catch(() => {});
     await require('./train-jobs').tell(other, `<b>Weekly duel.</b> ${hesc(msg)}`, ['Open the duel', require('./tg/join').site() + '/#/duel']).catch(() => {});
+    if (done) duelJudge(d.id).catch(() => {}); // both are in: the AI names the stronger answer (not waited for)
     res.json({ ok: true, xp: DUEL_XP });
   }));
   app.get('/api/train/duels', needUser, lib.needAdmin, wrap(async (req, res) => {
-    const rows = (await q(`SELECT d.id, d.week::text w, d.case_id, d.a_text, d.b_text, a.name an, b.name bn FROM train_duels d JOIN users a ON a.id = d.a_id JOIN users b ON b.id = d.b_id WHERE d.week > now()::date - 21 ORDER BY d.week DESC, d.id`)).rows;
-    res.json({ week: weekOf(await lib.today()), duels: rows.map((d) => ({ id: d.id, week: d.w, title: (T.CASE_BY_ID[d.case_id] || {}).title || d.case_id, a: { name: d.an, text: d.a_text }, b: { name: d.bn, text: d.b_text } })) });
+    const rows = (await q(`SELECT d.id, d.week::text w, d.case_id, d.a_text, d.b_text, d.verdict, a.name an, b.name bn FROM train_duels d JOIN users a ON a.id = d.a_id JOIN users b ON b.id = d.b_id WHERE d.week > now()::date - 21 ORDER BY d.week DESC, d.id`)).rows;
+    res.json({ week: weekOf(await lib.today()), duels: rows.map((d) => ({ id: d.id, week: d.w, title: (T.CASE_BY_ID[d.case_id] || {}).title || d.case_id, a: { name: d.an, text: d.a_text }, b: { name: d.bn, text: d.b_text },
+      verdict: d.verdict ? { winner: d.verdict.winner === 'draw' ? 'Draw' : d.verdict.winner === 'a' ? d.an : d.bn, why: d.verdict.reason, a: d.verdict.a.score, b: d.verdict.b.score } : null })) });
   }));
   // ---------- held points: an admin listens and decides ----------
   app.post('/api/train/voice/:id/points', needUser, lib.needAdmin, wrap(async (req, res) => {
@@ -1013,6 +1054,8 @@ module.exports.finish = finish;
 module.exports.kbApproved = kbApproved;
 module.exports.holdPoints = holdPoints;
 module.exports.duelPairs = duelPairs;
+module.exports.duelJudge = duelJudge;
+module.exports.duelJudgeOpen = duelJudgeOpen;
 module.exports.totalXp = totalXp;
 module.exports.badgesOf = badgesOf;
 module.exports.weekFocusMake = weekFocusMake;

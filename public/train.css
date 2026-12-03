@@ -816,3 +816,14 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-botblk{position:relative;padding-right:76px} .gm-botblk > img{position:absolute;top:10px;right:10px;width:56px;height:56px}
 @media (max-width:380px){ .gm-welcome img{width:70px;height:70px} }
 .gm-duel i.sw{font-size:0;background:url(/img/art/duel-swords.webp) center/contain no-repeat;box-shadow:none;border-radius:0}
+
+/* ---------- the duel is judged ---------- */
+.gm-verdict{display:flex;gap:14px;align-items:flex-start;margin:0 0 12px;padding:16px;border-radius:16px;background:#F3F5F4;box-shadow:inset 0 0 0 1px rgba(14,31,26,.08)}
+.gm-verdict > img{flex:none;width:64px;height:64px;filter:drop-shadow(0 4px 8px rgba(14,31,26,.25))}
+.gm-verdict > div{min-width:0} .gm-verdict > div > b{display:block;font-size:17px;line-height:1.25} .gm-verdict p{margin:6px 0 0;font-size:14px;line-height:1.5}
+.gm-verdict.won{background:linear-gradient(160deg,#FFF6D6,#FFE9A3);box-shadow:inset 0 0 0 1px rgba(201,151,0,.35)} .gm-verdict.won > div > b{color:#6B4E00}
+.gm-verdict.draw{background:#EEF6F1}
+.gm-verdict .sc{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .gm-verdict .sc span{padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.75);font-size:12.5px;color:var(--mut)} .gm-verdict .sc b{color:var(--ink)}
+.gm-verdict .how{margin-top:10px;padding-top:10px;border-top:1px solid rgba(14,31,26,.1)} .gm-verdict .how b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut)}
+.gm-judge{display:flex;align-items:center;gap:12px;margin:0 0 12px} .gm-judge img{flex:none} .gm-judge span b{display:block}
+@media (max-width:420px){ .gm-verdict{flex-direction:column;gap:8px} .gm-verdict > img{width:52px;height:52px} }

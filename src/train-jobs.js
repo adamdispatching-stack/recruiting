@@ -136,7 +136,7 @@ async function monthly() {
 async function duels() {
   const made = await api().duelPairs(); const now = await clock();
   for (const d of made) for (const [me, other] of [[d.a, d.b], [d.b, d.a]]) {
-    const html = `<b>This week's duel: you and ${esc(other.name)}.</b> One case for both. Send your answer, then you see theirs. +10 XP.`;
+    const html = `<b>This week's duel: you and ${esc(other.name)}.</b> One case for both. Send your answer, then you see theirs. +10 XP${require('./claude').on() ? ', and +15 more for the stronger answer' : ''}.`;
     await tell(me.id, html, ['Open the duel', site() + '/#/duel']);
     await db.notify(db.pool, me.id, 'training', plain(html), '#/duel').catch(() => {});
   }
@@ -147,6 +147,7 @@ async function duels() {
         const html = `<b>Your duel answer is still open.</b> ${theirs ? 'Your teammate has answered and waits for yours.' : 'It closes on Sunday.'}`;
         await tell(id, html, ['Open the duel', site() + '/#/duel']); await db.notify(db.pool, id, 'training', plain(html), '#/duel').catch(() => {});
       }
+  await api().duelJudgeOpen().catch((e) => console.error('train duel judge', e.message)); // finished duels the AI has not judged yet
   return made.length;
 }
 async function tick() {

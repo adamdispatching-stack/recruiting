@@ -79,6 +79,26 @@ const u = Date.now().toString().slice(-5);
   r = await ann.s('/api/train/duel'); const m = await mate.s('/api/train/duel');
   ok(/I call first/.test(r.body.duel.theirs) && /Guessing costs more/.test(m.body.duel.theirs) && r.body.duel.best && r.body.duel.best.move.length > 5, 'after both answered each reads the other, and what the case teaches');
   ok((await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE '%Both answers are open now%'`, [ann.id])).rows[0].n === 1, 'the first one gets a notice when the second answered');
+  // the AI names the stronger answer (a stand-in for the model here)
+  ok(r.body.duel.result === null && (await api.duelJudge(r.body.duel.id)) === null, 'without the AI nobody wins: the duel stays as it was');
+  const did = r.body.duel.id; const dr = (await q(`SELECT a_id, b_id FROM train_duels WHERE id = $1`, [did])).rows[0]; const annIsA = dr.a_id === ann.id; let seen = null;
+  // the stand-in picks the answer that calls first (the mate's), wherever it was shown
+  const fake = async (body) => { seen = body; const u0 = body.messages[0].content; const aFirst = u0.indexOf('I call first') < u0.indexOf('ANSWER B'); const w = aFirst ? 'A' : 'B';
+    return { content: [{ type: 'tool_use', input: { winner: w, reason: `Answer ${w} calls the driver first. Answer ${w === 'A' ? 'B' : 'A'} only writes.`, a_score: w === 'A' ? 5 : 3, b_score: w === 'B' ? 5 : 3, a_tip: 'Tip for A.', b_tip: 'Tip for B.' } }] }; };
+  const xm = await xpOf(mate.id), xn = await xpOf(ann.id); const v = await api.duelJudge(did, fake);
+  ok(v && v.winner === (annIsA ? 'b' : 'a') && !/Play/.test(seen.messages[0].content) && /ANSWER A/.test(seen.messages[0].content), 'the AI gets both answers without names and picks one');
+  ok((await xpOf(mate.id)) === xm + 15 && (await xpOf(ann.id)) === xn, 'the winner gets 15 XP, the other one nothing more');
+  r = await ann.s('/api/train/duel'); const m2 = await mate.s('/api/train/duel');
+  ok(m2.body.duel.result.state === 'won' && m2.body.duel.result.xp === 15 && m2.body.duel.result.myScore === 5 && r.body.duel.result.state === 'lost' && r.body.duel.result.myScore === 3 && r.body.duel.result.xp === 0, 'each sees the result from his side, with his own mark');
+  const mateName = (await q('SELECT name FROM users WHERE id = $1', [mate.id])).rows[0].name;
+  ok(r.body.duel.result.why === mateName.split(' ')[0] + "'s answer calls the driver first. Ann's answer only writes." && r.body.duel.result.tip.length > 3, 'the reason names the people, not A and B, and there is a tip');
+  ok((await api.duelJudge(did, fake)) === null && (await xpOf(mate.id)) === xm + 15, 'a judged duel is not judged again');
+  ok((await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE 'You won the duel%'`, [mate.id])).rows[0].n === 1 && (await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE 'The duel is judged%'`, [ann.id])).rows[0].n === 1, 'both get a notice with the result');
+  const bad = (await q(`SELECT id FROM train_duels WHERE id <> $1 LIMIT 1`, [did])).rows[0].id; await q(`UPDATE train_duels SET a_text = 'x', b_text = 'y' WHERE id = $1`, [bad]);
+  ok((await api.duelJudge(bad, async () => ({ content: [{ type: 'text', text: 'no verdict' }] }))) === null && (await q(`SELECT verdict, judge_tries FROM train_duels WHERE id = $1`, [bad])).rows[0].judge_tries === 1, 'an answer of the model that is not a verdict changes nothing, and the try is counted');
+  await api.duelJudge(bad, async () => ({ content: [{ type: 'tool_use', input: { winner: 'draw', reason: 'Both ask the same question.', a_score: 4, b_score: 4, a_tip: 't', b_tip: 't' } }] }));
+  ok((await q(`SELECT count(*)::int n FROM train_xp WHERE ref = $1 AND xp = 5`, ['duelwin:' + bad])).rows[0].n === 2, 'a draw gives 5 XP to each');
+  r = await A('/api/train/duels'); ok(r.body.duels.find((x) => x.id === did).verdict.winner === mateName, 'the admin sees who won and why');
   r = await A('/api/train/duels'); ok(r.status === 200 && r.body.duels.length === 2 && r.body.duels.some((x) => x.a.text && x.b.text), 'the admin reads the duels');
   ok((await ann.s('/api/train/duels')).status === 403, 'a dispatcher does not read other pairs');
   const eve = await mk('Eve'); await api.duelPairs(); r = await eve.s('/api/train/duel'); ok(r.status === 200 && r.body.duel === null, 'a fifth dispatcher waits for next Monday (no partner)');

@@ -20,7 +20,7 @@ const NAMES = {
   reply_plan: 'Answering drivers in onboarding', onboarding_doc: 'Reading onboarding screenshots and reports', document_kind: 'Sorting documents (ELD groups)', call_prep: 'Call guide on a lead',
   hire_score: 'Scoring dispatcher applicants', reply_decision: 'Indeed auto-reply', reply: 'Indeed reply drafts (side panel)', update_lessons: 'Auto-reply lessons',
   train_feedback: 'Dispatcher training: the coach\'s feedback', voice_text: 'Dispatcher recordings: speech to text (OpenAI)', voice_summary: 'Dispatcher recordings: summaries',
-  kb_duplicate: 'Knowledge base: duplicate check', kb_ask: 'Knowledge base: questions for dispatchers'
+  kb_duplicate: 'Knowledge base: duplicate check', duel_judge: 'Weekly duel: who answered better', kb_ask: 'Knowledge base: questions for dispatchers'
 };
 const prices = () => ({ ...PRICES, ...((db.settings || {}).aiPrices || {}) });
 const priceOf = (model) => { const p = prices(); return p[model] || p[Object.keys(p).find((k) => String(model || '').startsWith(k))] || null; };

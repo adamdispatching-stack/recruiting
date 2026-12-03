@@ -162,6 +162,10 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
     `src/train-jobs.js`); each pair gets one general case. A dispatcher sees the other answer only after sending his
     own, then both see what the case teaches. +10 XP, no ranking. With an odd number one waits and is first next week.
     The admin reads the duels on the Dispatcher training page.
+    When both answered, the AI reads the two answers (as A and B, without names) and names the stronger one:
+    +15 XP for the winner, +5 each in a draw, with the reason, a mark out of 5 and one tip for each. Needs
+    `ANTHROPIC_API_KEY`; without it nobody wins and the duel works as before. The model is `TRAIN_DUEL_MODEL`
+    (default: the one of the daily feedback). Up to 3 tries; the background job picks up what was missed.
 - **Habits** (checks: `test/habits.js`):
   - **Saved days.** Every 7 trainings in a row earn one saved day (three at most). A missed working day that the week
     does not already forgive uses one, and the streak goes on.
