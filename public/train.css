@@ -769,3 +769,38 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 
 .gm .ptabs{margin:0 0 14px}
 .ptabs a{white-space:nowrap}
+
+/* rare badges with their own picture */
+.gm-rare li.art img{flex:none;display:block;width:60px;height:60px;filter:drop-shadow(0 4px 8px rgba(84,40,170,.35))}
+@media (prefers-reduced-motion:no-preference){.gm-rare li.art img{animation:gmSpin 1s cubic-bezier(.3,1.4,.5,1) both}}
+
+/* ---------- drawn pictures (public/img/art) ---------- */
+.gm-top{grid-template-columns:84px minmax(0,1fr) auto}
+.gm-emb{display:block;width:64px;height:64px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4))}
+.gm-coins i,.gm-wallet h1 i,.gm-shopc i::after{border-radius:0;box-shadow:none;background:url(/img/art/coin-xp.webp) center/contain no-repeat}
+.gm-coins i{width:20px;height:20px;margin:-3px 0}
+.gm-shopc i::after{width:30px;height:30px}
+.gm-wallet h1 i{width:46px;height:46px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.gm-num b .gm-fl{width:24px;height:24px;margin:-4px -2px -2px -4px}
+.gm-parts li.art i,.gm-parts li.art.ok i,.gm-parts li.art.nx i{position:relative;border:0;border-radius:50%;background:none;box-shadow:none;animation:none}
+.gm-parts li.art i img{display:block;width:40px;height:40px;filter:grayscale(1) opacity(.45)}
+.gm-parts li.art.ok i img{filter:drop-shadow(0 4px 6px rgba(18,134,91,.35))}
+.gm-parts li.art.nx i img{filter:drop-shadow(0 0 0 rgba(0,0,0,0))}
+.gm-parts li.art.nx i{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--green)}
+.gm-parts li.art i u{position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;border:2px solid #fff;background:#12865B;color:#fff;text-decoration:none}
+@media (prefers-reduced-motion:no-preference){ .gm-parts li.art.nx i{animation:gmNxA 1.8s ease-in-out infinite} @keyframes gmNxA{50%{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--green),0 0 0 10px rgba(25,169,116,.16)}} }
+.gm-donebox{display:flex;align-items:center} .gm-donepic{flex:none;margin-left:auto;width:76px;height:76px;filter:drop-shadow(0 6px 10px rgba(14,31,26,.25))}
+.gm-lvls li.art{min-width:132px;text-align:center} .gm-lvls li.art img{display:block;width:56px;height:56px;margin:0 auto 8px;filter:drop-shadow(0 4px 6px rgba(14,31,26,.3))}
+.gm-lvls li.art:not(.got):not(.now) img{filter:grayscale(1) opacity(.4)}
+.gm-up.art{display:flex;align-items:center;gap:14px} .gm-up.art img{flex:none;width:60px;height:60px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.gm-party .orb.art{width:190px;height:190px;border-radius:0;background:none;box-shadow:none} .gm-party .orb.art img{display:block;width:190px;height:190px;filter:drop-shadow(0 0 34px rgba(47,191,138,.55)) drop-shadow(0 14px 20px rgba(0,0,0,.45))}
+.gm-pod .p1 .av i,.gm-pod .p2 .av i,.gm-pod .p3 .av i{bottom:-14px;min-width:0;width:30px;height:30px;border:0;border-radius:0;font-size:0;background:center/contain no-repeat;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
+.gm-pod .p1 .av i{width:34px;height:34px;bottom:-16px;background-image:url(/img/art/place-1.webp)} .gm-pod .p2 .av i{background-image:url(/img/art/place-2.webp)} .gm-pod .p3 .av i{background-image:url(/img/art/place-3.webp)}
+.gm-best i{font-size:0;border-radius:0;box-shadow:none;background:url(/img/art/trophy.webp) center/contain no-repeat;width:46px;height:46px}
+.gm-vsb .vs i{width:58px;height:58px;font-size:0;border-radius:0;box-shadow:none;background:url(/img/art/duel-swords.webp) center/contain no-repeat;filter:drop-shadow(0 6px 12px rgba(0,0,0,.4))}
+.gm-shop li .ic.art{width:48px;height:48px;background:none;box-shadow:none;border:0} .gm-shop li .ic.art img{display:block;width:48px;height:48px;filter:drop-shadow(0 4px 6px rgba(14,31,26,.25))}
+.gm-shop li.taken .ic.art img{filter:grayscale(1) opacity(.45)}
+.gm-nothing{text-align:center;padding:22px 18px} .gm-nothing img{display:block;margin:0 auto 10px} .gm-nothing b{display:block;font-size:16px} .gm-nothing p{margin:4px 0 0;color:var(--mut);font-size:13.5px}
+@media (max-width:380px){ .gm-emb{width:52px;height:52px} .gm-donepic{width:60px;height:60px} }
+.gm-lvls li.art{width:auto;height:auto} .gm-parts li.art{width:auto;height:auto} .gm-rare li.art,.gm-up.art{height:auto}
+.gm-pod .av{margin-bottom:12px} .gm-pod .p1 .av{margin-bottom:14px}

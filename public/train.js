@@ -82,8 +82,15 @@
   let P = null; // the profile on screen (for the share card and the dialogs)
   const PARTS = [['eye', 'eye', 'Attention'], ['mem', 'bolt', 'Memory'], ['case', 'cases', 'Case'], ['reflect', 'pen', 'Reflection'], ['voice', 'mic', 'Audio note'], ['grow', 'bulb', 'Improve'], ['note', 'book', 'Notebook']];
   // badges that have their own pictures: public/img/badges/<id>-<level 1 to 5>.webp (made with tools/badge-art.py)
-  const ART = new Set(['d_streak', 'd_sessions']);
+  const ART = new Set(['d_streak', 'd_sessions', 'd_perfect', 'd_eye', 'd_ask', 'd_why', 'd_voice', 'd_reflect', 'd_notes', 'd_opened', 'd_closed', 'd_paid', 'd_mem', 'd_updates', 'd_kudos', 'd_kb']);
+  const RARE_ART = new Set(['early', 'owl', 'heart', 'comeback', 'sharp', 'duelist', 'teacher', 'magnet']);
   const artSrc = (id, lv) => `/img/badges/${id}-${lv}.webp`;
+  // the drawn pictures (public/img/art): level emblems, the parts of the day, coin, flame, medals, shop
+  const pic = (name, size, cls) => `<img${cls ? ` class="${cls}"` : ''} src="/img/art/${name}.webp" alt="" width="${size}" height="${size}" loading="lazy">`;
+  const lvlPic = (n, size, cls) => pic('level-' + Math.max(1, Math.min(10, n)), size, cls);
+  const PART_ART = { eye: 'attention', mem: 'memory', case: 'case', reflect: 'reflect', voice: 'voice', grow: 'why', note: 'reply' };
+  // a reward's picture, from the words in its name
+  const rewardPic = (name) => { const t = String(name || '').toLowerCase(); const hit = [['giftcard', /gift|card|voucher|certificate/], ['coffee', /coffee|tea|drink/], ['lunch', /lunch|dinner|pizza|food|meal|burger/], ['dayoff', /day off|days off|vacation|holiday|later start|late start|leave early|weekend/], ['headphones', /headphone|headset|earbud|airpod/], ['cash', /bonus|cash|money|\$|usd/], ['mystery', /mystery|surprise|secret/]].find((x) => x[1].test(t)); return pic('shop-' + (hit ? hit[0] : 'giftcard'), 48); };
   function badgeCard(b) {
     const prev = b.level ? b.need[b.level - 1] : 0; const pc = b.next ? Math.max(3, Math.min(100, ((b.have - prev) / (b.next - prev)) * 100)) : 100;
     return `<li class="gm-b t${b.level}${ART.has(b.id) ? ' art' : ''}">${ART.has(b.id) ? `<button type="button" class="med pic${b.level ? '' : ' off'}" data-act="gmArt" data-id="${esc(b.id)}" aria-label="See the five levels of ${esc(b.name)}"><img src="${artSrc(b.id, b.level || 1)}" alt="" loading="lazy" width="64" height="64"></button>` : `<span class="med">${svg(b.icon, 22)}</span>`}<div><div class="hd"><b>${esc(b.name)}</b><span class="lvn">${b.level ? TIER[b.level] : 'Locked'}</span></div>
@@ -110,9 +117,9 @@
     const badges = [...r.badges].sort((a, b) => b.level - a.level);
     const nextPart = PARTS.find(([k]) => !d.parts[k]) || [];
     const today = d.done
-      ? `<section class="gm-today"><div class="gm-donebox"><div class="gm-ring">${ring(64, 5, d.score)}<b>${d.score}</b></div><div><div class="tt"><b>Today's training is complete</b></div><p>${r.self ? `+${r.xp.today} XP today. Come back tomorrow to keep the streak.` : `${r.xp.today} XP today.`}</p></div></div></section>`
+      ? `<section class="gm-today"><div class="gm-donebox"><div class="gm-ring">${ring(64, 5, d.score)}<b>${d.score}</b></div><div><div class="tt"><b>Today's training is complete</b></div><p>${r.self ? `+${r.xp.today} XP today. Come back tomorrow to keep the streak.` : `${r.xp.today} XP today.`}</p></div>${pic('empty-training-done', 76, 'gm-donepic')}</div></section>`
       : `<section class="gm-today todo"><div class="tt"><b>Today's training</b><span>${partsDone} of ${PARTS.length} · about 25 min</span></div>
-          <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="${d.parts[k] ? 'ok' : k === nextPart[0] ? 'nx' : ''}"><i>${svg(d.parts[k] ? 'tick' : ic, 17)}</i><span>${name}</span></li>`).join('')}</ul>
+          <ul class="gm-parts">${PARTS.map(([k, ic, name]) => `<li class="art ${d.parts[k] ? 'ok' : k === nextPart[0] ? 'nx' : ''}"><i>${pic('part-' + PART_ART[k], 40)}${d.parts[k] ? `<u>${svg('tick', 11)}</u>` : ''}</i><span>${name}</span></li>`).join('')}</ul>
           ${nextPart[0] ? `<p class="gm-nextp">Next: <b>${nextPart[2]}</b></p>` : ''}
           ${st.atStake ? `<p class="gm-warn">${svg('clock', 15)}<span>${r.self ? 'Your' : 'The'} ${st.current}-day streak ends tonight unless today is finished.</span></p>` : ''}
           ${r.self ? `<a class="gm-go" href="#/daily">${partsDone ? 'Continue' : 'Start'}<small>up to +100 XP</small></a>` : ''}</section>`;
@@ -127,10 +134,10 @@
       <section class="gm-hero">${r.self && S.me.role === 'dispatcher' ? `<a class="gm-coins" href="#/shop" aria-label="${num(r.coins)} XP to spend in the reward shop"><i></i>${num(r.coins)} <small>to spend</small></a>` : ''}${r.self ? '<button type="button" class="gm-share" data-act="gmShare">' + svg('share', 14) + 'Share</button>' : ''}
         <div class="gm-top"><button type="button" class="gm-ava" data-act="gmPhoto" ${r.self ? 'aria-label="Change your photo"' : 'disabled'}>${ring(84, 3, L.next ? L.pct : 100)}
             <span class="pic">${pu ? `<img src="${pu}" alt="">` : esc(initials(r.person.name))}</span><span class="lv" title="Level ${L.n}">${L.n}</span>${r.self ? '<span class="cam" aria-hidden="true">' + svg('camera', 13) + '</span>' : ''}</button>
-          <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div></div>
+          <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div>${lvlPic(L.n, 64, 'gm-emb')}</div>
         <div class="gm-xp"><div class="gm-xpbar"><i data-w="${L.next ? Math.max(2, L.pct) : 100}"></i></div>
           <div class="gm-xpt"><span><b>${num(r.xp.total)}</b> XP</span><span>${L.next ? `${num(L.next - r.xp.total)} XP to ${esc(L.nextName)}` : 'Top level'}</span></div></div>
-        <div class="gm-nums"><div class="gm-num ${st.current ? 'fire' : 'cold'}"><b>${st.current ? svg('flame', 18) : ''}${st.current}</b><span>day streak</span></div>
+        <div class="gm-nums"><div class="gm-num ${st.current ? 'fire' : 'cold'}"><b>${pic(st.current ? 'streak-flame' : 'streak-frozen', 24, 'gm-fl')}${st.current}</b><span>day streak</span></div>
           <div class="gm-num"><b>${num(r.xp.week)}</b><span>XP this week</span></div><div class="gm-num"><b>${r.earned}<small> / ${r.total}</small></b><span>badge levels</span></div></div>
       </section>
       <div class="gm-seg" role="tablist" aria-label="Sections">${[['today', 'Today'], ['progress', 'Progress'], ['badges', 'Badges'], ['more', 'Activity']].map(([k, t]) => `<button type="button" role="tab" data-act="gmTab" data-tab="${k}" aria-selected="${homeTab === k}">${t}</button>`).join('')}</div>
@@ -185,7 +192,7 @@
       <div class="gm-pane" data-pane="progress">
       ${r.history.some((h) => h.done) ? `<h2>Past trainings</h2><ul class="gm-hist">${r.history.filter((h) => h.done).map((h) => `<li><button type="button" data-act="gmDay" data-day="${h.day}"><span>${esc(dayText(h.day))}</span><span class="sc${h.score >= 80 ? '' : h.score >= 60 ? ' mid' : ' low'}">${h.score}</span><span aria-hidden="true">›</span></button></li>`).join('')}</ul>` : ''}
       <h2>Levels</h2>
-      <ol class="gm-lvls">${r.levels.map((l) => `<li class="${l.n < L.n ? 'got' : l.n === L.n ? 'now' : ''}"><b>${l.n}. ${esc(l.name)}</b>${num(l.at)} XP</li>`).join('')}</ol>
+      <ol class="gm-lvls">${r.levels.map((l) => `<li class="art ${l.n < L.n ? 'got' : l.n === L.n ? 'now' : ''}">${lvlPic(l.n, 56)}<b>${l.n}. ${esc(l.name)}</b>${num(l.at)} XP</li>`).join('')}</ol>
       </div>
       <input type="file" id="gmfile" accept="image/*" hidden>
     </div></main>`;
@@ -205,7 +212,7 @@
       <a class="back" href="#/me">← My profile</a>
       <section class="gm-hero"><div class="gm-top"><button type="button" class="gm-ava" disabled>${ring(84, 3, L.next ? L.pct : 100)}
             <span class="pic">${pu ? `<img src="${pu}" alt="">` : esc(initials(r.person.name))}</span><span class="lv" title="Level ${L.n}">${L.n}</span></button>
-          <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div></div>
+          <div class="gm-id"><h1>${esc(r.person.name)}</h1><span class="gm-rank">Level ${L.n} · ${esc(L.name)}</span></div>${lvlPic(L.n, 64, 'gm-emb')}</div>
         <div class="gm-nums"><div class="gm-num ${r.streak.current ? 'fire' : 'cold'}"><b>${r.streak.current ? svg('flame', 18) : ''}${r.streak.current}</b><span>day streak</span></div>
           <div class="gm-num"><b>${num(r.xp.week)}</b><span>XP this week</span></div><div class="gm-num"><b>${r.earned}<small> / ${r.total}</small></b><span>badge levels</span></div></div>
       </section>
@@ -572,7 +579,7 @@
     const f = U.fin || { score: D.score, feedback: D.feedback, fresh: [] };
     return `<section class="gm-part gm-end"><div class="big">${ring(140, 8, f.score)}<b id="gmscore">${f.party ? 0 : f.score}</b><small>of 100</small></div><h1>${verdict(f.score)}</h1>
       <div class="pills">${f.xpToday ? `<span>${svg('bolt', 15)}+${f.xpToday} XP today</span>` : ''}${f.streak ? `<span class="fire">${svg('flame', 15)}${f.streak.current} day${f.streak.current === 1 ? '' : 's'} in a row</span>` : ''}</div>
-      ${f.levelUp ? `<div class="gm-up"><small>New level reached</small><b>Level ${f.level.n} · ${esc(f.level.name)}</b></div>` : ''}
+      ${f.levelUp ? `<div class="gm-up art">${lvlPic(f.level.n, 60)}<div><small>New level reached</small><b>Level ${f.level.n} · ${esc(f.level.name)}</b></div></div>` : ''}
       ${f.fresh && f.fresh.length ? `<ul class="gm-new">${f.fresh.map((b) => `<li><i>${svg(b.icon, 22)}</i><span>New badge: ${esc(b.name)}<small>${esc(b.levelName)} · ${num(b.have)} ${esc(b.unit)}</small></span></li>`).join('')}</ul>` : ''}
       ${fbHtml(f.feedback)}
       <a class="gm-go" href="#/me" style="margin-top:16px">See my profile</a></section>`;
@@ -823,19 +830,19 @@
   function celebrate(o) { partyQ.push(o); if (partyQ.length === 1) showParty(); }
   function showParty() {
     const o = partyQ[0]; if (!o) return; const d = document.createElement('div'); d.className = 'gm-party'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', o.kicker + ': ' + o.title);
-    d.innerHTML = `<div class="in"><p class="k">${esc(o.kicker)}</p><div class="orb"><b>${esc(o.big)}</b></div><h2>${esc(o.title)}</h2><p>${esc(o.sub)}</p><button type="button" class="gm-go">Continue</button></div>`;
+    d.innerHTML = `<div class="in"><p class="k">${esc(o.kicker)}</p>${o.img ? `<div class="orb art"><img src="${esc(o.img)}" alt="" width="190" height="190"></div>` : `<div class="orb"><b>${esc(o.big)}</b></div>`}<h2>${esc(o.title)}</h2><p>${esc(o.sub)}</p><button type="button" class="gm-go">Continue</button></div>`;
     document.body.appendChild(d); const orb = d.querySelector('.orb'); setTimeout(() => { if (d.isConnected) burst(orb); }, 350); setTimeout(() => { if (d.isConnected) burst(orb); }, 900);
     const b = d.querySelector('button'); b.focus(); b.addEventListener('click', () => { d.remove(); partyQ.shift(); showParty(); });
   }
   // a new level since the last visit on this phone, and any rare badge just found
   function levelCheck(r) {
     const k = 'gmLvl' + r.person.id; let was = 0; try { was = +localStorage.getItem(k) || 0; localStorage.setItem(k, String(r.level.n)); } catch (e) { was = 0; }
-    if (was && r.level.n > was) celebrate({ kicker: 'Level up', big: String(r.level.n), title: r.level.name, sub: r.level.next ? `${num(r.level.next - r.xp.total)} XP to ${r.level.nextName}.` : 'The top level. Nobody is above you.' });
-    for (const s of (r.secrets ? r.secrets.earned : [])) if (s.fresh) celebrate({ kicker: 'Rare badge found', big: '◆', title: s.name, sub: `${s.what}. ${s.holders} of ${r.secrets.team} dispatchers have it. +${r.secrets.xp} XP.` });
+    if (was && r.level.n > was) celebrate({ kicker: 'Level up', big: String(r.level.n), img: `/img/art/level-${Math.max(1, Math.min(10, r.level.n))}.webp`, title: r.level.name, sub: r.level.next ? `${num(r.level.next - r.xp.total)} XP to ${r.level.nextName}.` : 'The top level. Nobody is above you.' });
+    for (const s of (r.secrets ? r.secrets.earned : [])) if (s.fresh) celebrate({ kicker: 'Rare badge found', big: '◆', img: RARE_ART.has(s.id) ? `/img/badges/rare-${s.id}.webp` : '', title: s.name, sub: `${s.what}. ${s.holders} of ${r.secrets.team} dispatchers have it. +${r.secrets.xp} XP.` });
   }
   function secretsHtml(s, mine) {
     if (!s || (!mine && !s.earned.length)) return '';
-    return `<h2>Rare badges <small>${s.earned.length} found${mine ? ` · ${s.hidden} still hidden` : ''}</small></h2><ul class="gm-rare">${s.earned.map((x) => `<li class="got"><i aria-hidden="true">◆</i><span><b>${esc(x.name)}</b>${esc(x.what)}<small>${x.holders} of ${s.team} dispatchers have it</small></span></li>`).join('')}
+    return `<h2>Rare badges <small>${s.earned.length} found${mine ? ` · ${s.hidden} still hidden` : ''}</small></h2><ul class="gm-rare">${s.earned.map((x) => `<li class="got${RARE_ART.has(x.id) ? ' art' : ''}">${RARE_ART.has(x.id) ? `<img src="/img/badges/rare-${esc(x.id)}.webp" alt="" loading="lazy" width="60" height="60">` : '<i aria-hidden="true">◆</i>'}<span><b>${esc(x.name)}</b>${esc(x.what)}<small>${x.holders} of ${s.team} dispatchers have it</small></span></li>`).join('')}
       ${mine && s.hidden ? `<li><i aria-hidden="true">?</i><span><b>${s.hidden} hidden badge${s.hidden === 1 ? '' : 's'}</b>Nobody is told how to earn them. You find out when you do.</span></li>` : ''}</ul>`;
   }
   // what teammates just did, one line at a time
@@ -889,9 +896,9 @@
       <section class="gm-part gm-wallet"><p class="gm-kick">Reward shop<span>${num(r.earned)} XP earned in all</span></p><h1><i aria-hidden="true"></i>${num(r.balance)}<small>XP to spend</small></h1>
         <p class="gm-tip" style="margin:0">Spending does not lower your level: the level counts everything you ever earned. Your manager approves each request.</p></section>
       <h2>Rewards</h2>
-      ${r.rewards.length ? `<ul class="gm-shop">${r.rewards.map((x) => { const short = x.cost - r.balance; return `<li class="${!x.left ? 'taken' : short > 0 ? 'far' : 'can'}"><i class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3-5-3.500-5-1.500S9.500 7 12 7zm0 0c1.500-3 5-3.500 5-1.500S14.500 7 12 7z"/></svg></i><div><b>${esc(x.name)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}<small>${x.perMonth === 1 ? 'Once a month' : x.perMonth + ' times a month'}</small>${x.left && short > 0 ? `<span class="bar"><u style="width:${Math.max(4, Math.min(100, Math.round((r.balance / x.cost) * 100)))}%"></u></span>` : ''}</div>
+      ${r.rewards.length ? `<ul class="gm-shop">${r.rewards.map((x) => { const short = x.cost - r.balance; return `<li class="${!x.left ? 'taken' : short > 0 ? 'far' : 'can'}"><i class="ic art" aria-hidden="true">${rewardPic(x.name)}</i><div><b>${esc(x.name)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ''}<small>${x.perMonth === 1 ? 'Once a month' : x.perMonth + ' times a month'}</small>${x.left && short > 0 ? `<span class="bar"><u style="width:${Math.max(4, Math.min(100, Math.round((r.balance / x.cost) * 100)))}%"></u></span>` : ''}</div>
         <div class="buy"><span>${num(x.cost)} XP</span>${!x.left ? '<em>Taken this month</em>' : short > 0 ? `<em>${num(short)} XP to go</em>` : `<button type="button" class="btn sm primary" data-act="shBuy" data-id="${x.id}" data-name="${esc(x.name)}" data-cost="${x.cost}">Get it</button>`}</div></li>`; }).join('')}</ul>`
-        : '<p class="gm-card gm-tip" style="margin:0">Nothing is offered yet. Your manager adds the rewards.</p>'}
+        : `<div class="gm-card gm-nothing">${pic('shop-empty', 120)}<b>Nothing is offered yet</b><p>Your manager adds the rewards. Your XP keeps adding up until then.</p></div>`}
       ${r.orders.length ? `<h2>Your requests</h2><ul class="gm-know">${r.orders.map((o) => `<li><div class="hd"><b>${esc(o.name)} <small style="font-weight:500">· ${num(o.cost)} XP</small></b><span class="gm-pill ${pill[o.state][0]}">${pill[o.state][1]}</span></div></li>`).join('')}</ul>` : ''}
     </div></main>`;
   }

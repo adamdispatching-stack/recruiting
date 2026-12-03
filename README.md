@@ -187,7 +187,14 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
   and the leaderboard staying on the right. Weekly duel and Reward shop are in the side menu.
 - **Badge pictures.** A badge can have its own five pictures, `public/img/badges/<badge id>-<level 1 to 5>.webp`. Make them
   from a generated picture on a plain dark background with `python tools/badge-art.py <picture> <badge id> <level>`
-  (needs Pillow), then add the badge id to `ART` in `public/train.js`. A tap on the picture shows all five levels.
+  (needs Pillow; a 4th number such as `9` closes a thin gap in the rim when the inside comes out see-through), then add
+  the badge id to `ART` in `public/train.js`. A tap on the picture shows all five levels. All 16 badges have pictures.
+  The 8 rare badges have one picture each, `rare-<id>.webp` (`RARE_ART`), cut the same way.
+- **Drawn pictures.** `public/img/art` holds the other pictures, cut with the same tool: the ten level emblems
+  (`level-1` to `level-10`), the seven parts of the day (`part-*`), the coin, the flame, the three medals, the trophy, the
+  duel swords and the shop pictures. A reward gets its picture from the words in its name (`rewardPic` in
+  `public/train.js`: lunch, coffee, day off, headphones, bonus; a gift card otherwise). Some pictures are stored but not
+  shown yet (app icon, bot face, chest, the empty screens and the moments).
 - **Moments** (checks: `test/wow.js`):
   - **Level up.** The first time the profile opens on a new level, a full screen says so (kept per browser).
   - **Your month.** In the first 10 days of a month the profile offers last month as a few tap-through screens
