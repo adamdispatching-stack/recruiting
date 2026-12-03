@@ -143,9 +143,10 @@
       <div class="gm-seg" role="tablist" aria-label="Sections">${[['today', 'Today'], ['progress', 'Progress'], ['badges', 'Badges'], ['more', 'Activity']].map(([k, t]) => `<button type="button" role="tab" data-act="gmTab" data-tab="${k}" aria-selected="${homeTab === k}">${t}</button>`).join('')}</div>
       <div class="gm-pane" data-pane="today">
       ${r.self ? '<p class="gm-live" id="gmLive" hidden></p>' : ''}
-      ${r.story ? `<a class="gm-duel gm-storyc" href="#/story"><i>▶</i><span><b>Your ${esc(monthName(r.story.month))} is ready</b><small>Your month in a few screens</small></span></a>` : ''}
+      ${r.self && !r.xp.total && !d.done ? `<section class="gm-card gm-welcome">${pic('moment-welcome', 92)}<div><b>Welcome, ${esc(firstName(r.person.name))}</b><p>Your first training takes about 25 minutes: seven short parts, up to 100 XP. Do it every working day and your level, badges and rewards grow from there.</p></div></section>` : ''}
+      ${r.story ? `<a class="gm-duel gm-storyc art" href="#/story"><i>${pic('moment-month', 46)}</i><span><b>Your ${esc(monthName(r.story.month))} is ready</b><small>Your month in a few screens</small></span></a>` : ''}
       ${today}
-      ${duel && duel.duel ? `<a class="gm-duel${duel.duel.mine ? '' : ' todo'}" href="#/duel"><i>VS</i><span><b>This week's duel with ${esc(firstName(duel.duel.with.name))}</b><small>${duelLine(duel)}</small></span></a>` : ''}
+      ${duel && duel.duel ? `<a class="gm-duel${duel.duel.mine ? '' : ' todo'}" href="#/duel"><i class="sw">VS</i><span><b>This week's duel with ${esc(firstName(duel.duel.with.name))}</b><small>${duelLine(duel)}</small></span></a>` : ''}
       ${r.skillWeek ? `<section class="gm-focusw"><div class="tt"><b>This week's focus: ${esc(r.skillWeek.name)}</b><span>+${r.skillWeek.xp} XP</span></div>
         <div class="gm-fbars"><div><span>Last 30 days</span><i><u data-w="${r.skillWeek.before}"></u></i><b>${r.skillWeek.before}%</b></div><div><span>This week</span><i><u class="now" data-w="${r.skillWeek.now ?? 0}"></u></i><b>${r.skillWeek.now === null ? '–' : r.skillWeek.now + '%'}</b></div></div>
         <p>Reach ${r.skillWeek.goal}% in at least ${r.skillWeek.needDays} trainings this week (${r.skillWeek.days} done so far). ${esc(r.skillWeek.tip)}</p></section>` : ''}
@@ -172,6 +173,7 @@
         ${r.focus.goal ? `<div class="n"><span><b>Goal</b>${esc(r.focus.goal)}</span></div>` : ''}${r.focus.improve.map((x) => `<div class="n"><span><b>Work on</b>${esc(x)}</span></div>`).join('')}${r.focus.tip ? `<div class="n"><span><b>Tip</b>${esc(r.focus.tip)}</span></div>` : ''}</div>` : ''}
       </div>
       <div class="gm-pane" data-pane="more">
+      ${!(r.kudos && r.kudos.recent.length) && !(r.voices && r.voices.length) && !r.notes.length ? `<div class="gm-card gm-nothing">${pic('empty-no-activity', 120)}<b>Nothing here yet</b><p>Thanks from teammates, your recordings and your notebook pages show up here.</p></div>` : ''}
       ${r.kudos && r.kudos.recent.length ? `<h2>Recognition <small>named by teammates ${r.kudos.count} time${r.kudos.count === 1 ? '' : 's'}</small></h2><ul class="gm-kudos">${r.kudos.recent.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))}</span></li>`).join('')}</ul>` : ''}
       ${r.voices && r.voices.length ? `<h2>Recordings <small>the audio note, and what to improve</small></h2><ul class="gm-voices">${r.voices.map((v) => `<li><span>${esc(dayText(v.day))}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : ''}
       <h2>Knowledge base <small>built by the team</small></h2>
@@ -192,7 +194,7 @@
       <div class="gm-pane" data-pane="progress">
       ${r.history.some((h) => h.done) ? `<h2>Past trainings</h2><ul class="gm-hist">${r.history.filter((h) => h.done).map((h) => `<li><button type="button" data-act="gmDay" data-day="${h.day}"><span>${esc(dayText(h.day))}</span><span class="sc${h.score >= 80 ? '' : h.score >= 60 ? ' mid' : ' low'}">${h.score}</span><span aria-hidden="true">›</span></button></li>`).join('')}</ul>` : ''}
       <h2>Levels</h2>
-      <ol class="gm-lvls">${r.levels.map((l) => `<li class="art ${l.n < L.n ? 'got' : l.n === L.n ? 'now' : ''}">${lvlPic(l.n, 56)}<b>${l.n}. ${esc(l.name)}</b>${num(l.at)} XP</li>`).join('')}</ol>
+      ${L.next ? `<div class="gm-nextlv">${pic('moment-levelup', 64)}<div><b>${num(L.next - r.xp.total)} XP to ${esc(L.nextName)}</b><small>Level ${L.n + 1} starts at ${num(L.next)} XP. You have ${num(r.xp.total)}.</small></div></div>` : ''}<ol class="gm-lvls">${r.levels.map((l) => `<li class="art ${l.n < L.n ? 'got' : l.n === L.n ? 'now' : ''}">${lvlPic(l.n, 56)}<b>${l.n}. ${esc(l.name)}</b>${num(l.at)} XP</li>`).join('')}</ol>
       </div>
       <input type="file" id="gmfile" accept="image/*" hidden>
     </div></main>`;
@@ -229,7 +231,7 @@
       ${badgeGroups(r)}
       </div><div class="gm-pane" data-pane="more">
       <h2>Knowledge ${fn} wrote <small>${r.kb.approved} approved</small></h2>
-      ${r.kb.entries.length ? `<ul class="gm-know">${r.kb.entries.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b></div><p>${esc(x.answer)}</p></li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">No approved entry yet.</p>'}
+      ${r.kb.entries.length ? `<ul class="gm-know">${r.kb.entries.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b></div><p>${esc(x.answer)}</p></li>`).join('')}</ul>` : `<div class="gm-card gm-nothing">${pic('empty-knowledge', 110)}<b>No approved entry yet</b></div>`}
       </div>
     </div></main>`;
     fill();
@@ -257,7 +259,7 @@
     const live = App.drawing(); const r = await api('/api/train/duel'); if (!live()) return; document.title = 'Weekly duel · FleetHire'; const d = r.duel; const fn = d ? esc(firstName(d.with.name)) : '';
     view.innerHTML = header('duel') + `<main><div class="gm gm-run">
       <a class="back" href="#/me">← My profile</a>
-      <section class="gm-part gm-vsb"><p class="gm-kick">Weekly duel<span>+${r.xp} XP</span></p>${d ? `<div class="vs" aria-hidden="true"><span>${esc(initials(S.me.name || 'You'))}</span><i>VS</i><span>${esc(initials(d.with.name))}</span></div>` : ''}<h1>${d ? `You and ${esc(d.with.name)}` : 'No duel this week'}</h1>
+      <section class="gm-part gm-vsb"><p class="gm-kick">Weekly duel<span>+${r.xp} XP</span></p>${d ? `<div class="vs" aria-hidden="true"><span>${esc(initials(S.me.name || 'You'))}</span><i class="${d.theirs ? 'both' : d.mine ? 'wait' : ''}">VS</i><span>${esc(initials(d.with.name))}</span></div>` : ''}<h1>${d ? `You and ${esc(d.with.name)}` : 'No duel this week'}</h1>
         <p class="gm-tip" style="margin:0">${d ? 'The same case for both of you. You see the other answer after you send yours. Nobody is ranked: the point is to see how someone else thinks.' : 'Pairs are made on Monday. This week the number of dispatchers was odd, or your account is new. You are first in line next Monday.'}</p></section>
       ${d ? `<h2>${esc(d.title)}</h2><section class="gm-part"><p class="gm-ask">${esc(d.situation)}</p>
         ${d.mine && d.theirs ? duelBody(d) + `<a class="gm-go alt" style="margin-top:12px" href="#/me?user=${d.with.id}">Say thanks to ${fn}<small>on the profile</small></a>`
@@ -578,7 +580,7 @@
     if (!D.done) return `<section class="gm-part gm-end"><div class="gm-wait" style="padding:14px 0 6px"><i>${svg('flag', 28)}</i>Every part is in.</div><button type="button" class="gm-next" data-act="gmFinish">Finish and see my score</button></section>`;
     const f = U.fin || { score: D.score, feedback: D.feedback, fresh: [] };
     return `<section class="gm-part gm-end"><div class="big">${ring(140, 8, f.score)}<b id="gmscore">${f.party ? 0 : f.score}</b><small>of 100</small></div><h1>${verdict(f.score)}</h1>
-      <div class="pills">${f.xpToday ? `<span>${svg('bolt', 15)}+${f.xpToday} XP today</span>` : ''}${f.streak ? `<span class="fire">${svg('flame', 15)}${f.streak.current} day${f.streak.current === 1 ? '' : 's'} in a row</span>` : ''}</div>
+      <div class="pills">${f.xpToday ? `<span class="art">${pic('coin-stack', 26)}+${f.xpToday} XP today</span>` : ''}${f.streak ? `<span class="fire art">${pic('streak-flame', 24)}${f.streak.current} day${f.streak.current === 1 ? '' : 's'} in a row</span>` : ''}</div>
       ${f.levelUp ? `<div class="gm-up art">${lvlPic(f.level.n, 60)}<div><small>New level reached</small><b>Level ${f.level.n} · ${esc(f.level.name)}</b></div></div>` : ''}
       ${f.fresh && f.fresh.length ? `<ul class="gm-new">${f.fresh.map((b) => `<li><i>${svg(b.icon, 22)}</i><span>New badge: ${esc(b.name)}<small>${esc(b.levelName)} · ${num(b.have)} ${esc(b.unit)}</small></span></li>`).join('')}</ul>` : ''}
       ${fbHtml(f.feedback)}
@@ -656,7 +658,7 @@
       ${off.people.length ? `<details class="gm-off"><summary>Switched off: ${off.people.length} <small>not dispatchers, or no longer with us</small></summary><ul>${off.people.map((p) => `<li><span>${esc(p.name)}${p.fromBot ? ' <small class="mut">· the bot made this account</small>' : ''}</span><button type="button" class="btn sm" data-act="gmDispOn" data-id="${p.id}" data-name="${esc(p.name)}">Dispatcher again</button></li>`).join('')}</ul></details>` : ''}
       <h2>Set-up <small>accounts, reminders, the weekly digest</small></h2>
       <form id="gmSetup" class="gm-setup">
-        <div class="blk"><b>Dispatchers make their own account</b>
+        <div class="blk gm-botblk">${pic('bot-avatar', 56)}<b>Dispatchers make their own account</b>
           ${setup.link ? `<p>Send this link to a dispatcher. The bot asks the name and the email, makes the account and sends the password in the private chat.</p>
             <div class="lnk"><input type="text" readonly value="${esc(setup.link)}" id="gmJoinLink" aria-label="Invitation link"><button type="button" class="btn sm primary" data-act="gmCopyLink">Copy</button><button type="button" class="btn sm plain" data-act="gmNewLink" title="The old link stops working">New link</button></div>`
           : `<p>${setup.botOn ? 'The bot is starting. Open this page again in a minute for the link.' : 'The Telegram bot is not running here, so there is no link. Use Add a dispatcher above.'}</p>`}</div>
@@ -762,7 +764,7 @@
         ${notesHtml(x.notes)}<button type="button" class="linkbtn gm-cmb" data-act="knNote" data-id="${x.id}">${x.notes.length ? 'Add a comment' : 'I do it differently: comment'}</button></li>`).join('')}</ul>
       <p class="gm-tip" style="margin:8px 0 0">Approve only what you would tell a new dispatcher yourself. If it is wrong or half right, leave it: an admin reads everything that waits.</p>` : ''}
       <h2>Your entries <small><a href="#/kb">Read the whole knowledge base</a></small></h2>
-      ${k.mine.length ? `<ul class="gm-know">${k.mine.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.state === 'use' ? 'ok' : x.state === 'wait' ? 'warn' : ''}">${x.state === 'use' ? 'Approved' : x.state === 'wait' ? `Waiting · ${x.votes} of ${k.need}` : 'Turned off'}</span></div><p>${esc(x.answer)}</p>${x.state === 'wait' ? notesHtml(x.notes) + `<div class="gm-vt"><span>${x.notes.length ? 'Teammates commented. You can improve the answer.' : ''}</span><button type="button" class="btn sm plain" data-act="knEdit" data-id="${x.id}">Improve the answer</button></div>` : ''}</li>`).join('')}</ul>` : '<p class="gm-card gm-tip" style="margin:0">Nothing yet. Answer the question above: that is your first entry.</p>'}
+      ${k.mine.length ? `<ul class="gm-know">${k.mine.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.state === 'use' ? 'ok' : x.state === 'wait' ? 'warn' : ''}">${x.state === 'use' ? 'Approved' : x.state === 'wait' ? `Waiting · ${x.votes} of ${k.need}` : 'Turned off'}</span></div><p>${esc(x.answer)}</p>${x.state === 'wait' ? notesHtml(x.notes) + `<div class="gm-vt"><span>${x.notes.length ? 'Teammates commented. You can improve the answer.' : ''}</span><button type="button" class="btn sm plain" data-act="knEdit" data-id="${x.id}">Improve the answer</button></div>` : ''}</li>`).join('')}</ul>` : `<div class="gm-card gm-nothing">${pic('empty-knowledge', 120)}<b>Nothing yet</b><p>Answer the question above: that is your first entry.</p></div>`}
     </div></main>`;
   }
   document.addEventListener('input', (e) => { const m = { 'kn-answer': 'answer', 'kn-q': 'q', 'kn-a': 'a' }[e.target.id]; if (m) KD[m] = e.target.value; });
@@ -838,6 +840,8 @@
   function levelCheck(r) {
     const k = 'gmLvl' + r.person.id; let was = 0; try { was = +localStorage.getItem(k) || 0; localStorage.setItem(k, String(r.level.n)); } catch (e) { was = 0; }
     if (was && r.level.n > was) celebrate({ kicker: 'Level up', big: String(r.level.n), img: `/img/art/level-${Math.max(1, Math.min(10, r.level.n))}.webp`, title: r.level.name, sub: r.level.next ? `${num(r.level.next - r.xp.total)} XP to ${r.level.nextName}.` : 'The top level. Nobody is above you.' });
+    const kb = 'gmBest' + r.person.id, cur = r.streak ? r.streak.current : 0; let had = 0; try { had = +localStorage.getItem(kb) || 0; if (r.streak) localStorage.setItem(kb, String(Math.max(had, r.streak.best))); } catch (e) { had = 0; }
+    if (had && cur >= 3 && cur > had) celebrate({ kicker: 'New record', big: String(cur), img: '/img/art/moment-streak-record.webp', title: `${cur} days in a row`, sub: 'Your longest streak so far. Come back tomorrow to make it longer.' });
     for (const s of (r.secrets ? r.secrets.earned : [])) if (s.fresh) celebrate({ kicker: 'Rare badge found', big: '◆', img: RARE_ART.has(s.id) ? `/img/badges/rare-${s.id}.webp` : '', title: s.name, sub: `${s.what}. ${s.holders} of ${r.secrets.team} dispatchers have it. +${r.secrets.xp} XP.` });
   }
   function secretsHtml(s, mine) {

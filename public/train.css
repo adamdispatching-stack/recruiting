@@ -804,3 +804,15 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 @media (max-width:380px){ .gm-emb{width:52px;height:52px} .gm-donepic{width:60px;height:60px} }
 .gm-lvls li.art{width:auto;height:auto} .gm-parts li.art{width:auto;height:auto} .gm-rare li.art,.gm-up.art{height:auto}
 .gm-pod .av{margin-bottom:12px} .gm-pod .p1 .av{margin-bottom:14px}
+
+/* ---------- the rest of the drawn pictures ---------- */
+.gm-end .pills span.art{display:inline-flex;align-items:center;gap:6px} .gm-end .pills span.art img{width:24px;height:24px;margin:-4px 0}
+.gm-shopc i::after{width:42px;height:42px;background-image:url(/img/art/chest-reward.webp)} .gm-shopc i{background:none}
+.gm-storyc.art i{background:none;box-shadow:none;border:0;width:46px;height:46px;font-size:0} .gm-storyc.art i img{display:block;width:46px;height:46px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
+.gm-welcome{display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:16px} .gm-welcome img{flex:none;width:92px;height:92px} .gm-welcome b{display:block;font-size:17px} .gm-welcome p{margin:4px 0 0;color:var(--mut);font-size:13.5px;line-height:1.45}
+.gm-nextlv{display:flex;align-items:center;gap:14px;margin:0 0 10px;padding:14px 16px;border-radius:16px;background:linear-gradient(160deg,#17493A,#0F2A22);color:#fff} .gm-nextlv img{flex:none;width:64px;height:64px;filter:drop-shadow(0 0 14px rgba(47,191,138,.5))}
+.gm-nextlv b{display:block;font-size:17px;color:#F6CB4A} .gm-nextlv small{display:block;margin-top:2px;font-size:12.5px;color:rgba(255,255,255,.75)}
+.gm-vsb .vs i.wait{background-image:url(/img/art/duel-draw.webp)} .gm-vsb .vs i.both{background-image:url(/img/art/duel-win.webp)}
+.gm-botblk{position:relative;padding-right:76px} .gm-botblk > img{position:absolute;top:10px;right:10px;width:56px;height:56px}
+@media (max-width:380px){ .gm-welcome img{width:70px;height:70px} }
+.gm-duel i.sw{font-size:0;background:url(/img/art/duel-swords.webp) center/contain no-repeat;box-shadow:none;border-radius:0}

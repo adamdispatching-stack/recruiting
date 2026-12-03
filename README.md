@@ -193,8 +193,7 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
 - **Drawn pictures.** `public/img/art` holds the other pictures, cut with the same tool: the ten level emblems
   (`level-1` to `level-10`), the seven parts of the day (`part-*`), the coin, the flame, the three medals, the trophy, the
   duel swords and the shop pictures. A reward gets its picture from the words in its name (`rewardPic` in
-  `public/train.js`: lunch, coffee, day off, headphones, bonus; a gift card otherwise). Some pictures are stored but not
-  shown yet (app icon, bot face, chest, the empty screens and the moments).
+  `public/train.js`: lunch, coffee, day off, headphones, bonus; a gift card otherwise). The home-screen icon (`public/img/app-*.png`) is made from `app-icon.png`.
 - **Moments** (checks: `test/wow.js`):
   - **Level up.** The first time the profile opens on a new level, a full screen says so (kept per browser).
   - **Your month.** In the first 10 days of a month the profile offers last month as a few tap-through screens
