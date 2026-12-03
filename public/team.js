@@ -236,7 +236,8 @@
     document.title = `${p.name} · FleetHire`;
     const fig = (v, l, hint) => `<div${hint ? ` title="${esc(hint)}"` : ''}><dd>${v}</dd><dt>${l}</dt></div>`;
     view.innerHTML = header('team') + `<main>
-      ${admin ? '<a class="back" href="#/team">← Team</a>' : ''}
+      ${admin ? `<a class="back" href="${p.role === 'dispatcher' ? '#/training' : '#/team'}">← ${p.role === 'dispatcher' ? 'Dispatcher training' : 'Team'}</a>` : ''}
+      ${admin && !self && p.role === 'dispatcher' ? ((id, on) => `<nav class="teamtabs ptabs" aria-label="This dispatcher"><a href="#/me?user=${id}" class="${on === 'train' ? 'on' : ''}" ${on === 'train' ? 'aria-current="page"' : ''}>Training</a><a href="#/team/${id}" class="${on === 'work' ? 'on' : ''}" ${on === 'work' ? 'aria-current="page"' : ''}>Activity and access</a></nav>`)(p.id, 'work') : ''}
       <section class="dhead"><div class="top"><div class="who"><h2>${esc(p.name)}</h2>
           <div class="sub">${noLogin ? 'No email yet' : esc(p.email)}, ${ROLE_NAME[p.role] || 'recruiter'}${p.active ? '' : ', no access'}</div>
           <div class="contact">${p.active ? presenceHtml(p, r.now) : ''}</div></div>

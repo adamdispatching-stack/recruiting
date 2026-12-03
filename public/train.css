@@ -766,3 +766,6 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-accsum{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px} .gm-accsum small{color:var(--mut);font-size:12.5px}
 .gm-team td .gm-acc{flex-direction:row;white-space:nowrap}
 .sheet table.gm-team{table-layout:auto}
+
+.gm .ptabs{margin:0 0 14px}
+.ptabs a{white-space:nowrap}
