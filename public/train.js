@@ -509,12 +509,12 @@
   async function viewTeam() {
     const live = App.drawing(); const [r, rules] = await Promise.all([api('/api/train/team'), api('/api/train/rules')]); if (!live()) return;
     document.title = 'Dispatcher training · FleetHire'; const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
-    view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<a class="btn" href="#/daily">Try it yourself</a>')}
-      <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th></tr></thead><tbody>
+    view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
+      <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th><th></th></tr></thead><tbody>
       ${r.people.map((p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<a href="#/me?user=${p.id}">${esc(p.name)}</a></span></th>
         <td>${p.level.n} · ${esc(p.level.name)}</td><td class="n">${num(p.xp)}</td><td class="n">${p.streak}<span class="mut"> (best ${p.best})</span></td>
         <td>${p.today.done ? `<span class="gm-pill ok">Done · ${p.today.score}</span>` : p.today.parts ? `<span class="gm-pill warn">${p.today.parts} of 7</span>` : '<span class="gm-pill">Not started</span>'}</td>
-        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td></tr>`).join('') || '<tr><td colspan="9" class="hint">No dispatchers yet. Add one under Team, with the role Dispatcher.</td></tr>'}
+        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td><a class="btn sm" href="#/me?user=${p.id}">Open profile</a></td></tr>`).join('') || '<tr><td colspan="10" class="hint">No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.</td></tr>'}
       </tbody></table></div><div class="gm" style="max-width:none"><h2>Today's recordings <small>what each dispatcher said</small></h2>
       ${r.stt ? '' : '<p class="gm-tip">Speech to text is not set up, so there is no text or summary yet: add OPENAI_API_KEY on Railway.</p>'}
       ${said.length ? `<ul class="gm-voices">${said.map(([p, v]) => `<li><span>${esc(p.name)}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span><audio controls preload="none" src="/api/train/voice/${v.id}"></audio>${saidHtml(v)}</li>`).join('')}</ul>` : '<p class="gm-tip">No recordings yet today.</p>'}
@@ -523,6 +523,16 @@
       <ul class="gm-rules">${rules.cases.map((c) => `<li class="${c.approved ? 'ok' : ''}"><div><b>${esc(c.title)}</b><p>${esc(c.rule)}</p><span>${c.approved ? `Approved${c.by ? ' by ' + esc(c.by) : ''}: used in the training` : 'Not approved: not used in the training'}</span></div>
         <button type="button" class="btn ${c.approved ? 'plain' : 'primary'}" data-act="gmRule" data-id="${c.id}" data-on="${c.approved ? 0 : 1}">${c.approved ? 'Remove approval' : 'Approve'}</button></li>`).join('')}</ul></div></main>`;
   }
+  // a dispatcher's account: name, email and a password the admin hands over
+  App.on('gmAddDisp', () => App.dialog(`<form id="gmDisp" class="dform"><h2>Add a dispatcher</h2>
+      <label class="fld">Name<input name="name" type="text" required maxlength="80" autocomplete="off"></label>
+      <label class="fld">Email (they sign in with it)<input name="email" type="email" required autocomplete="off"></label>
+      <label class="fld">Password<input name="password" type="text" minlength="10" required autocomplete="off" placeholder="At least 10 characters"></label>
+      <p class="hint">Give the email and the password to the dispatcher yourself. They open this website on the phone, sign in, and land on their profile with the daily training. They can change the password after signing in.</p>
+      <p class="err" id="gmDispErr" role="alert"></p><div class="drow"><button class="btn primary">Create account</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`, (d) => {
+    d.querySelector('#gmDisp').onsubmit = async (e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.role = 'dispatcher';
+      try { await api('/api/users', { method: 'POST', body: b }); d.close(); toast(b.name + ' can now sign in'); App.go('#/training'); App.render && App.render(); } catch (err) { d.querySelector('#gmDispErr').textContent = err.message; } };
+  }));
   App.on('gmRule', async (b) => { const on = b.dataset.on === '1'; await api('/api/train/rules', { method: 'POST', body: { id: b.dataset.id, approved: on } }); toast(on ? 'Approved. Dispatchers can get this case now.' : 'Approval removed'); App.go('#/training'); });
   document.addEventListener('click', (e) => { const r = e.target.closest('table.gm-team tr[data-u]'); if (r && !e.target.closest('a')) App.go('#/me?user=' + r.dataset.u); });
 
