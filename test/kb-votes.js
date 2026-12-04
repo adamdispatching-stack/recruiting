@@ -55,5 +55,28 @@ const u = Date.now().toString().slice(-5);
   ok(!(await q(`SELECT active FROM tg_knowledge WHERE id = $1`, [e2])).rows[0].active, 'the approval of a dispatcher whose access was removed does not count');
   await q(`UPDATE users SET active = true WHERE id = $1`, [cy.id]); await A('/api/train/setup', { method: 'POST', body: { kbVotes: 2 } });
   ok((await q(`SELECT active FROM tg_knowledge WHERE id = $1`, [e2])).rows[0].active, 'the admin lowers the number to 2: the entry that already has 2 is approved');
+
+  // a comment can be voted the right answer: one vote per dispatcher per entry, and the first to reach the number wins
+  const oldAnswer = 'Tell the driver to wait at the gate until the shipper calls him in, and do not call the shipper yourself.';
+  r = await ann.s('/api/train/kb', { method: 'POST', body: { question: 'The driver is at the shipper two hours early and they will not load him. What do I do?', answer: oldAnswer } });
+  const e3 = r.body.id; ok(e3, 'an entry with a weak answer');
+  const better = 'Call the shipper and ask if they can work him in early; if not, tell the broker the truck is there early so the clock for detention starts from the appointment time.';
+  await ben.s(`/api/train/kb/${e3}/comment`, { method: 'POST', body: { text: better } });
+  await dee.s(`/api/train/kb/${e3}/comment`, { method: 'POST', body: { text: 'Yes, same as me.' } });
+  r = await cy.s('/api/train/kb'); let notes = r.body.review.find((x) => x.id === e3).notes;
+  const full = notes.find((c) => c.text === better), short = notes.find((c) => c.text === 'Yes, same as me.');
+  ok(full.answer === true && full.votes === 0 && short.answer === false, 'a full comment can be voted the answer, a short remark cannot');
+  const cvote = (who, id, on) => who.s(`/api/train/kb/comments/${id}/vote`, { method: 'POST', body: on === false ? { on: false } : {} });
+  ok((await cvote(ben, full.id)).status === 400 && (await cvote(cy, short.id)).status === 400 && (await cvote({ s: A }, full.id)).status === 403, 'not your own comment, not a short remark, and only dispatchers vote');
+  await vote(cy, e3); r = await cvote(cy, full.id);
+  const ev = +(await q(`SELECT count(*)::int n FROM kb_votes WHERE entry_id = $1`, [e3])).rows[0].n;
+  ok(r.body.votes === 1 && r.body.need === 2 && !r.body.approved && ev === 0, 'choosing the comment moves the vote from the answer to the comment');
+  r = await cvote(cy, full.id, false); ok(r.body.votes === 0, 'and it can be taken back');
+  await cvote(cy, full.id); r = await cvote(dee, full.id);
+  const k3 = (await q(`SELECT active, review, answer, approved_by, variants FROM tg_knowledge WHERE id = $1`, [e3])).rows[0];
+  ok(r.body.approved === true && k3.active && !k3.review && k3.answer === better && /with the answer by Ben Vote/.test(k3.approved_by), 'with 2 votes the comment becomes the answer and the entry is in use');
+  ok(k3.variants.some((v) => v.answer === oldAnswer), 'the old answer is kept as another way the team said it');
+  ok((await q(`SELECT xp FROM train_xp WHERE user_id = $1 AND kind = 'kb' AND ref = $2`, [ben.id, `okc:${e3}`])).rows.length === 1, 'the comment\'s writer gets the approval XP');
+  ok((await cvote(ann, full.id)).status === 409 && (await vote(ben, e3)).status === 409, 'a decided entry takes no more votes');
   await db.pool.end();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -774,6 +774,9 @@ async function migrate() {
     CREATE OR REPLACE VIEW train_named AS SELECT from_id, to_id, day, text, at, 'day'::text kind FROM train_kudos UNION ALL SELECT from_id, to_id, day, text, at, 'thanks'::text FROM train_thanks;
     CREATE TABLE IF NOT EXISTS kb_comments (id SERIAL PRIMARY KEY, entry_id INT NOT NULL REFERENCES tg_knowledge(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE INDEX IF NOT EXISTS kb_comments_entry ON kb_comments(entry_id, id);
+    -- dispatchers back a comment as the better answer: one vote per dispatcher per entry (the entry itself or one comment)
+    CREATE TABLE IF NOT EXISTS kb_comment_votes (comment_id INT NOT NULL REFERENCES kb_comments(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (comment_id, user_id));
     CREATE TABLE IF NOT EXISTS train_duels (id SERIAL PRIMARY KEY, week DATE NOT NULL, a_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, b_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, case_id TEXT NOT NULL,
       a_text TEXT, b_text TEXT, a_at TIMESTAMPTZ, b_at TIMESTAMPTZ, at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (week, a_id), UNIQUE (week, b_id));
     -- the duel is judged by the AI: who won ('a', 'b' or 'draw'), why, and a mark and a tip for each answer

@@ -827,3 +827,5 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-verdict .how{margin-top:10px;padding-top:10px;border-top:1px solid rgba(14,31,26,.1)} .gm-verdict .how b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut)}
 .gm-judge{display:flex;align-items:center;gap:12px;margin:0 0 12px} .gm-judge img{flex:none} .gm-judge span b{display:block}
 @media (max-width:420px){ .gm-verdict{flex-direction:column;gap:8px} .gm-verdict > img{width:52px;height:52px} }
+
+.gm-cmv{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}

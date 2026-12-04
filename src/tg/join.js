@@ -1,7 +1,8 @@
 // A dispatcher makes his own website account by talking to the bot, in a private chat, the way job applicants
 // register. The door is the invitation link from the Dispatcher training page: t.me/<bot>?start=team_<code>.
-// Only that link opens the questions, and an admin can replace it (the old one stops working), so a stranger who
-// writes to the bot gets nothing. The bot asks the name and the email, makes the account (or gives a login to the
+// Only that link opens the questions, so a stranger who writes to the bot gets nothing. The link stays the same for
+// good (a link already shared keeps working), and the bot knows a dispatcher it already met in the driver groups by
+// his Telegram profile: he is let in even from an old link, and not asked his name again. The bot asks the name and the email, makes the account (or gives a login to the
 // account the bot had already made for him from the driver groups) and sends the address, email and password.
 const db = require('../db');
 const { q } = db;
@@ -9,14 +10,17 @@ const bot = () => require('./bot');
 const { noLogin } = require('./accounts');
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const site = () => (process.env.PUBLIC_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '')).replace(/\/+$/, '');
-const START = /^\s*\/start(?:@\w+)?\s+team_([A-Za-z0-9_-]{6,60})\s*$/;
+const START = /^\s*\/start(?:@\w+)?\s+team(?:_([A-Za-z0-9_-]{1,60}))?\s*$/;
 const EMAIL = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,24}$/i;
 const DAILY = 30; // new accounts a day, a brake
 const code = () => String((db.settings.train || {}).joinCode || '');
+// every code the link ever had: an older link still works
+const codes = () => [code(), ...((db.settings.train || {}).joinOld || [])].filter(Boolean);
 // the invitation link (a code is made the first time it is asked for)
 async function link({ fresh = false } = {}) {
   let c = code();
-  if (!c || fresh) { c = db.token().replace(/[^A-Za-z0-9]/g, '').slice(0, 20); await db.saveSetting('train', { ...(db.settings.train || {}), joinCode: c }); }
+  if (!c || fresh) { const old = c; c = db.token().replace(/[^A-Za-z0-9]/g, '').slice(0, 20); const cur = db.settings.train || {};
+    await db.saveSetting('train', { ...cur, joinCode: c, joinOld: [...new Set([...(cur.joinOld || []), ...(old ? [old] : [])])].slice(-20) }); }
   const me = bot().state.me;
   return { code: c, bot: me ? me.username : null, link: me ? `https://t.me/${me.username}?start=team_${c}` : null };
 }
@@ -28,7 +32,12 @@ const userOf = async (person) => (person && person.user_id ? (await q(`SELECT id
 async function begin(m, person) {
   const tgId = m.from.id, chatId = m.chat.id; const u = await userOf(person);
   if (u && !u.active) return say(chatId, 'Your account is switched off. Ask your manager.');
-  if (u && !noLogin(u.email)) return say(chatId, `You already have an account: <b>${esc(u.email)}</b>.\n${site() ? 'Open ' + site() + ' and sign in. ' : ''}Forgot the password? Ask your manager to set a new one.`);
+  if (u && !noLogin(u.email)) return say(chatId, `Hi ${esc(String(u.name || '').split(' ')[0] || 'there')}! You already have an account: <b>${esc(u.email)}</b>.\n${site() ? 'Open ' + site() + ' and sign in. ' : ''}Forgot the password? Ask your manager to set a new one.`);
+  // a dispatcher the bot already knows from the driver groups: his name is known, only the email is asked
+  if (u && u.role === 'dispatcher' && u.name) {
+    await q(`INSERT INTO train_join (tg_id, chat_id, step, data) VALUES ($1, $2, 'email', $3::jsonb) ON CONFLICT (tg_id) DO UPDATE SET chat_id = $2, step = 'email', data = $3::jsonb, updated_at = now()`, [tgId, chatId, JSON.stringify({ name: u.name })]);
+    return say(chatId, `Hello <b>${esc(u.name)}</b>! I know you from the driver groups. Let us make your login for the website.\n\nYour <b>email</b>? You will sign in with it.\n\n(Not ${esc(u.name)}? Send /cancel and tell your manager.)`);
+  }
   await q(`INSERT INTO train_join (tg_id, chat_id, step, data) VALUES ($1, $2, 'name', '{}'::jsonb) ON CONFLICT (tg_id) DO UPDATE SET chat_id = $2, step = 'name', data = '{}'::jsonb, updated_at = now()`, [tgId, chatId]);
   return say(chatId, 'Hello! Let us make your dispatcher account for the website. Two quick questions.\n\nWhat is your <b>full name</b>?');
 }
@@ -61,7 +70,9 @@ async function privateMessage(m, person) {
   if (!m.from || !m.text) return false;
   const st = START.exec(m.text);
   if (st) {
-    if (!code() || st[1] !== code()) { await say(m.chat.id, 'This invitation link no longer works. Ask your manager for the new one.'); return true; }
+    // the right code, or someone the bot knows from the driver groups by his Telegram profile
+    const known = person && (person.user_id || person.role === 'staff');
+    if (!known && !(st[1] && codes().includes(st[1]))) { await say(m.chat.id, 'This link is not complete. Ask your manager for the dispatcher link and open it again.'); return true; }
     await begin(m, person); return true;
   }
   const r = await row(m.from.id);

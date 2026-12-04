@@ -664,7 +664,7 @@
       <form id="gmSetup" class="gm-setup">
         <div class="blk gm-botblk">${pic('bot-avatar', 56)}<b>Dispatchers make their own account</b>
           ${setup.link ? `<p>Send this link to a dispatcher. The bot asks the name and the email, makes the account and sends the password in the private chat.</p>
-            <div class="lnk"><input type="text" readonly value="${esc(setup.link)}" id="gmJoinLink" aria-label="Invitation link"><button type="button" class="btn sm primary" data-act="gmCopyLink">Copy</button><button type="button" class="btn sm plain" data-act="gmNewLink" title="The old link stops working">New link</button></div>`
+            <div class="lnk"><input type="text" readonly value="${esc(setup.link)}" id="gmJoinLink" aria-label="Invitation link"><button type="button" class="btn sm primary" data-act="gmCopyLink">Copy</button></div>`
           : `<p>${setup.botOn ? 'The bot is starting. Open this page again in a minute for the link.' : 'The Telegram bot is not running here, so there is no link. Use Add a dispatcher above.'}</p>`}</div>
         <div class="blk"><b>Reminders</b><label class="chk"><input type="checkbox" name="remind" ${setup.remind ? 'checked' : ''}> The bot reminds a dispatcher who has not finished today's training (working days only)</label>
           <div class="gm-tm">${[0, 1].map((i) => `<label>${i ? 'and at' : 'At'} <input type="time" name="t${i}" value="${esc(setup.remindAt[i] || '')}"></label>`).join('')}<span>team time</span></div></div>
@@ -723,7 +723,6 @@
     try { await api('/api/train/setup', { method: 'POST', body: { remind: f.remind.checked, digest: f.digest.checked, remindAt: [f.t0.value, f.t1.value].filter(Boolean), kbVotes: +f.kbVotes.value } }); toast('Saved'); App.render(); } catch (err) { toast(err.message, true); }
   });
   App.on('gmCopyLink', async () => { const i = document.getElementById('gmJoinLink'); if (!i) return; try { await navigator.clipboard.writeText(i.value); toast('Link copied'); } catch (e) { i.select(); toast('Select the link and copy it', true); } });
-  App.on('gmNewLink', async () => { if (!window.confirm('Make a new invitation link? The old one stops working.')) return; await api('/api/train/setup', { method: 'POST', body: { newLink: true } }); toast('New link made'); App.render(); });
   App.on('gmDigest', async () => { const r = await api('/api/train/digest'); const d = document.createElement('div'); d.innerHTML = String(r.html || 'Nothing to show yet.').replace(/\n/g, '<br>');
     d.querySelectorAll('*').forEach((n) => { if (!['B', 'BR'].includes(n.tagName)) n.replaceWith(document.createTextNode(n.textContent)); });
     App.dialog(`<div class="dform"><h2>Last week's digest</h2><div class="gm-digest">${d.innerHTML}</div><div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`); });
@@ -735,8 +734,9 @@
   // =====================================================================================================
   let K = null; let KD = { answer: '', q: '', a: '', dup: null, where: '' };
   const dupHtml = (where) => (KD.dup && KD.where === where ? `<div class="gm-res no"><b>This is already in the knowledge base</b>"${esc(KD.dup.question)}"${KD.dup.by ? `, added by ${esc(KD.dup.by)}` : ''}. Add something that is not there yet: a different situation, or advice the entry does not have.</div>` : '');
-  const notesHtml = (n) => (n && n.length ? `<ul class="gm-cm">${n.map((c) => `<li><b>${esc(c.by)}${c.mine ? ' (you)' : ''}</b>${esc(c.text)}</li>`).join('')}</ul>` : '');
-  App.on('knNote', (b) => App.dialog(`<form class="dform" id="knNoteF" data-id="${+b.dataset.id}"><h2>Comment on this entry</h2><label class="fld">What would you add, or do differently?<textarea name="text" maxlength="500" rows="4" required placeholder="Like: I call the yard first, because the photo often does not show the row number"></textarea></label>
+  // the comments; a full one can be voted the answer, and with enough votes it replaces the entry's answer
+  const notesHtml = (n) => (n && n.length ? `<ul class="gm-cm">${n.map((c) => `<li><b>${esc(c.by)}${c.mine ? ' (you)' : ''}</b>${esc(c.text)}${c.answer && K ? `<div class="gm-cmv">${c.votes ? `<span class="gm-pill${c.voted ? ' ok' : ''}">${c.votes} of ${K.need}</span>` : '<span></span>'}${K.canVote && !c.mine ? (c.voted ? `<button type="button" class="btn sm plain" data-act="knCVote" data-id="${c.id}" data-on="0">You chose this · take it back</button>` : `<button type="button" class="btn sm plain" data-act="knCVote" data-id="${c.id}" data-on="1">This is the right answer</button>`) : ''}</div>` : ''}</li>`).join('')}</ul>` : '');
+  App.on('knNote', (b) => App.dialog(`<form class="dform" id="knNoteF" data-id="${+b.dataset.id}"><h2>Comment on this entry</h2><p class="hint">If you would do it differently, write your whole answer. Teammates can vote for it, and with ${K ? K.need : 'enough'} votes it becomes the answer.</p><label class="fld">What would you add, or do differently?<textarea name="text" maxlength="500" rows="4" required placeholder="Like: I call the yard first, because the photo often does not show the row number"></textarea></label>
     <p class="hint">The writer and the team see it with your name. The writer can improve the entry.</p><div class="drow"><button class="btn primary">Add the comment</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`));
   App.on('knEdit', (b) => { const x = K.mine.find((y) => y.id === +b.dataset.id); if (!x) return;
     App.dialog(`<form class="dform wide" id="knEditF" data-id="${x.id}"><h2>Improve your answer</h2><p class="hint">${esc(x.question)}</p><label class="fld">What to do, and why<textarea name="text" maxlength="1500" rows="8" required>${esc(x.answer)}</textarea></label>
@@ -766,7 +766,7 @@
       <ul class="gm-know">${k.review.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.voted ? 'ok' : 'warn'}">${x.votes} of ${k.need}</span></div><p>${esc(x.answer)}</p>
         <div class="gm-vt"><span>${x.by ? `By <a href="#/me?user=${x.byId}">${esc(x.by)}</a>` : ''}</span>${k.canVote ? (x.voted ? `<button type="button" class="btn sm plain" data-act="knVote" data-id="${x.id}" data-on="0">You approved · take it back</button>` : `<button type="button" class="btn sm primary" data-act="knVote" data-id="${x.id}" data-on="1">This is right</button>`) : ''}</div>
         ${notesHtml(x.notes)}<button type="button" class="linkbtn gm-cmb" data-act="knNote" data-id="${x.id}">${x.notes.length ? 'Add a comment' : 'I do it differently: comment'}</button></li>`).join('')}</ul>
-      <p class="gm-tip" style="margin:8px 0 0">Approve only what you would tell a new dispatcher yourself. If it is wrong or half right, leave it: an admin reads everything that waits.</p>` : ''}
+      <p class="gm-tip" style="margin:8px 0 0">Approve only what you would tell a new dispatcher yourself. If a comment has it better, choose the comment instead: you have one vote per question, and the answer or comment that gets ${k.need} votes first goes into the knowledge base. If none is right, write your own answer as a comment.</p>` : ''}
       <h2>Your entries <small><a href="#/kb">Read the whole knowledge base</a></small></h2>
       ${k.mine.length ? `<ul class="gm-know">${k.mine.map((x) => `<li><div class="hd"><b>${esc(x.question)}</b><span class="gm-pill ${x.state === 'use' ? 'ok' : x.state === 'wait' ? 'warn' : ''}">${x.state === 'use' ? 'Approved' : x.state === 'wait' ? `Waiting · ${x.votes} of ${k.need}` : 'Turned off'}</span></div><p>${esc(x.answer)}</p>${x.state === 'wait' ? notesHtml(x.notes) + `<div class="gm-vt"><span>${x.notes.length ? 'Teammates commented. You can improve the answer.' : ''}</span><button type="button" class="btn sm plain" data-act="knEdit" data-id="${x.id}">Improve the answer</button></div>` : ''}</li>`).join('')}</ul>` : `<div class="gm-card gm-nothing">${pic('empty-knowledge', 120)}<b>Nothing yet</b><p>Answer the question above: that is your first entry.</p></div>`}
     </div></main>`;
@@ -785,6 +785,10 @@
     if (qv.length < 12) return toast('Write the question or the situation in a full sentence', true); if (av.length < 40) return toast('Write a fuller answer: what to do, and why', true); return knSend({ question: qv, answer: av }, 'own', b); });
   App.on('knVote', async (b) => { b.disabled = true;
     try { const r = await api('/api/train/kb/' + b.dataset.id + '/vote', { method: 'POST', body: { on: b.dataset.on === '1' } }); toast(r.approved ? 'Approved by the team. It is in the knowledge base now.' : b.dataset.on === '1' ? `Counted: ${r.votes} of ${r.need}` : 'Taken back'); }
+    catch (e) { toast(e.message || 'Could not save', true); }
+    const y = window.scrollY; K = await api('/api/train/kb'); drawKnow(); window.scrollTo(0, y); });
+  App.on('knCVote', async (b) => { b.disabled = true;
+    try { const r = await api('/api/train/kb/comments/' + b.dataset.id + '/vote', { method: 'POST', body: { on: b.dataset.on === '1' } }); toast(r.approved ? 'Chosen by the team. This answer is in the knowledge base now.' : b.dataset.on === '1' ? `Counted: ${r.votes} of ${r.need}` : 'Taken back'); }
     catch (e) { toast(e.message || 'Could not save', true); }
     const y = window.scrollY; K = await api('/api/train/kb'); drawKnow(); window.scrollTo(0, y); });
   App.on('knSkip', async (b) => { b.disabled = true; const r = await api('/api/train/kb/skip', { method: 'POST', body: {} }); K.ask = r.ask; KD.answer = ''; KD.dup = null; drawKnow(); });

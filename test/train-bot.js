@@ -20,7 +20,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   // ---------- sign-up through the bot ----------
   const L = await join.link(); ok(/^https:\/\/t\.me\/TestBot\?start=team_[A-Za-z0-9]{10,}$/.test(L.link), 'the invitation link: ' + L.link.replace(L.code, '…'));
   let r = await say(501, 'hello'); ok(!r.handled && !r.out, 'a stranger who writes to the bot is not asked anything');
-  r = await say(501, '/start team_wrongcode123'); ok(r.handled && /no longer works/.test(r.out), 'a wrong code: refused');
+  r = await say(501, '/start team_wrongcode123'); ok(r.handled && /not complete/.test(r.out) && !/full name/.test(r.out), 'a wrong code from a stranger: refused');
+  r = await say(501, '/start team'); ok(r.handled && /not complete/.test(r.out), 'no code from a stranger: refused');
   r = await say(501, '/start team_' + L.code); ok(r.handled && /full name/.test(r.out), 'the right link: asks the name');
   r = await say(501, 'x'); ok(r.handled && /full name/.test(r.out), 'a name that is too short: asked again');
   r = await say(501, 'Dan Dispatch'); ok(r.handled && /email/i.test(r.out), 'then asks the email');
@@ -31,15 +32,18 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   ok(r.handled && dan && dan.role === 'dispatcher' && dan.active && dan.name === 'Dan Dispatch' && pw && pw.length >= 10 && db.checkPassword(pw, dan.pass_hash) && /site\.example/.test(r.out), 'the account is made and the password in the message signs in');
   ok((await q(`SELECT user_id FROM tg_people WHERE tg_id = 501`)).rows[0].user_id === dan.id, 'his Telegram is linked to the account');
   ok((await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE '%made a dispatcher account through the bot%'`, [admin])).rows[0].n === 1, 'the admin is told');
-  r = await say(501, '/start team_' + L.code); ok(r.handled && /already have an account/.test(r.out) && /dan@example\.com/.test(r.out), 'asking again: he already has an account');
+  r = await say(501, '/start team_' + L.code); ok(r.handled && /already have an account/.test(r.out) && /dan@example\.com/.test(r.out) && /Hi Dan/.test(r.out), 'asking again: he already has an account, greeted by name');
+  r = await say(501, '/start team_wrongcode123'); ok(r.handled && /already have an account/.test(r.out), 'the bot knows him by his Telegram, whatever the link');
   r = await say(501, 'just a message'); ok(!r.handled, 'after the sign-up his messages are ordinary again');
   // the account the bot made from the driver groups (no login) gets its login
   const ghost = (await q(`INSERT INTO users (email, name, pass_hash, role, from_tg) VALUES ('tg502@no-login.fleethire', 'Sam S', 'x', 'dispatcher', 502) RETURNING id`)).rows[0].id;
   await person(502, 'Sam S'); await q(`UPDATE tg_people SET user_id = $1, role = 'dispatch' WHERE tg_id = 502`, [ghost]);
-  await say(502, '/start team_' + L.code, 'Sam S'); await say(502, 'Sam Senior', 'Sam S'); r = await say(502, 'sam@example.com', 'Sam S');
+  r = await say(502, '/start team_oldcode', 'Sam S'); ok(/Hello <b>Sam S<\/b>/.test(r.out) && /email/.test(r.out) && !/full name/.test(r.out), 'a dispatcher the bot knows from the groups: let in even from an old link, by name, and only asked the email');
+  r = await say(502, 'sam@example.com', 'Sam S');
   const sam = (await q(`SELECT * FROM users WHERE id = $1`, [ghost])).rows[0];
-  ok(sam.email === 'sam@example.com' && sam.name === 'Sam Senior' && (await q(`SELECT count(*)::int n FROM users WHERE role = 'dispatcher'`)).rows[0].n === 2, 'a bot-made account without a login gets the email and password (no second account)');
-  const L2 = await join.link({ fresh: true }); r = await say(503, '/start team_' + L.code, 'Old Link'); ok(L2.code !== L.code && /no longer works/.test(r.out), 'a new link stops the old one');
+  ok(sam.email === 'sam@example.com' && sam.name === 'Sam S' && (await q(`SELECT count(*)::int n FROM users WHERE role = 'dispatcher'`)).rows[0].n === 2, 'a bot-made account without a login gets the email and password (no second account)');
+  ok((await join.link()).code === L.code, 'the link stays the same');
+  const L2 = await join.link({ fresh: true }); r = await say(503, '/start team_' + L.code, 'Old Link'); ok(L2.code !== L.code && /full name/.test(r.out), 'even if the code is ever replaced, the old link keeps working');
 
   // ---------- reminders ----------
   const now = (await q(`SELECT (now() AT TIME ZONE $1)::date::text d, to_char(now() AT TIME ZONE $1 - interval '5 minutes', 'HH24:MI') hm, extract(dow FROM now() AT TIME ZONE $1)::int dow`, [db.settings.tz])).rows[0];
@@ -81,7 +85,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   await q(`UPDATE train_voice SET summary = $2 WHERE id = $1`, [vid, JSON.stringify({ summary: 'A busy day.', points: [], attention: 'Asks for one more spare trailer at the yard.', english: true, empty: false })]);
   await q(`INSERT INTO train_kudos (day, from_id, to_id, text) VALUES ($1, $2, $3, 'Stayed calm')`, [day, sam.id, dan.id]).catch((e) => console.log('kudos insert:', e.message));
   const html = await jobs.digestText(monday);
-  ok(/1 of 2 dispatchers trained/.test(html) && /<b>Dan Dispatch<\/b>: 1 day, average 80, named by teammates 1×/.test(html) && /<b>Sam Senior<\/b>: no training/.test(html) && /Needs attention/.test(html) && /spare trailer/.test(html), 'the digest: who trained, the average, who was named, what needs attention');
+  ok(/1 of 2 dispatchers trained/.test(html) && /<b>Dan Dispatch<\/b>: 1 day, average 80, named by teammates 1×/.test(html) && /<b>Sam S<\/b>: no training/.test(html) && /Needs attention/.test(html) && /spare trailer/.test(html), 'the digest: who trained, the average, who was named, what needs attention');
   console.log(html.replace(/<[^>]+>/g, '').split('\n').map((l) => '       ' + l).join('\n'));
 
   // ---------- the audio goes after 15 days ----------

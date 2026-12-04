@@ -338,8 +338,9 @@ async function mateOut(me, id) {
 // the comments on knowledge entries, by entry
 async function kbNotes(ids, meId) {
   const out = {}; if (!ids.length) return out;
-  for (const c of (await q(`SELECT c.entry_id, c.user_id, c.text, u.name FROM kb_comments c JOIN users u ON u.id = c.user_id WHERE c.entry_id = ANY($1::int[]) ORDER BY c.id`, [ids])).rows)
-    (out[c.entry_id] = out[c.entry_id] || []).push({ by: c.name, text: c.text, mine: c.user_id === meId });
+  for (const c of (await q(`SELECT c.id, c.entry_id, c.user_id, c.text, u.name, ${KB_CVOTES} votes, EXISTS (SELECT 1 FROM kb_comment_votes m WHERE m.comment_id = c.id AND m.user_id = $2) voted
+      FROM kb_comments c JOIN users u ON u.id = c.user_id WHERE c.entry_id = ANY($1::int[]) ORDER BY c.id`, [ids, meId || 0])).rows)
+    (out[c.entry_id] = out[c.entry_id] || []).push({ id: c.id, by: c.name, text: c.text, mine: c.user_id === meId, answer: c.text.length >= KB_ANSWER_MIN, votes: c.votes, voted: c.voted });
   return out;
 }
 // the weekly duel: two dispatchers, one case; each sees the other's answer after sending his own
@@ -411,15 +412,34 @@ async function duelJudgeOpen() {
 // dispatchers approve each other's entries: when enough of them said yes, the entry goes into use without an admin
 const kbNeed = () => { const n = Math.round(+((db.settings.train || {}).kbVotes)); return n >= 1 && n <= 200 ? n : 12; };
 const KB_VOTES = `(SELECT count(*)::int FROM kb_votes v JOIN users vu ON vu.id = v.user_id WHERE v.entry_id = k.id AND vu.active AND vu.role = 'dispatcher')`;
+const KB_CVOTES = `(SELECT count(*)::int FROM kb_comment_votes v JOIN users vu ON vu.id = v.user_id WHERE v.comment_id = c.id AND vu.active AND vu.role = 'dispatcher')`;
+const KB_ANSWER_MIN = 40; // a comment this long can be voted the answer; a shorter one is a remark
 async function kbTeamApprove(id) {
   const need = kbNeed(); const row = (await q(`SELECT ${KB_VOTES} n FROM tg_knowledge k WHERE k.id = $1`, [id])).rows[0]; const votes = row ? +row.n : 0;
-  if (votes < need) return { votes, need, approved: false };
+  if (votes < need) return { votes, need, approved: (await kbCommentWins(id, need)) };
   const k = (await q(`UPDATE tg_knowledge SET active = true, review = false, approved_by = $2 WHERE id = $1 AND NOT active AND review RETURNING *`, [id, `the team (${votes} dispatchers)`])).rows[0];
   if (!k) return { votes, need, approved: false };
   await kbApproved(k).catch(() => {});
   for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows)
     await db.notify(db.pool, a.id, 'kb', `${votes} dispatchers approved a knowledge base entry by ${k.added_by || 'a dispatcher'}, so it is in use now: ${String(k.question).slice(0, 200)}`, '#/kb').catch(() => {});
   return { votes, need, approved: true };
+}
+// the comment the most dispatchers backed, once it has enough votes: its text becomes the answer and the entry goes into
+// use. The old answer is kept under "other ways the team said it". The comment's writer gets the approval XP.
+async function kbCommentWins(id, need) {
+  const c = (await q(`SELECT c.id, c.user_id, c.text, u.name, ${KB_CVOTES} n FROM kb_comments c JOIN users u ON u.id = c.user_id
+    WHERE c.entry_id = $1 AND length(c.text) >= $2 ORDER BY n DESC, c.id LIMIT 1`, [id, KB_ANSWER_MIN])).rows[0];
+  if (!c || c.n < need) return false;
+  const k = (await q(`UPDATE tg_knowledge SET variants = variants || jsonb_build_array(jsonb_build_object('answer', answer, 'by', added_by, 'at', now())), answer = $2,
+      active = true, review = false, approved_by = $3, updated_at = now() WHERE id = $1 AND NOT active AND review RETURNING *`, [id, c.text, `the team (${c.n} dispatchers), with the answer by ${c.name}`])).rows[0];
+  if (!k) return false;
+  const day = await lib.today();
+  await q(`INSERT INTO train_xp (user_id, day, kind, ref, xp) VALUES ($1, $2, 'kb', $3, $4) ON CONFLICT DO NOTHING`, [c.user_id, day, `okc:${k.id}`, KB_XP.approved]);
+  await db.notify(db.pool, c.user_id, 'kb', `${c.n} teammates chose your comment as the answer (+${KB_XP.approved} XP): ${String(k.question).slice(0, 200)}`, '#/know').catch(() => {});
+  if (k.added_by_id && k.added_by_id !== c.user_id) await db.notify(db.pool, k.added_by_id, 'kb', `The team chose ${c.name}'s answer to your question, and it is in the knowledge base now: ${String(k.question).slice(0, 200)}`, '#/know').catch(() => {});
+  for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows)
+    await db.notify(db.pool, a.id, 'kb', `${c.n} dispatchers chose ${c.name}'s comment as the answer, so the entry is in use now: ${String(k.question).slice(0, 200)}`, '#/kb').catch(() => {});
+  return true;
 }
 // an admin (or enough dispatchers) approved an entry a dispatcher wrote
 async function kbApproved(k) {
@@ -797,8 +817,26 @@ module.exports = (app) => {
     if (k.added_by_id === u.id) return res.status(400).json({ error: 'You cannot approve your own entry' });
     if (k.active || !k.review) return res.status(409).json({ error: 'This entry is no longer waiting for approval' });
     if ((req.body || {}).on === false) await q(`DELETE FROM kb_votes WHERE entry_id = $1 AND user_id = $2`, [k.id, u.id]);
-    else await q(`INSERT INTO kb_votes (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [k.id, u.id]);
+    else { await q(`DELETE FROM kb_comment_votes WHERE user_id = $2 AND comment_id IN (SELECT id FROM kb_comments WHERE entry_id = $1)`, [k.id, u.id]); await q(`INSERT INTO kb_votes (entry_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [k.id, u.id]); }
     res.json({ ok: true, ...(await kbTeamApprove(k.id)) });
+  }));
+  // a dispatcher says a comment is the right answer (or takes it back). One vote per entry: it moves here from the entry or another comment.
+  app.post('/api/train/kb/comments/:cid/vote', needUser, wrap(async (req, res) => {
+    const u = req.user; if (u.role !== 'dispatcher') return res.status(403).json({ error: 'Dispatchers vote here' });
+    const c = (await q(`SELECT c.id, c.user_id, c.text, k.id entry_id, k.active, k.review FROM kb_comments c JOIN tg_knowledge k ON k.id = c.entry_id WHERE c.id = $1`, [+req.params.cid || 0])).rows[0];
+    if (!c) return res.status(404).json({ error: 'Not found' });
+    if (c.user_id === u.id) return res.status(400).json({ error: 'You cannot vote for your own comment' });
+    if (c.text.length < KB_ANSWER_MIN) return res.status(400).json({ error: 'This comment is too short to be the answer' });
+    if (c.active || !c.review) return res.status(409).json({ error: 'This entry is no longer waiting for approval' });
+    if ((req.body || {}).on === false) await q(`DELETE FROM kb_comment_votes WHERE comment_id = $1 AND user_id = $2`, [c.id, u.id]);
+    else {
+      await q(`DELETE FROM kb_votes WHERE entry_id = $1 AND user_id = $2`, [c.entry_id, u.id]);
+      await q(`DELETE FROM kb_comment_votes WHERE user_id = $2 AND comment_id IN (SELECT id FROM kb_comments WHERE entry_id = $1 AND id <> $3)`, [c.entry_id, u.id, c.id]);
+      await q(`INSERT INTO kb_comment_votes (comment_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [c.id, u.id]);
+    }
+    const need = kbNeed(); const votes = +(await q(`SELECT ${KB_CVOTES} n FROM kb_comments c WHERE c.id = $1`, [c.id])).rows[0].n;
+    const r = await kbTeamApprove(c.entry_id);
+    res.json({ ok: true, votes, need, approved: r.approved });
   }));
   app.post('/api/train/kb/skip', needUser, wrap(async (req, res) => {
     await q(`UPDATE kb_asks SET state = 'skipped' WHERE user_id = $1 AND state = 'open'`, [req.user.id]);
@@ -977,7 +1015,6 @@ module.exports = (app) => {
     if (b.kbVotes !== undefined) { const n = Math.round(+b.kbVotes); if (!(n >= 1 && n <= 200)) return res.status(400).json({ error: 'Approvals needed: a number from 1 to 200' }); c.kbVotes = n; }
     await db.saveSetting('train', c);
     if (b.kbVotes !== undefined) for (const w of (await q(`SELECT id FROM tg_knowledge WHERE NOT active AND review AND added_by_id IS NOT NULL`)).rows) await kbTeamApprove(w.id); // a lower number may already be reached
-    if (b.newLink) await require('./tg/join').link({ fresh: true });
     await lib.act(req.user, 'admin', null, 'Dispatcher training set-up changed').catch(() => {});
     res.json(await setupOut());
   }));

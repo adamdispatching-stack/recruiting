@@ -137,8 +137,10 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
   stays as audio and is picked up later; one recording is written down at most 3 times a day however often it is replaced.
 - **Dispatchers make their own account through the bot.** The **Dispatcher training** page shows an invitation link
   (`t.me/<bot>?start=team_<code>`). The bot asks the name and the email in a private chat, makes the account (or gives
-  a login to the account it had already made from the driver groups) and sends the password there. **New link** makes
-  the old one stop working. An admin can also press **Add a dispatcher**. The code is `src/tg/join.js`.
+  a login to the account it had already made from the driver groups) and sends the password there. The link never
+  changes, and any older code still works. The bot also knows a dispatcher it met in the driver groups by his Telegram
+  profile: he is let in from any link and asked only the email, and a dispatcher who already has a login is told which
+  email it is. An admin can also press **Add a dispatcher**. The code is `src/tg/join.js`.
 - **Reminders.** A dispatcher who works today and has not finished hears from the bot at the set times (default 14:00
   and 20:00, team time) and gets a notice on the website. Days off are skipped.
 - **Weekly digest.** On Monday at 09:00 the admins get last week in one message: who trained, the averages, who was
@@ -150,7 +152,11 @@ page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Co
 - **Dispatchers approve each other's knowledge.** On **Build knowledge** a dispatcher sees what teammates wrote and
   presses **This is right**. When enough of them did (12, or the number set on the Dispatcher training page), the entry
   goes into use without an admin, the writer gets the approval XP and the admins get a notice. Nobody approves his own
-  entry, and an admin can still approve or turn off any entry. Checks: `test/kb-votes.js`.
+  entry, and an admin can still approve or turn off any entry. A comment of 40 characters or more can also be voted
+  **This is the right answer**. Each dispatcher has one vote per entry, for the answer or for one comment, and voting
+  for one takes the vote back from the other. If a comment reaches the number first, its text becomes the answer and
+  the entry goes into use. The old answer is kept under "other ways the team said it", and the comment's writer gets
+  the approval XP. Checks: `test/kb-votes.js`.
 - **Dispatchers with each other** (checks: `test/team-play.js`):
   - **A teammate's profile.** The names on the leaderboard open it: level, streak, badges, thanks and the approved
     knowledge entries. The scores, the recordings and the coach's words stay with the dispatcher and the admins.
