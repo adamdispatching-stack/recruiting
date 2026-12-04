@@ -113,7 +113,8 @@ feedback, notebook pages and a share card (a picture of the level, to save or sh
 a case with the first move, the reason and a written message (40), three general questions about the day plus one
 teammate named for good work (10), the audio note of the day, 3 to 10 minutes (15), a second recording of 30 seconds
 to 3 minutes on what the dispatcher wants to improve and why (5), a photo of the notebook
-page (5), and 5 for finishing. Nothing asks for single loads or load numbers. Content and marking are in `src/train.js`, the routes in `src/api-train.js`, the pages in
+page (5; a black or empty photo is refused: the page measures how light it is and how much it varies, and the
+server checks the same limits), and 5 for finishing. Nothing asks for single loads or load numbers. Content and marking are in `src/train.js`, the routes in `src/api-train.js`, the pages in
 `public/train.js` and `public/train.css`.
 
 - The streak counts working days only; an approved day off does not break it, and one missed working day a week is forgiven.

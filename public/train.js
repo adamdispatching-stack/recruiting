@@ -63,6 +63,16 @@
       rd.readAsDataURL(file);
     });
   }
+  // how light a photo is, and how much it changes across the picture: a covered lens is black, a blank wall is flat
+  function lookOf(url) {
+    return new Promise((ok) => { const img = new Image(); img.onerror = () => ok(null);
+      img.onload = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 64, 64);
+        const d = g.getImageData(0, 0, 64, 64).data; let sum = 0, sq = 0; const n = d.length / 4;
+        for (let i = 0; i < d.length; i += 4) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += y; sq += y * y; }
+        const mean = sum / n; ok({ mean: Math.round(mean), spread: Math.round(Math.sqrt(Math.max(0, sq / n - mean * mean))) }); };
+      img.src = url; });
+  }
+  const NOTE_DARK = 35, NOTE_FLAT = 8; // the same limits as on the server
   function confetti(n = 90) {
     if (calm()) return; document.getElementById('gmfx')?.remove();
     const box = document.createElement('div'); box.id = 'gmfx'; const col = ['#0A6847', '#E8B321', '#B9C4BE', '#12A06B'];
@@ -572,9 +582,13 @@
       <div class="gm-photo">${U.shot ? `<img src="${U.shot.url}" alt="Your photo"><button type="button" class="gm-next" data-act="gmNoteSend">Use this photo</button>${pick}`
         : n.done ? `<img src="/api/train/note/${n.id}?v=${Date.now()}" alt="Today's notebook page"><button type="button" class="gm-next" data-act="gmNext">Continue</button>${D.done ? '' : pick}` : pick}</div></section>`;
   }
-  App.onChange('gmNoteFile', async (el) => { const f = el.files[0]; if (!f) return; try { U.shot = await shrink(f, 1600, false); drawDaily(true); } catch (e) { App.fail(e); } });
+  App.onChange('gmNoteFile', async (el) => { const f = el.files[0]; if (!f) return; el.value = '';
+    try { const shot = await shrink(f, 1600, false); const look = await lookOf(shot.url);
+      if (look && look.mean < NOTE_DARK) { U.shot = null; drawDaily(true); return toast('This photo is almost black. Turn on the light and take a photo of your notebook page.', true); }
+      if (look && look.spread < NOTE_FLAT) { U.shot = null; drawDaily(true); return toast('Nothing can be seen in this photo. Take a photo of the page you wrote today.', true); }
+      U.shot = { ...shot, look }; drawDaily(true); } catch (e) { App.fail(e); } });
   App.on('gmNoteSend', async (b) => { if (!U.shot) return; b.disabled = true; b.textContent = 'Uploading…';
-    try { const r = await api('/api/train/note', { method: 'POST', body: { mime: U.shot.mime, data: U.shot.data } }); const first = !D.note.done; U.shot = null; await reload(); if (first) toast(`+${r.pts} XP`); U.part = nextPart(); drawDaily(); }
+    try { const r = await api('/api/train/note', { method: 'POST', body: { mime: U.shot.mime, data: U.shot.data, look: U.shot.look } }); const first = !D.note.done; U.shot = null; await reload(); if (first) toast(`+${r.pts} XP`); U.part = nextPart(); drawDaily(); }
     catch (e) { b.disabled = false; b.textContent = 'Use this photo'; throw e; } });
 
   // ---------- the end ----------

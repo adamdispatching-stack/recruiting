@@ -729,12 +729,17 @@ module.exports = (app) => {
     if (v.purged_at) return res.status(410).json({ error: 'The audio was deleted after 15 days. The text is kept.' });
     res.set({ 'Content-Type': v.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(v.data);
   }));
+  const NOTE_DARK = 35, NOTE_FLAT = 8;
   // the notebook page: one photo a day (a new one replaces it until the training is finished)
   app.post('/api/train/note', needUser, wrap(async (req, res) => {
     const u = req.user; const day = await lib.today(); const row = await dayRow(u.id, day); if (row.done_at) return res.status(400).json({ error: 'Today\'s training is finished' });
     const b = req.body || {}; if (!IMG.test(String(b.mime || ''))) return res.status(400).json({ error: 'A photo: JPG, PNG or WebP' });
     const buf = Buffer.from(String(b.data || ''), 'base64'); if (buf.length < 2000) return res.status(400).json({ error: 'The photo is empty' });
     if (buf.length > 6 * 1024 * 1024) return res.status(400).json({ error: 'Up to 6 MB' });
+    // the page measures how light the photo is: a black or empty picture is not a notebook page
+    const look = b.look && typeof b.look === 'object' ? { mean: +b.look.mean, spread: +b.look.spread } : null;
+    if (look && look.mean < NOTE_DARK) return res.status(400).json({ error: 'This photo is almost black. Turn on the light and take a photo of your notebook page.' });
+    if (look && look.spread < NOTE_FLAT) return res.status(400).json({ error: 'Nothing can be seen in this photo. Take a photo of the page you wrote today.' });
     const id = (await q(`INSERT INTO train_notes (user_id, day, mime, size, data) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (user_id, day) DO UPDATE SET mime = EXCLUDED.mime, size = EXCLUDED.size, data = EXCLUDED.data, at = now() RETURNING id`, [u.id, day, b.mime, buf.length, buf])).rows[0].id;
     await setTask(u.id, day, 'note', { id, pts: T.POINTS.note, at: new Date().toISOString() });
     await addXp(u.id, day, 'task', `${day}:note`, T.POINTS.note);
