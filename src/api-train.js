@@ -750,6 +750,19 @@ module.exports = (app) => {
     if (!n || (n.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'Not found' });
     res.set({ 'Content-Type': n.mime, 'Cache-Control': 'private, max-age=3600' }).send(n.data);
   }));
+  // an admin removes a photo that is not a notebook page: the photo goes, and so do its points
+  app.post('/api/train/note/:id/reject', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const n = (await q(`DELETE FROM train_notes WHERE id = $1 RETURNING user_id, day::text d`, [+req.params.id || 0])).rows[0];
+    if (!n) return res.status(404).json({ error: 'This photo is already gone' });
+    const row = (await q(`SELECT tasks, done_at FROM train_days WHERE user_id = $1 AND day = $2`, [n.user_id, n.d])).rows[0];
+    const pts = (row && row.tasks.note && row.tasks.note.pts) || 0;
+    if (row) await q(`UPDATE train_days SET tasks = tasks - 'note', score = CASE WHEN done_at IS NULL THEN score ELSE greatest(0, score - $3) END WHERE user_id = $1 AND day = $2`, [n.user_id, n.d, pts]);
+    await q(`DELETE FROM train_xp WHERE user_id = $1 AND kind = 'task' AND ref = $2`, [n.user_id, `${n.d}:note`]);
+    const today = n.d === (await lib.today()) && row && !row.done_at;
+    await db.notify(db.pool, n.user_id, 'train', `Your notebook photo of ${n.d} was not a notebook page, so it was removed${pts ? ` with its ${pts} points` : ''}. ${today ? 'Take a photo of the page you wrote today.' : 'Next time, take a photo of the page you wrote that day.'}`, '#/me').catch(() => {});
+    await lib.act(req.user, 'training', null, `Removed a notebook photo of ${n.d}: not a notebook page`).catch(() => {});
+    res.json({ ok: true, pts });
+  }));
   app.post('/api/train/finish', needUser, wrap(async (req, res) => {
     const key = req.user.id; if (finishing.has(key)) return res.status(409).json({ error: 'Still working on it. One moment.' });
     finishing.add(key);

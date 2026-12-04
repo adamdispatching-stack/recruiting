@@ -21,4 +21,20 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   let r = await send({ mean: 4, spread: 3 }); ok(r.status === 400 && /almost black/.test(r.body.error), 'a black photo is refused');
   r = await send({ mean: 200, spread: 2 }); ok(r.status === 400 && /Nothing can be seen/.test(r.body.error), 'an empty, flat photo is refused');
   r = await send({ mean: 180, spread: 40 }); ok(r.status === 200 && r.body.pts > 0, 'a real notebook page is taken, with its points');
+  const id = r.body.id, pts = r.body.pts;
+  // a photo that got through but is not a notebook page: an admin removes it, and its points
+  const { Pool } = require('pg'); const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.PGSSL === 'off' ? false : undefined });
+  const uid = (await pool.query('SELECT id FROM users WHERE email = $1', [em])).rows[0].id;
+  const xp = async () => +(await pool.query("SELECT coalesce(sum(xp), 0)::int n FROM train_xp WHERE user_id = $1 AND ref LIKE '%:note'", [uid])).rows[0].n;
+  ok(await xp() === pts, 'the dispatcher has the points for the page');
+  r = await D(`/api/train/note/${id}/reject`, { method: 'POST' }); ok(r.status === 403, 'a dispatcher cannot remove a photo');
+  r = await A(`/api/train/note/${id}/reject`, { method: 'POST' }); ok(r.status === 200 && r.body.pts === pts, 'an admin removes it');
+  ok(await xp() === 0, 'its points are taken back');
+  ok((await D(`/api/train/note/${id}`)).status === 404, 'the photo is gone');
+  const task = (await pool.query('SELECT tasks FROM train_days WHERE user_id = $1 ORDER BY day DESC LIMIT 1', [uid])).rows[0].tasks;
+  ok(!task.note, 'today the notebook step is open again');
+  const nt = (await pool.query('SELECT text FROM notices WHERE user_id = $1 ORDER BY id DESC LIMIT 1', [uid])).rows[0];
+  ok(nt && /not a notebook page/.test(nt.text) && /Take a photo/.test(nt.text), 'the dispatcher is told why');
+  r = await A(`/api/train/note/${id}/reject`, { method: 'POST' }); ok(r.status === 404, 'removing it twice: already gone');
+  await pool.end();
 })().catch((e) => { console.error(e); process.exit(1); });

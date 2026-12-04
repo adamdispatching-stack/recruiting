@@ -306,7 +306,9 @@
   });
   App.on('gmPhotoNew', () => { document.getElementById('dlg').close(); document.getElementById('gmfile').click(); });
   App.on('gmPhotoDel', async () => { await api('/api/train/photo', { method: 'DELETE' }); document.getElementById('dlg').close(); toast('Photo removed'); App.go('#/me'); });
-  App.on('gmNote', (b) => App.dialog(`<div class="gm-dlg"><h2>Notebook, ${esc(dayText(b.dataset.day))}</h2><img class="page" src="/api/train/note/${+b.dataset.id}" alt="Notebook page"><div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`));
+  App.on('gmNote', (b) => App.dialog(`<div class="gm-dlg"><h2>Notebook, ${esc(dayText(b.dataset.day))}</h2><img class="page" src="/api/train/note/${+b.dataset.id}" alt="Notebook page"><div class="drow">${S.me.role === 'admin' && P && !P.self ? `<button type="button" class="btn plain danger" data-act="gmNoteBad" data-id="${+b.dataset.id}">Not a notebook page</button>` : ''}<button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`));
+  App.on('gmNoteBad', async (b) => { if (!window.confirm('Remove this photo and its points? The dispatcher is told it was not a notebook page.')) return;
+    b.disabled = true; try { const r = await api(`/api/train/note/${+b.dataset.id}/reject`, { method: 'POST' }); shut(); toast(r.pts ? `Photo removed, ${r.pts} XP taken back` : 'Photo removed'); App.render(); } catch (e) { b.disabled = false; App.fail(e); } });
   App.on('gmDay', async (b) => {
     const u = P && !P.self ? '&user=' + P.person.id : ''; const r = await api(`/api/train/day?day=${b.dataset.day}${u}`); const c = r.case;
     App.dialog(`<div class="gm-dlg"><h2>${esc(dayText(r.day))} · ${r.score ?? '–'} of 100</h2>${fbHtml(r.feedback)}
@@ -318,7 +320,7 @@
       ${r.kudos ? `<p class="kv"><b>Worked hard today: ${esc(r.kudos.name)}</b><br>${esc(r.kudos.text)}</p>` : ''}
       ${r.voice ? `<h3>Audio note · ${mmss(r.voice.seconds)}</h3>${player(r.voice, 'gm-audio')}${saidHtml(r.voice)}` : ''}
       ${r.grow ? `<h3>What I want to improve · ${mmss(r.grow.seconds)}</h3>${player(r.grow, 'gm-audio')}${saidHtml(r.grow)}` : ''}
-      ${r.note ? `<h3>Notebook</h3><img class="page" src="/api/train/note/${r.note}" alt="Notebook page">` : ''}
+      ${r.note ? `<h3>Notebook</h3><img class="page" src="/api/train/note/${r.note}" alt="Notebook page">${S.me.role === 'admin' && P && !P.self ? `<button type="button" class="btn plain danger" data-act="gmNoteBad" data-id="${r.note}">Not a notebook page</button>` : ''}` : ''}
       <div class="drow"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`);
   });
 
