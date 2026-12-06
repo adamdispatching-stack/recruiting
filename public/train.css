@@ -829,3 +829,18 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 @media (max-width:420px){ .gm-verdict{flex-direction:column;gap:8px} .gm-verdict > img{width:52px;height:52px} }
 
 .gm-cmv{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}
+
+/* the admin's training page: tabs, a short team list */
+.gm-ttabs{overflow-x:auto;scrollbar-width:none}.gm-ttabs::-webkit-scrollbar{display:none}.gm-ttabs a{white-space:nowrap}
+.gm-today{margin:0 0 10px;color:var(--ink-2,#4A5A55)}
+.gm-tshow{margin:0 0 12px;flex-wrap:wrap}.gm-tshow span{opacity:.7;margin-left:2px}
+.gm-tlist .who>span{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.gm-tlist .gm-acc{font-size:11px;padding:1px 8px}
+.gm-tlist td.lv{white-space:nowrap}.gm-tlist td.lv small{display:block;color:#6B7A75}
+.gm-tlist td.acts{text-align:right}.gm-tlist td.acts .linkbtn{font-size:12px;color:#6B7A75}
+.gm-tlist thead th{position:sticky;top:0;z-index:1}
+.gm-tbody>h2:first-child{margin-top:0}
+.gm-tlist .gm-pill,.gm-tlist td.acts{white-space:nowrap}
+.gm-tlist .who a{white-space:nowrap}
+.gm-tbody .gm-today{background:none;border:0;padding:0;box-shadow:none}
+.gm-tlist th,.gm-tlist td{padding-left:8px;padding-right:8px}

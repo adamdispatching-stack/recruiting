@@ -664,19 +664,60 @@
   // =====================================================================================================
   // An admin: every dispatcher's training
   // =====================================================================================================
-  async function viewTeam() {
-    const live = App.drawing(); const [r, rules, setup, trends, duels, shop, off] = await Promise.all([api('/api/train/team'), api('/api/train/rules'), api('/api/train/setup'), api('/api/train/trends'), api('/api/train/duels'), api('/api/train/shop/admin'), api('/api/train/off').catch(() => ({ people: [] }))]); if (!live()) return;
-    document.title = 'Dispatcher training · FleetHire'; const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
-    view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', `Each dispatcher's daily training: about 25 minutes, seven parts. ${r.ai ? 'The AI coach marks the written answers.' : 'No AI key is set: the site marks by the answers, and the written message is self-checked.'}`, '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
-      ${accSummary(r.people)}
-      <div class="sheet"><table class="gm-team"><thead><tr><th>Dispatcher</th><th>Account</th><th>Level</th><th class="n">XP</th><th class="n">Streak</th><th>Today</th><th class="n">This week</th><th class="n">Average, last 7</th><th class="n">Tickets opened / closed, 7 days</th><th class="n">Named by teammates, 7 days</th><th></th></tr></thead><tbody>
-      ${r.people.map((p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<a href="#/me?user=${p.id}">${esc(p.name)}</a></span></th><td>${accState(p)}</td>
-        <td>${p.level.n} · ${esc(p.level.name)}</td><td class="n">${num(p.xp)}</td><td class="n">${p.streak}<span class="mut"> (best ${p.best})</span></td>
+  // the page in tabs: each tab loads only what it shows, so the team list opens fast
+  const TEAM_TABS = [['team', 'Dispatchers'], ['trend', 'Last 30 days'], ['said', 'Recordings'], ['duels', 'Duels'], ['shop', 'Rewards'], ['rules', 'Company rules'], ['setup', 'Set-up']];
+  const TEAM_SHOW = [['all', 'All'], ['notyet', 'Not done today'], ['never', 'Never signed in'], ['none', 'No login']];
+  let teamShow = 'all';
+  const teamRow = (p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<span><a href="#/me?user=${p.id}">${esc(p.name)}</a>${accState(p)}</span></span></th>
         <td>${p.today.done ? `<span class="gm-pill ok">Done · ${p.today.score}</span>` : p.today.parts ? `<span class="gm-pill warn">${p.today.parts} of 7</span>` : '<span class="gm-pill">Not started</span>'}</td>
-        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td class="acts"><a class="btn sm" href="#/me?user=${p.id}">Open profile</a> <button type="button" class="btn sm plain" data-act="gmNotDisp" data-id="${p.id}" data-name="${esc(p.name)}">Not a dispatcher</button></td></tr>`).join('') || '<tr><td colspan="11" class="hint">No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.</td></tr>'}
-      </tbody></table></div><div class="gm" style="max-width:none">
+        <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.streak}<span class="mut"> / ${p.best}</span></td><td class="lv">${p.level.n} · ${esc(p.level.name)}<small>${num(p.xp)} XP</small></td>
+        <td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td class="acts"><button type="button" class="linkbtn" data-act="gmNotDisp" data-id="${p.id}" data-name="${esc(p.name)}">Not a dispatcher</button></td></tr>`;
+  async function viewTeam(params) {
+    const live = App.drawing(); const tab = TEAM_TABS.some(([k]) => k === (params && params.get('tab'))) ? params.get('tab') : 'team';
+    const need = { team: ['team', 'off'], trend: ['trends'], said: ['team'], duels: ['duels'], shop: ['shop'], rules: ['rules'], setup: ['setup'] }[tab];
+    const URL = { team: '/api/train/team', off: '/api/train/off', trends: '/api/train/trends', duels: '/api/train/duels', shop: '/api/train/shop/admin', rules: '/api/train/rules', setup: '/api/train/setup' };
+    const got = await Promise.all(need.map((k) => api(URL[k]).catch((e) => (k === 'off' ? { people: [] } : Promise.reject(e))))); if (!live()) return;
+    const D = Object.fromEntries(need.map((k, i) => [k, got[i]])); const r = D.team, off = D.off, trends = D.trends, duels = D.duels, shop = D.shop, rules = D.rules, setup = D.setup;
+    document.title = 'Dispatcher training · FleetHire';
+    const nav = `<nav class="teamtabs gm-ttabs" aria-label="Dispatcher training">${TEAM_TABS.map(([k, l]) => `<a href="#/training${k === 'team' ? '' : '?tab=' + k}" class="${k === tab ? 'on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+    let body = '';
+    if (tab === 'team') {
+      const test = { all: () => true, notyet: (p) => !p.today.done, never: (p) => accKind(p) === 'never', none: (p) => accKind(p) === 'none' };
+      if (!test[teamShow]) teamShow = 'all'; const list = r.people.filter(test[teamShow]);
+      const done = r.people.filter((p) => p.today.done).length;
+      body = `<p class="gm-today"><b>${done} of ${r.people.length}</b> finished today's training${r.ai ? '' : ' · No AI key is set: the written message is self-checked'}</p>
+      <div class="seg gm-tshow" role="group" aria-label="Show">${TEAM_SHOW.map(([k, l]) => { const n = r.people.filter(test[k]).length; return k !== 'all' && !n ? '' : `<button type="button" data-act="gmTShow" data-k="${k}" class="${teamShow === k ? 'on' : ''}">${l} <span>${n}</span></button>`; }).join('')}</div>
+      <div class="sheet"><table class="gm-team gm-tlist"><thead><tr><th>Dispatcher</th><th>Today</th><th class="n">This week</th><th class="n" title="Average score of the last 7 trainings">Avg., last 7</th><th class="n" title="Days in a row, and the best run">Streak</th><th>Level</th><th class="n" title="Shop tickets opened / closed in 7 days">Tickets, 7 d</th><th class="n" title="Named by teammates for good work in 7 days">Named, 7 d</th><th></th></tr></thead><tbody>
+      ${list.map(teamRow).join('') || `<tr><td colspan="9" class="hint">${r.people.length ? 'Nobody here.' : 'No dispatcher has an account yet. Press Add a dispatcher: you give the name, an email and a password, and they sign in with them.'}</td></tr>`}
+      </tbody></table></div>
       ${off.people.length ? `<details class="gm-off"><summary>Switched off: ${off.people.length} <small>not dispatchers, or no longer with us</small></summary><ul>${off.people.map((p) => `<li><span>${esc(p.name)}${p.fromBot ? ' <small class="mut">· the bot made this account</small>' : ''}</span><button type="button" class="btn sm" data-act="gmDispOn" data-id="${p.id}" data-name="${esc(p.name)}">Dispatcher again</button></li>`).join('')}</ul></details>` : ''}
-      <h2>Set-up <small>accounts, reminders, the weekly digest</small></h2>
+`;
+    } else if (tab === 'trend') {
+      body = `<p class="gm-tip">How much each one trained, and where each one is weak.</p>
+      <div class="sheet"><table class="gm-team gm-trend"><thead><tr><th>Dispatcher</th><th class="n">Days</th><th class="n">Average</th><th class="n">Last 7 / the 7 before</th>${trends.skills.map(([, n]) => `<th class="n">${n}</th>`).join('')}<th>Weakest</th></tr></thead><tbody>
+      ${trends.people.map((p) => `<tr><th scope="row"><a href="#/me?user=${p.id}">${esc(p.name)}</a></th><td class="n">${p.days}</td><td class="n">${p.avg ?? '–'}</td><td class="n">${p.last7 ?? '–'} / ${p.prev7 ?? '–'}${p.last7 !== null && p.prev7 !== null && p.last7 !== p.prev7 ? `<span class="${p.last7 > p.prev7 ? 'up' : 'dn'}">${p.last7 > p.prev7 ? '▲' : '▼'}</span>` : ''}</td>
+        ${trends.skills.map(([k]) => { const v = p.skills[k]; return `<td class="n"><span class="sk ${v === null ? '' : v < 50 ? 'lo' : v < 75 ? 'mid' : 'hi'}">${v === null ? '–' : v + '%'}</span></td>`; }).join('')}
+        <td>${p.weakest ? esc((trends.skills.find(([k]) => k === p.weakest) || [])[1] || '') : p.days >= 3 ? 'None under 75%' : 'Too few days'}</td></tr>`).join('') || '<tr><td colspan="11" class="hint">No dispatchers yet.</td></tr>'}
+      </tbody></table></div>
+`;
+    } else if (tab === 'said') {
+      const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
+      body = `<p class="gm-tip">What each dispatcher said today.</p>
+      ${r.stt ? '' : '<p class="gm-tip">Speech to text is not set up, so there is no text or summary yet: add OPENAI_API_KEY on Railway.</p>'}
+      ${said.length ? `<ul class="gm-voices">${said.map(([p, v]) => `<li><span>${esc(p.name)}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : '<p class="gm-tip">No recordings yet today.</p>'}
+`;
+    } else if (tab === 'duels') {
+      body = duels.duels.length ? `      ${duels.duels.length ? `<p class="gm-tip">Two dispatchers, one case, both answers.</p>${duels.duels.map((d) => `<details class="gm-past"><summary>${esc(d.a.name)} and ${esc(d.b.name)}: ${esc(d.title)} <small>${d.week === duels.week ? 'this week' : esc(dayText(d.week, { month: 'short', day: 'numeric' }))} · ${d.verdict ? (d.verdict.winner === 'Draw' ? 'a draw' : `won by ${esc(d.verdict.winner)}`) : d.a.text && d.b.text ? 'both answered' : d.a.text || d.b.text ? 'one answered' : 'no answer yet'}</small></summary>${d.verdict ? `<div class="gm-res info"><b>The coach: ${d.verdict.winner === 'Draw' ? 'a draw' : esc(d.verdict.winner) + ' answered better'} (${d.verdict.a} of 5 and ${d.verdict.b} of 5)</b>${esc(d.verdict.why)}</div>` : ''}
+        ${[d.a, d.b].map((p) => `<div class="gm-mine"><b>${esc(p.name)}</b>${p.text ? esc(p.text) : 'No answer yet.'}</div>`).join('')}</details>`).join('')}` : ''}
+` : '<p class="gm-tip">No duels yet.</p>';
+    } else if (tab === 'shop') {
+      body = shopAdminHtml(shop);
+    } else if (tab === 'rules') {
+      body = `      <p class="gm-tip">A dispatcher gets one of these cases only after you approve the rule as it is written here. The other ${rules.open} cases teach general habits (ask the missing question, think one step ahead, stay respectful) and state no company rule.</p>
+      <ul class="gm-rules">${rules.cases.map((c) => `<li class="${c.approved ? 'ok' : ''}"><div><b>${esc(c.title)}</b><p>${esc(c.rule)}</p><span>${c.approved ? `Approved${c.by ? ' by ' + esc(c.by) : ''}: used in the training` : 'Not approved: not used in the training'}</span></div>
+        <button type="button" class="btn ${c.approved ? 'plain' : 'primary'}" data-act="gmRule" data-id="${c.id}" data-on="${c.approved ? 0 : 1}">${c.approved ? 'Remove approval' : 'Approve'}</button></li>`).join('')}</ul>`;
+    } else {
+      body = `<p class="gm-tip">Accounts, reminders, the weekly digest and the knowledge base.</p>
       <form id="gmSetup" class="gm-setup">
         <div class="blk gm-botblk">${pic('bot-avatar', 56)}<b>Dispatchers make their own account</b>
           ${setup.link ? `<p>Send this link to a dispatcher. The bot asks the name and the email, makes the account and sends the password in the private chat.</p>
@@ -691,23 +732,12 @@
         <div class="blk"><b>Recordings</b><p>The audio is deleted after ${setup.keepDays} days. The text and the summary stay.</p></div>
         <div class="drow"><button class="btn primary">Save</button></div>
       </form>
-      ${shopAdminHtml(shop)}
-      ${duels.duels.length ? `<h2>Weekly duels <small>two dispatchers, one case, both answers</small></h2>${duels.duels.map((d) => `<details class="gm-past"><summary>${esc(d.a.name)} and ${esc(d.b.name)}: ${esc(d.title)} <small>${d.week === duels.week ? 'this week' : esc(dayText(d.week, { month: 'short', day: 'numeric' }))} · ${d.verdict ? (d.verdict.winner === 'Draw' ? 'a draw' : `won by ${esc(d.verdict.winner)}`) : d.a.text && d.b.text ? 'both answered' : d.a.text || d.b.text ? 'one answered' : 'no answer yet'}</small></summary>${d.verdict ? `<div class="gm-res info"><b>The coach: ${d.verdict.winner === 'Draw' ? 'a draw' : esc(d.verdict.winner) + ' answered better'} (${d.verdict.a} of 5 and ${d.verdict.b} of 5)</b>${esc(d.verdict.why)}</div>` : ''}
-        ${[d.a, d.b].map((p) => `<div class="gm-mine"><b>${esc(p.name)}</b>${p.text ? esc(p.text) : 'No answer yet.'}</div>`).join('')}</details>`).join('')}` : ''}
-      <h2>Last 30 days <small>how much each one trained, and where each one is weak</small></h2>
-      <div class="sheet"><table class="gm-team gm-trend"><thead><tr><th>Dispatcher</th><th class="n">Days</th><th class="n">Average</th><th class="n">Last 7 / the 7 before</th>${trends.skills.map(([, n]) => `<th class="n">${n}</th>`).join('')}<th>Weakest</th></tr></thead><tbody>
-      ${trends.people.map((p) => `<tr><th scope="row"><a href="#/me?user=${p.id}">${esc(p.name)}</a></th><td class="n">${p.days}</td><td class="n">${p.avg ?? '–'}</td><td class="n">${p.last7 ?? '–'} / ${p.prev7 ?? '–'}${p.last7 !== null && p.prev7 !== null && p.last7 !== p.prev7 ? `<span class="${p.last7 > p.prev7 ? 'up' : 'dn'}">${p.last7 > p.prev7 ? '▲' : '▼'}</span>` : ''}</td>
-        ${trends.skills.map(([k]) => { const v = p.skills[k]; return `<td class="n"><span class="sk ${v === null ? '' : v < 50 ? 'lo' : v < 75 ? 'mid' : 'hi'}">${v === null ? '–' : v + '%'}</span></td>`; }).join('')}
-        <td>${p.weakest ? esc((trends.skills.find(([k]) => k === p.weakest) || [])[1] || '') : p.days >= 3 ? 'None under 75%' : 'Too few days'}</td></tr>`).join('') || '<tr><td colspan="11" class="hint">No dispatchers yet.</td></tr>'}
-      </tbody></table></div>
-      <h2>Today's recordings <small>what each dispatcher said</small></h2>
-      ${r.stt ? '' : '<p class="gm-tip">Speech to text is not set up, so there is no text or summary yet: add OPENAI_API_KEY on Railway.</p>'}
-      ${said.length ? `<ul class="gm-voices">${said.map(([p, v]) => `<li><span>${esc(p.name)}<small>${v.kind === 'improve' ? 'What I want to improve' : 'Audio note'} · ${mmss(v.seconds)}</small></span>${player(v)}${saidHtml(v)}</li>`).join('')}</ul>` : '<p class="gm-tip">No recordings yet today.</p>'}
-      <h2>Cases that state a company rule</h2>
-      <p class="gm-tip">A dispatcher gets one of these cases only after you approve the rule as it is written here. The other ${rules.open} cases teach general habits (ask the missing question, think one step ahead, stay respectful) and state no company rule.</p>
-      <ul class="gm-rules">${rules.cases.map((c) => `<li class="${c.approved ? 'ok' : ''}"><div><b>${esc(c.title)}</b><p>${esc(c.rule)}</p><span>${c.approved ? `Approved${c.by ? ' by ' + esc(c.by) : ''}: used in the training` : 'Not approved: not used in the training'}</span></div>
-        <button type="button" class="btn ${c.approved ? 'plain' : 'primary'}" data-act="gmRule" data-id="${c.id}" data-on="${c.approved ? 0 : 1}">${c.approved ? 'Remove approval' : 'Approve'}</button></li>`).join('')}</ul></div></main>`;
+`;
+    }
+    view.innerHTML = header('training') + `<main>${App.pageHead('Dispatcher training', 'Each dispatcher\'s daily training: about 25 minutes, seven parts.', '<button type="button" class="btn primary" data-act="gmAddDisp">Add a dispatcher</button> <a class="btn" href="#/daily">Try it yourself</a>')}
+      ${nav}<div class="gm gm-tbody" style="max-width:none">${body}</div></main>`;
   }
+  App.on('gmTShow', (b) => { teamShow = b.dataset.k; App.render(); });
   // a dispatcher's account: name, email and a password the admin hands over
   // who has his own sign-in, and who has used it
   const seenText = (at) => { const m = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000)); return m < 2 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };

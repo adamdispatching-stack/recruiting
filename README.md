@@ -148,6 +148,9 @@ server checks the same limits; a photo that still is not a notebook page is remo
   named by teammates, the "needs attention" lines from the audio notes, and what waits for a decision.
 - **Empty recordings.** When almost nothing was said, the recording's points are taken back and wait until an admin
   listens and gives them or not (needs the text, so `OPENAI_API_KEY`).
+- **The Dispatcher training page is in tabs**: Dispatchers, Last 30 days, Recordings, Duels, Rewards, Company rules and
+  Set-up. Each tab loads only what it shows (`#/training?tab=setup` and so on). The Dispatchers tab has quick filters:
+  not done today, never signed in, no login.
 - **Last 30 days** on the Dispatcher training page: days trained, average, the last 7 days against the 7 before, and
   each skill in percent with the weakest one named.
 - **Dispatchers approve each other's knowledge.** On **Build knowledge** a dispatcher sees what teammates wrote and

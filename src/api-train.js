@@ -1081,7 +1081,8 @@ module.exports = (app) => {
   app.get('/api/train/team', needUser, lib.needAdmin, wrap(async (req, res) => {
     const day = await lib.today();
     const people = (await q(`SELECT * FROM users WHERE active AND role = 'dispatcher' ORDER BY lower(name)`)).rows; const out = [];
-    for (const u of people) {
+    // each dispatcher's numbers are worked out side by side, not one after another
+    await Promise.all(people.map(async (u) => {
       const xp = await totalXp(u.id); const st = await streakOf(u, day);
       const d = (await q(`SELECT tasks, score, done_at FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
       const a = (await q(`SELECT count(*) FILTER (WHERE done_at IS NOT NULL)::int sessions, max(day) FILTER (WHERE done_at IS NOT NULL)::text last,
@@ -1095,7 +1096,7 @@ module.exports = (app) => {
         noLogin: String(u.email).endsWith('@no-login.fleethire'), fromBot: !!u.from_tg, seenAt: u.last_seen_at || null,
         viaBot: !!(await q(`SELECT 1 FROM train_join WHERE user_id = $1 AND step = 'done'`, [u.id])).rows[0],
         said: (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 AND day = $2 ORDER BY kind DESC`, [u.id, day])).rows.map(vOut) });
-    }
+    }));
     voiceCatchUp().catch(() => {});
     res.json({ today: day, ai: claude.on(), stt: stt.on(), people: out.sort((x, y) => y.xp - x.xp || x.name.localeCompare(y.name)) });
   }));
