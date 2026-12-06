@@ -3,7 +3,7 @@
 // bot learned, fix answers that disagree, merge duplicates. Dispatchers read it. A printable handbook for new people.
 (() => {
   const { $, esc, view, S, api, toast, fail, on, onChange, header, dialog, plural, when, dateText } = App;
-  let data = null, words = '', found = null, topic = '', kind = '', show = 'use';
+  let data = null, words = '', found = null, topic = '', kind = '', show = 'use', team = false; // team: only what dispatchers added
   const day = (d) => (d ? dateText(String(d).slice(0, 10), { month: 'short', day: 'numeric' }) : '');
   const sourceText = (x) => (x.source === 'added' ? `Added by ${esc(x.added_by || 'the team')}` : x.source === 'learned' ? `Answered by ${esc(x.added_by || 'the team')}` : esc(x.added_by || 'Learned from the groups'));
   const groupsText = (x) => { const g = (x.groups || []).filter(Boolean); return g.length ? `${g.slice(0, 3).map(esc).join(', ')}${g.length > 3 ? ` and ${g.length - 3} more` : ''}` : ''; };
@@ -27,14 +27,15 @@
 
   function filtered() {
     const all = data.entries;
-    return all.filter((x) => (!kind || x.kind === kind || (kind === 'general' && x.kind === 'accounting'))
+    return all.filter((x) => (!team || x.added_by_id) && (!kind || x.kind === kind || (kind === 'general' && x.kind === 'accounting'))
       && (show === 'use' ? x.active : show === 'review' ? !x.active && x.review : show === 'conflict' ? !!x.conflict_note : !x.active && !x.review));
   }
 
   async function viewKb() {
     const live = App.drawing(); data = await api('/api/kb'); if (!live()) return;
     document.title = 'Knowledge base · FleetHire';
-    const all = data.entries, T = data.topics;
+    const anyTeam = data.entries.some((x) => x.added_by_id); if (!anyTeam) team = false;
+    const all = data.entries.filter((x) => !team || x.added_by_id), T = data.topics;
     const nReview = all.filter((x) => !x.active && x.review).length, nConf = all.filter((x) => x.conflict_note).length, nOff = all.filter((x) => !x.active && !x.review).length;
     if (!data.canEdit) show = 'use';
     const base = filtered();
@@ -60,7 +61,8 @@
       ${results}
       <div class="pagebar">${data.canEdit ? `<div class="seg" role="group" aria-label="Show">${[['use', 'In use', all.filter((x) => x.active).length], ['review', 'To approve', nReview], ['conflict', 'Disagree', nConf], ['off', 'Turned off', nOff]].filter(([k, , n]) => n || k === 'use' || k === show)
         .map(([k, l, n]) => `<button data-act="kbShow" data-k="${k}" class="${show === k ? 'on' : ''}">${l} ${n}</button>`).join('')}</div>` : ''}
-        ${kinds.length ? '<div class="seg" role="group" aria-label="Kind">' : '<div hidden>'}${kinds.map(([k, l]) => `<button data-act="kbKind" data-k="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div><span class="grow"></span></div>
+        ${kinds.length ? '<div class="seg" role="group" aria-label="Kind">' : '<div hidden>'}${kinds.map(([k, l]) => `<button data-act="kbKind" data-k="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${data.canEdit && anyTeam ? `<div class="seg" role="group" aria-label="Added by"><button data-act="kbTeam" data-k="" class="${team ? '' : 'on'}">Everyone</button><button data-act="kbTeam" data-k="1" class="${team ? 'on' : ''}">Added by the team</button></div>` : ''}<span class="grow"></span></div>
       <div class="kbgrid"><div class="kbleft"><nav class="kbnav" aria-label="Topics"><button data-act="kbTopic" data-k="" class="${topic ? '' : 'on'}">All topics <span>${base.length}</span></button>
           ${order.map((k) => `<button data-act="kbTopic" data-k="${k}" class="${topic === k ? 'on' : ''}">${esc(T[k])} <span>${byTopic[k].length}</span></button>`).join('')}</nav>
           <div class="kbside">${data.recruiter ? '' : `<div class="kbmore"><b>Also what the team knows</b><a href="#/places">Shops & services <span>${data.more.places}</span></a><a href="#/playbook">Road case playbooks <span>${data.more.playbooks}</span></a>${S.me.role === 'admin' ? `<a href="#/telegram?tab=desk">Team words <span>${data.more.terms}</span></a>` : `<span class="kbml">Team words <span>${data.more.terms}</span></span>`}</div>`}
@@ -92,6 +94,7 @@
   const byId = (b) => data.entries.find((x) => x.id === +b.closest('[data-kb]').dataset.kb);
   const patch = async (b, body, msg) => { try { await api('/api/kb/' + byId(b).id, { method: 'PATCH', body }); if (msg) toast(msg); viewKb(); } catch (e) { fail(e); } };
   on('kbShow', (b) => { show = b.dataset.k; topic = ''; viewKb(); });
+  on('kbTeam', (b) => { team = !!b.dataset.k; topic = ''; viewKb(); });
   on('kbKind', (b) => { kind = b.dataset.k; topic = ''; viewKb(); });
   on('kbTopic', (b) => { topic = b.dataset.k; viewKb().then(() => window.scrollTo(0, 0)); });
   on('kbOn', (b) => patch(b, { active: true }, 'Approved: the bot uses it now'));
@@ -102,7 +105,7 @@
   on('kbDel', async (b) => { if (!confirm('Delete this for good?')) return; try { await api('/api/kb/' + byId(b).id, { method: 'DELETE' }); viewKb(); } catch (e) { fail(e); } });
   on('kbPrint', () => window.print());
   on('kbTidy', async (b) => { b.disabled = true; b.textContent = 'Tidying…'; try { const r = await api('/api/kb/tidy', { method: 'POST' }); toast(`Tidied ${r.tidied || 0}${r.merged ? `, merged ${r.merged}` : ''}${r.conflicts ? `, ${r.conflicts} disagree` : ''}`); viewKb(); } catch (e) { fail(e); b.disabled = false; b.textContent = 'Tidy now'; } });
-  on('kbGo', (b, e) => { e.preventDefault(); const x = data.entries.find((y) => y.id === +b.dataset.id); if (x) { show = x.conflict_note ? 'conflict' : x.active ? 'use' : x.review ? 'review' : 'off'; kind = ''; topic = x.topic || ''; } words = ''; found = null;
+  on('kbGo', (b, e) => { e.preventDefault(); const x = data.entries.find((y) => y.id === +b.dataset.id); if (x) { show = x.conflict_note ? 'conflict' : x.active ? 'use' : x.review ? 'review' : 'off'; kind = ''; topic = x.topic || ''; if (!x.added_by_id) team = false; } words = ''; found = null;
     viewKb().then(() => { const el = document.querySelector(`[data-kb="${b.dataset.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }); });
   onChange('kbAuto', async (el) => { try { await api('/api/kb/settings', { method: 'PUT', body: { auto: el.checked } }); toast('Saved'); } catch (e) { fail(e); } });
   document.addEventListener('input', (e) => {

@@ -219,7 +219,7 @@ server checks the same limits; a photo that still is not a notebook page is remo
 - **Audio is kept 15 days.** After that the sound is deleted; the text and the summary stay.
   Reminders, the digest and the clean-up are in `src/train-jobs.js` and run in the copy of the server that runs the bot.
 - **Build knowledge** (`#/know`): a dispatcher answers a question the site asks, or writes an own question and answer.
-  Each entry carries their name, gives 10 XP (5 entries a day) and waits under **Knowledge base > To approve**; 15 XP more
+  Each entry carries their name, gives 10 XP (5 entries a day) and waits under **Knowledge base > To approve** (the **Added by the team** filter shows only what dispatchers added); 15 XP more
   when an admin approves it. An entry that repeats an existing one is refused: by matching words, and with
   `ANTHROPIC_API_KEY` set also by the AI (`TRAIN_KB_MODEL`, default `claude-haiku-5-5`), which then also writes the
   questions from what the knowledge base lacks. Without the key the questions come from a fixed list in `src/train.js`.
