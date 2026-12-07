@@ -336,9 +336,11 @@ window.App = (() => {
     const disp = S.me.role === 'dispatcher';
     // the menu in groups, by the job each page does; the rarely used admin pages are in System, folded until opened
     const groups = disp ? [
-      ['', [['#/me', 'My profile', 'me', 'badges'], ['#/daily', 'Daily training', 'daily', 'ai'], ['#/know', 'Build knowledge', 'know', 'kb'], ['#/duel', 'Weekly duel', 'duel'], ['#/shop', 'Reward shop', 'shop']]],
-      ['Dispatch', [['#/trucks', 'Trucks', 'trucks'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/active', 'Active drivers', 'active'], ['#/cases', 'Road cases', 'cases'], ['#/telegram', 'Telegram', 'telegram']]],
-      ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
+      // a dispatcher: his own page first, then what he trains, what he works with on shift, and what the team knows (the same names and order as the admin's menu)
+      ['', [['#/me', 'My profile', 'me', 'badges']]],
+      ['Training', [['#/daily', 'Daily training', 'daily', 'ai'], ['#/duel', 'Weekly duel', 'duel'], ['#/shop', 'Reward shop', 'shop']]],
+      ['Fleet', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/telegram', 'Telegram', 'telegram']]],
+      ['Knowledge', [['#/kb', 'Knowledge base', 'kb'], ['#/know', 'Add what you know', 'know', 'ai'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
     ] : [
       ['', [['#/', admin ? 'Dashboard' : 'My day', 'home']]],
       [admin ? 'Driver recruiting' : 'Recruiting', [['#/leads', 'Leads', 'leads'], ['#/onboarding', 'Onboarding', 'onboarding'], ...(admin ? [] : [['#/trucks', 'Trucks', 'trucks']]), ['#/facebook', 'Facebook', 'facebook'], ['#/badges', admin ? 'Recruiter badges' : 'Badges', 'badges']]],
