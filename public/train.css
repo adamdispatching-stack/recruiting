@@ -878,3 +878,10 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-fbbox .gm-past .gm-fbi{margin-top:10px;margin-bottom:0}
 .gm-coach{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--blue-t);color:#173B73}
 .gm-coach b{display:block;margin-bottom:2px}.gm-coach p{margin:0}.gm-coach ul{margin:6px 0 0;padding-left:18px}
+/* most praised: the count first, the notes under the row */
+.gm-praise td b{font-size:15px}.gm-praise tr.none>*{color:var(--mut)}.gm-praise tr.none a{color:inherit}
+.gm-praise .gm-pone{display:block;margin-top:2px;color:var(--yellow-ink);font-size:12px;font-weight:600}
+.gm-praise .gm-pnotes td{padding:4px 12px 14px;background:var(--page);white-space:normal}
+.gm-praise .gm-pnotes .gm-kudos{max-width:760px}
+.gm-team.gm-praise .gm-pnotes td,.gm-team.gm-praise .gm-pnotes p{white-space:normal}
+@media (max-width:700px){.gm-praise .gm-pnotes .gm-kudos{max-width:calc(100vw - 96px)}}

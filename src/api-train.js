@@ -1102,6 +1102,26 @@ module.exports = (app) => {
   }));
 
   // ---------- the last 30 days (admin): how much each one trained, and where each one is weak ----------
+  // who the team praises: how often each dispatcher was named ("worked hard today" and thanks), by how many different
+  // people, and what was written. A count only: what it means is for the admin to judge.
+  app.get('/api/train/praise', needUser, lib.needAdmin, wrap(async (req, res) => {
+    const day = await lib.today(); const from = { week: T.addDays(day, -6), month: T.addDays(day, -29), all: '' };
+    const people = (await q(`SELECT id, name FROM users WHERE active AND role = 'dispatcher' ORDER BY lower(name)`)).rows;
+    const rows = (await q(`SELECT n.to_id, n.from_id, n.day::text d, n.kind, n.text, f.name FROM train_named n JOIN users f ON f.id = n.from_id ORDER BY n.day DESC, n.at DESC LIMIT 20000`)).rows;
+    const blank = () => ({ n: 0, day: 0, thanks: 0, from: 0, top: 0, gave: 0 });
+    const by = new Map(people.map((u) => [u.id, { id: u.id, name: u.name, week: blank(), month: blank(), all: blank(), notes: [], givers: { week: {}, month: {}, all: {} } }]));
+    for (const r of rows) {
+      const to = by.get(r.to_id), giver = by.get(r.from_id);
+      for (const span of ['week', 'month', 'all']) {
+        if (r.d < from[span]) continue;
+        if (to) { const s = to[span]; s.n += 1; s[r.kind === 'day' ? 'day' : 'thanks'] += 1; to.givers[span][r.from_id] = (to.givers[span][r.from_id] || 0) + 1; }
+        if (giver) giver[span].gave += 1;
+      }
+      if (to && to.notes.length < 20) to.notes.push({ day: r.d, kind: r.kind, text: r.text, from: r.name });
+    }
+    for (const p of by.values()) { for (const span of ['week', 'month', 'all']) { const g = Object.values(p.givers[span]); p[span].from = g.length; p[span].top = g.length ? Math.max(...g) : 0; } delete p.givers; }
+    res.json({ today: day, from, people: [...by.values()] });
+  }));
   app.get('/api/train/trends', needUser, lib.needAdmin, wrap(async (req, res) => {
     const day = await lib.today(); const P = T.POINTS; const out = [];
     const people = (await q(`SELECT id, name FROM users WHERE active AND role = 'dispatcher' ORDER BY lower(name)`)).rows;

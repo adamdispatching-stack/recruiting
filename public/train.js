@@ -706,19 +706,21 @@
   // An admin: every dispatcher's training
   // =====================================================================================================
   // the page in tabs: each tab loads only what it shows, so the team list opens fast
-  const TEAM_TABS = [['team', 'Dispatchers'], ['trend', 'Last 30 days'], ['said', 'Recordings'], ['duels', 'Duels'], ['shop', 'Rewards'], ['rules', 'Company rules'], ['setup', 'Set-up']];
+  const TEAM_TABS = [['team', 'Dispatchers'], ['trend', 'Last 30 days'], ['praise', 'Most praised'], ['said', 'Recordings'], ['duels', 'Duels'], ['shop', 'Rewards'], ['rules', 'Company rules'], ['setup', 'Set-up']];
   const TEAM_SHOW = [['all', 'All'], ['notyet', 'Not done today'], ['never', 'Never signed in'], ['none', 'No login']];
   let teamShow = 'all';
+  const PRAISE_SPANS = [['week', 'Last 7 days'], ['month', 'Last 30 days'], ['all', 'All time']];
+  let praiseSpan = 'month', praiseOpen = 0;
   const teamRow = (p) => `<tr data-u="${p.id}"><th scope="row"><span class="who">${p.photo ? `<img src="${photoUrl(p)}" alt="">` : `<i>${esc(initials(p.name))}</i>`}<span><a href="#/me?user=${p.id}">${esc(p.name)}</a>${accState(p)}</span></span></th>
         <td>${p.today.done ? `<span class="gm-pill ok">Done · ${p.today.score}</span>` : p.today.parts ? `<span class="gm-pill warn">${p.today.parts} of 7</span>` : '<span class="gm-pill">Not started</span>'}</td>
         <td class="n">${p.week} of 7</td><td class="n">${p.avg7 ?? '–'}</td><td class="n">${p.streak}<span class="mut"> / ${p.best}</span></td><td class="lv">${p.level.n} · ${esc(p.level.name)}<small>${num(p.xp)} XP</small></td>
         <td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td class="acts"><button type="button" class="linkbtn" data-act="gmNotDisp" data-id="${p.id}" data-name="${esc(p.name)}">Not a dispatcher</button></td></tr>`;
   async function viewTeam(params) {
     const live = App.drawing(); const tab = TEAM_TABS.some(([k]) => k === (params && params.get('tab'))) ? params.get('tab') : 'team';
-    const need = { team: ['team', 'off'], trend: ['trends'], said: ['team'], duels: ['duels'], shop: ['shop'], rules: ['rules'], setup: ['setup'] }[tab];
-    const URL = { team: '/api/train/team', off: '/api/train/off', trends: '/api/train/trends', duels: '/api/train/duels', shop: '/api/train/shop/admin', rules: '/api/train/rules', setup: '/api/train/setup' };
+    const need = { team: ['team', 'off'], trend: ['trends'], praise: ['praise'], said: ['team'], duels: ['duels'], shop: ['shop'], rules: ['rules'], setup: ['setup'] }[tab];
+    const URL = { team: '/api/train/team', off: '/api/train/off', trends: '/api/train/trends', praise: '/api/train/praise', duels: '/api/train/duels', shop: '/api/train/shop/admin', rules: '/api/train/rules', setup: '/api/train/setup' };
     const got = await Promise.all(need.map((k) => api(URL[k]).catch((e) => (k === 'off' ? { people: [] } : Promise.reject(e))))); if (!live()) return;
-    const D = Object.fromEntries(need.map((k, i) => [k, got[i]])); const r = D.team, off = D.off, trends = D.trends, duels = D.duels, shop = D.shop, rules = D.rules, setup = D.setup;
+    const D = Object.fromEntries(need.map((k, i) => [k, got[i]])); const r = D.team, off = D.off, trends = D.trends, praise = D.praise, duels = D.duels, shop = D.shop, rules = D.rules, setup = D.setup;
     document.title = 'Dispatcher training · FleetHire';
     const nav = `<nav class="teamtabs gm-ttabs" aria-label="Dispatcher training">${TEAM_TABS.map(([k, l]) => `<a href="#/training${k === 'team' ? '' : '?tab=' + k}" class="${k === tab ? 'on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
     let body = '';
@@ -740,6 +742,21 @@
         ${trends.skills.map(([k]) => { const v = p.skills[k]; return `<td class="n"><span class="sk ${v === null ? '' : v < 50 ? 'lo' : v < 75 ? 'mid' : 'hi'}">${v === null ? '–' : v + '%'}</span></td>`; }).join('')}
         <td>${p.weakest ? esc((trends.skills.find(([k]) => k === p.weakest) || [])[1] || '') : p.days >= 3 ? 'None under 75%' : 'Too few days'}</td></tr>`).join('') || '<tr><td colspan="11" class="hint">No dispatchers yet.</td></tr>'}
       </tbody></table></div>
+`;
+    } else if (tab === 'praise') {
+      const sp = praiseSpan; const list = praise.people.slice().sort((a, b) => b[sp].n - a[sp].n || b[sp].from - a[sp].from || a.name.localeCompare(b.name));
+      const any = list.some((p) => p[sp].n); let rank = 0, last = null, shown = 0;
+      body = `<p class="gm-tip">How often each dispatcher was named by the others: in "Who on the team worked hard today?" at the end of the training, and in thanks on a profile. A dispatcher can name one person a day.</p>
+      <div class="seg gm-tshow" role="group" aria-label="Period">${PRAISE_SPANS.map(([k, l]) => `<button type="button" data-act="gmPSpan" data-k="${k}" class="${k === sp ? 'on' : ''}" aria-pressed="${k === sp}">${l}</button>`).join('')}</div>
+      <div class="sheet"><table class="gm-team gm-trend gm-praise"><thead><tr><th class="n">#</th><th>Dispatcher</th><th class="n">Times named</th><th class="n">Worked hard</th><th class="n">Thanks</th><th class="n">By different people</th><th class="n">Praise given</th><th></th></tr></thead><tbody>
+      ${list.map((p) => { const s = p[sp]; shown += 1; if (s.n && (last === null || s.n !== last)) { rank = shown; last = s.n; }
+        const notes = p.notes.filter((x) => x.day >= praise.from[sp]); const open = praiseOpen === p.id;
+        return `<tr class="${s.n ? '' : 'none'}"><td class="n">${s.n ? rank : ''}</td><th scope="row"><a href="#/me?user=${p.id}">${esc(p.name)}</a>${s.n >= 4 && s.top * 2 > s.n ? `<small class="gm-pone">${s.top} of ${s.n} from one person</small>` : ''}</th>
+        <td class="n"><b>${s.n}</b></td><td class="n">${s.day}</td><td class="n">${s.thanks}</td><td class="n">${s.from}</td><td class="n">${s.gave}</td>
+        <td class="acts">${notes.length ? `<button type="button" class="linkbtn" data-act="gmPOpen" data-id="${p.id}" aria-expanded="${open}">${open ? 'Hide' : 'What they wrote'}</button>` : ''}</td></tr>
+        ${open && notes.length ? `<tr class="gm-pnotes"><td></td><td colspan="7"><ul class="gm-kudos">${notes.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))} · ${k.kind === 'day' ? 'Worked hard today' : 'Thanks'}</span></li>`).join('')}</ul>${s.n > notes.length ? `<p class="gm-tip">The latest ${notes.length} of ${s.n}.</p>` : ''}</td></tr>` : ''}`; }).join('') || '<tr><td colspan="8" class="hint">No dispatchers yet.</td></tr>'}
+      </tbody></table></div>
+      ${any ? '' : '<p class="gm-tip">Nobody was named in this period.</p>'}
 `;
     } else if (tab === 'said') {
       const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
@@ -779,6 +796,8 @@
       ${nav}<div class="gm gm-tbody" style="max-width:none">${body}</div></main>`;
   }
   App.on('gmTShow', (b) => { teamShow = b.dataset.k; App.render(); });
+  App.on('gmPSpan', (b) => { praiseSpan = b.dataset.k; App.render(); });
+  App.on('gmPOpen', (b) => { praiseOpen = praiseOpen === +b.dataset.id ? 0 : +b.dataset.id; App.render(); });
   // a dispatcher's account: name, email and a password the admin hands over
   // who has his own sign-in, and who has used it
   const seenText = (at) => { const m = Math.max(0, Math.round((Date.now() - new Date(at).getTime()) / 60000)); return m < 2 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
