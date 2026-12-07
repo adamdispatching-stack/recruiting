@@ -776,6 +776,17 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS train_thanks (id SERIAL PRIMARY KEY, from_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, to_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, text TEXT NOT NULL,
       at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (from_id, to_id, day));
     CREATE INDEX IF NOT EXISTS train_thanks_to ON train_thanks(to_id, day);
+    -- Truck school: lessons passed, the questions that come back, the day's questions, and real photos of parts
+    CREATE TABLE IF NOT EXISTS truck_pass (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL, best INT NOT NULL DEFAULT 0, tries INT NOT NULL DEFAULT 0,
+      passed_at TIMESTAMPTZ, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, lesson_id));
+    CREATE TABLE IF NOT EXISTS truck_review (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, qid TEXT NOT NULL, box INT NOT NULL DEFAULT 0, due DATE NOT NULL,
+      seen INT NOT NULL DEFAULT 0, wrong INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, qid));
+    CREATE INDEX IF NOT EXISTS truck_review_due ON truck_review(user_id, due);
+    CREATE TABLE IF NOT EXISTS truck_daily (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, qids JSONB NOT NULL, given JSONB, pts INT NOT NULL DEFAULT 0,
+      done_at TIMESTAMPTZ, PRIMARY KEY (user_id, day));
+    CREATE TABLE IF NOT EXISTS truck_photos (id SERIAL PRIMARY KEY, part TEXT NOT NULL, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, mime TEXT NOT NULL, size INT NOT NULL, data BYTEA NOT NULL,
+      note TEXT NOT NULL DEFAULT '', state TEXT NOT NULL DEFAULT 'pending', by_id INT REFERENCES users(id) ON DELETE SET NULL, decided_at TIMESTAMPTZ, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE INDEX IF NOT EXISTS truck_photos_part ON truck_photos(part, state);
     CREATE OR REPLACE VIEW train_named AS SELECT from_id, to_id, day, text, at, 'day'::text kind FROM train_kudos UNION ALL SELECT from_id, to_id, day, text, at, 'thanks'::text FROM train_thanks;
     CREATE TABLE IF NOT EXISTS kb_comments (id SERIAL PRIMARY KEY, entry_id INT NOT NULL REFERENCES tg_knowledge(id) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE INDEX IF NOT EXISTS kb_comments_entry ON kb_comments(entry_id, id);

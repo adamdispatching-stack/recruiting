@@ -579,7 +579,9 @@ async function todayOf(u) {
       write: k.why === undefined ? null : { ask: c.write.ask, reply: k.reply || '', model: k.reply ? c.write.model : null, points: k.reply ? c.write.points : null, self: k.self || null, ai: k.ai || null } },
     reflect: { questions: T.REFLECT, answers: f.done ? Object.fromEntries(T.REFLECT.map((x) => [x.key, f[x.key] || ''])) : null, kudos: f.kudos || null, done: !!f.done, pts: f.pts || 0 },
     voice: rec(t.voice, 'voice'), grow: rec(t.grow, 'grow'), team: await teamOf(u.id),
-    note: { done: !!(t.note && t.note.id), id: (t.note || {}).id || null, pts: (t.note || {}).pts || 0 } };
+    note: { done: !!(t.note && t.note.id), id: (t.note || {}).id || null, pts: (t.note || {}).pts || 0 },
+    // Truck school: one or two questions from lessons this person passed (a small extra, outside the 100 points)
+    truck: await require('./api-truck').reviewOf(u.id, day).catch(() => null) };
 }
 
 // ---------- the end of the day's training ----------
@@ -950,7 +952,10 @@ module.exports = (app) => {
     const row = (await q(`SELECT done_at FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
     const d = (await q(`SELECT a_id, a_text, b_text FROM train_duels WHERE week = $2 AND $1 IN (a_id, b_id)`, [u.id, weekOf(day)])).rows[0];
     const know = +(await q(`SELECT count(*)::int n FROM tg_knowledge k WHERE NOT k.active AND k.review AND k.added_by_id IS NOT NULL AND k.added_by_id <> $1 AND NOT EXISTS (SELECT 1 FROM kb_votes v WHERE v.entry_id = k.id AND v.user_id = $1)`, [u.id])).rows[0].n;
-    res.json({ feedback: (await feedbackOf(u.id, day)).fresh, training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
+    // Truck school: reminders that are due today and not answered yet
+    const school = !!(await q(`SELECT 1 FROM truck_daily WHERE user_id = $1 AND day = $2 AND done_at IS NULL
+      UNION ALL SELECT 1 FROM truck_review r WHERE r.user_id = $1 AND r.due <= $2 AND NOT EXISTS (SELECT 1 FROM truck_daily d WHERE d.user_id = $1 AND d.day = $2) LIMIT 1`, [u.id, day])).rows[0];
+    res.json({ school, feedback: (await feedbackOf(u.id, day)).fresh, training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
   }));
   // ---------- the month as a story ----------
   app.get('/api/train/story', needUser, wrap(async (req, res) => {

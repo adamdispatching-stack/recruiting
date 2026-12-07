@@ -1,0 +1,321 @@
+{
+  "id": "trailer",
+  "title": "The trailer and the reefer",
+  "blurb": "How tractor and trailer hook together, the four things that break on a trailer, and why a reefer problem can cost the whole load.",
+  "lessons": [
+    {
+      "id": "trailer-1",
+      "title": "Hooking up: kingpin, fifth wheel and three lines",
+      "simple": [
+        "The trailer has a steel pin under its nose, the **kingpin**. The tractor has a plate with jaws, the **fifth wheel**. The jaws lock around the pin.",
+        "Three coiled lines go from the cab to the trailer. Red gives the trailer its air. It is the boss: no red, no moving, because the trailer's springs lock its brakes.",
+        "Blue puts the trailer brakes on when the driver presses the pedal. The black cord carries only electricity, for lights, signals and the trailer's ABS.",
+        "After every hook-up the driver does a tug test: lock the trailer brakes and pull gently. The trailer must hold."
+      ],
+      "phone": {
+        "says": "I hooked up to the trailer and its brakes will not release.",
+        "means": "The trailer is not getting its supply air, so its spring brakes stay locked. One possible cause is that the red and blue lines are crossed.",
+        "do": "Ask if red is on red and blue is on blue, and if he hears air leaking where the lines connect. Note the delay for the pickup."
+      },
+      "deeper": [
+        "The kingpin is a 2 inch pin, and the fifth wheel's cast-steel jaws lock around it.",
+        "The red gladhand is the supply (emergency) line: it charges the trailer tanks and holds the trailer spring brakes off.",
+        "The blue gladhand is the service line: the pressure in it mirrors the brake pedal.",
+        "The black 7-way connector has seven pins: ground, tail lamps, left turn, right turn, stop lamps, ABS power and auxiliary.",
+        "After the tug test the driver shines a flashlight on the jaws to confirm they closed around the kingpin, not behind it.",
+        "Many fifth wheels slide forward and back to shift weight between the steer and drive axles, and after every slide the lock pins must be fully home."
+      ],
+      "img": "16-trailer-reefer",
+      "model": { "flow": "couple" },
+      "parts": ["fifthwheel", "kingpin", "fwjaws", "gladhands"],
+      "questions": [
+        {
+          "q": "What does the red line to the trailer do?",
+          "options": [
+            "It gives the trailer its air and holds its spring brakes off",
+            "It puts the trailer brakes on when the driver presses the brake pedal",
+            "It powers the trailer's lights and its ABS computer",
+            "It locks the fifth wheel jaws around the kingpin"
+          ],
+          "why": "Red is the boss: it supplies the trailer's air. Without it the trailer's springs lock the brakes and nothing moves."
+        },
+        {
+          "q": "What does the black cord between tractor and trailer carry?",
+          "options": [
+            "Only electricity, for lights, signals and ABS",
+            "Air for the trailer's brake tanks",
+            "The brake signal from the pedal to the trailer brakes",
+            "Fuel for the reefer's small engine"
+          ],
+          "why": "The black 7-way cord is the messenger. It carries no air at all, only electricity."
+        },
+        {
+          "q": "A driver has just hooked up and the trailer brakes will not release. What do you ask first?",
+          "options": [
+            "Whether the red and blue lines are on the right connectors",
+            "Whether the reefer has enough fuel in its own tank",
+            "Whether the landing gear crank is in low or high gear",
+            "Whether the trailer tires are worn in the middle"
+          ],
+          "why": "Crossed lines mean the trailer gets no supply air, so its spring brakes stay locked. Red goes to red, blue to blue."
+        },
+        {
+          "q": "Why does the driver do a tug test and look at the jaws with a flashlight after hooking up?",
+          "options": [
+            "To be sure the jaws closed around the kingpin and the trailer will not drop",
+            "To be sure the trailer tires have the same air pressure as the tires on the tractor",
+            "To be sure the reefer is cooling before the freight is loaded",
+            "To be sure the trailer's air tank has no water left in it"
+          ],
+          "why": "The tug test and the look at the jaws take thirty seconds and prevent a dropped trailer. The jaws must be around the pin, not behind it."
+        },
+        {
+          "q": "A driver says he slid the fifth wheel to get his axle weights right for the scale. What must be confirmed afterwards?",
+          "options": [
+            "The lock pins snapped fully home",
+            "The red and blue lines were swapped",
+            "The landing gear is cranked half down",
+            "The kingpin was freshly painted"
+          ],
+          "why": "A fifth wheel that slides at highway speed is a coupling failure in progress. The lock pins are checked after every slide."
+        }
+      ]
+    },
+    {
+      "id": "trailer-2",
+      "title": "The trailer: four things that break",
+      "simple": [
+        "A trailer is a simple machine. Four things on it break.",
+        "Its brakes use the same air system as the tractor, fed through the red and blue lines. Its lights are fed through the **7-way plug**.",
+        "Its tires and wheel ends follow the same rules as on any axle.",
+        "Its **landing gear** is the pair of legs that hold the trailer up when it is unhooked. A crank raises and lowers them.",
+        "Many trailers can also slide their rear axles forward and back to balance the weight for the scales. Lock pins hold the axles in place."
+      ],
+      "phone": {
+        "says": "Half of my trailer lights are not working.",
+        "means": "Most half-working trailer lights come from the 7-way plug: its pins are corroded or spread apart.",
+        "do": "Ask which lights are out and what the pins in the plug look like. Pass both answers to maintenance."
+      },
+      "deeper": [
+        "The trailer has its own air reservoir and its own spring brakes, which lock automatically if it loses air, so a trailer that breaks away stops itself.",
+        "Trailer ABS is required; its light is on the driver's side, visible in the mirror, and it tests itself at key-on.",
+        "The landing gear crank has two speeds: low gear to lift a loaded nose, high gear for speed once the weight is off.",
+        "A driver must never drive off with the legs partly down.",
+        "After every slide of the trailer tandem, all four lock pins must be fully home.",
+        "Trailer types: dry van (enclosed box), reefer (insulated box with a cooling unit), flatbed (open deck, load secured on top), tanker (liquid that moves)."
+      ],
+      "img": "16-trailer-reefer",
+      "model": { "part": "landinggear" },
+      "parts": ["landinggear", "trailer", "gladhands"],
+      "questions": [
+        {
+          "q": "What is the landing gear of a trailer?",
+          "options": [
+            "The legs that hold the trailer up when it is unhooked",
+            "The rear axles that slide to balance the weight",
+            "The pin under the trailer's nose that the fifth wheel grabs",
+            "The plug that feeds power to the trailer lights"
+          ],
+          "why": "The landing gear is the pair of legs under the front of the trailer. A crank raises and lowers them."
+        },
+        {
+          "q": "A driver says half of his trailer lights do not work. Where is the cause most likely?",
+          "options": [
+            "In the 7-way plug: corroded or spread pins",
+            "In the red air line: a leaking rubber seal",
+            "In the landing gear: a seized crank gearbox",
+            "In the reefer unit: a low fuel level"
+          ],
+          "why": "The trailer lights get their power through the 7-way plug. Bad pins there explain most half-working trailer lights."
+        },
+        {
+          "q": "A driver slid the trailer's rear axles to balance the weight. What must he always do afterwards?",
+          "options": [
+            "Confirm all four lock pins are fully home",
+            "Drain the trailer's air tank of water",
+            "Crank the landing gear down about halfway again",
+            "Swap the red and blue air lines"
+          ],
+          "why": "A tandem that slides on the road is a disaster. The four lock pins are checked after every slide."
+        },
+        {
+          "q": "A trailer breaks away from the tractor. Why does it stop by itself?",
+          "options": [
+            "Its spring brakes lock when it loses its air",
+            "Its landing gear drops down to the road",
+            "Its ABS computer shuts off the wheels",
+            "Its sliding axles move all the way to the very back"
+          ],
+          "why": "The trailer's spring brakes are held off by air. When the air is lost, the springs put the brakes on. That is the safety design."
+        },
+        {
+          "q": "A driver is pulling a tanker. What is special about that kind of trailer?",
+          "options": [
+            "The liquid load moves and surges when braking",
+            "The load sits on an open deck under straps",
+            "The box is insulated and has its own cooling unit",
+            "The floor can rot and the roof can leak"
+          ],
+          "why": "A tanker carries liquid, and liquid moves. It surges when the truck brakes, and the driver needs a special endorsement."
+        }
+      ]
+    },
+    {
+      "id": "trailer-3",
+      "title": "The reefer: a fridge with its own engine",
+      "simple": [
+        "A **reefer** is a refrigerated trailer. It carries a small diesel engine that runs a fridge, to keep the load cold.",
+        "It runs whether or not the tractor is attached. It has its own fuel, oil, belts and alarms to watch.",
+        "Keep the reefer's fuel tank full. If it runs out on the road, the load thaws.",
+        "Cold air must be able to move around the load. Freight stacked as a solid wall against the front blocks the air that is trying to cool it.",
+        "A reefer failure means a spoiled load. That is often the most expensive breakdown a fleet has."
+      ],
+      "phone": {
+        "says": "The shipper wants the reefer on continuous. I normally run start/stop to save fuel.",
+        "means": "Continuous mode holds the temperature tighter, for sensitive produce. Start/stop saves fuel and suits frozen loads that can take some swing.",
+        "do": "Check what the load's paperwork says about temperature and mode, and tell the driver. The wrong mode ruins loads or wastes money."
+      },
+      "deeper": [
+        "The reefer's small diesel engine (Thermo King, Carrier) drives a compressor: a fridge on its own fuel tank.",
+        "A reefer failure costs twice: the fleet loses the freight and also faces the claim.",
+        "Reefer pre-trip: fuel level, oil, belts, no alarm codes, correct set point, and pre-cool the empty box before loading.",
+        "Continuous mode holds temperature tighter; start/stop mode saves fuel.",
+        "Blocked condenser or evaporator coils mean poor cooling, like a plugged radiator.",
+        "The reefer download (its temperature log) is legal evidence in a spoilage claim."
+      ],
+      "img": "16-trailer-reefer",
+      "model": null,
+      "parts": [],
+      "questions": [
+        {
+          "q": "Why is a reefer failure so expensive?",
+          "options": [
+            "The freight is lost and there is a claim on top",
+            "The reefer engine is hard to start again",
+            "The tractor's warranty ends when it happens",
+            "The trailer tires are always damaged by it"
+          ],
+          "why": "A spoiled load means losing the freight and facing the claim. That is often the most expensive breakdown a fleet has."
+        },
+        {
+          "q": "A driver says the reefer's own fuel tank is nearly empty and he still has a long way to go. Why does that matter?",
+          "options": [
+            "If the reefer runs out of fuel, the load thaws",
+            "If the reefer runs out, the trailer brakes lock",
+            "If the reefer runs out, the tractor loses power",
+            "If the reefer runs out, the trailer lights go off"
+          ],
+          "why": "The reefer has its own engine and its own tank. No fuel means no cooling, and the load warms up."
+        },
+        {
+          "q": "A load of sensitive produce is going out. Which reefer mode holds the temperature tighter?",
+          "options": [
+            "Continuous mode",
+            "Start/stop mode",
+            "Automatic defrost mode",
+            "Pre-cool mode"
+          ],
+          "why": "Continuous mode keeps the temperature tighter. Start/stop saves fuel but lets the temperature swing, which frozen loads can take."
+        },
+        {
+          "q": "What should happen to the empty reefer box before it is loaded?",
+          "options": [
+            "It is cooled down first",
+            "It is left open to air out",
+            "Its fuel tank is run empty",
+            "Its unit is switched off"
+          ],
+          "why": "Pre-cooling the empty box is part of the reefer pre-trip, together with fuel, oil, belts, alarm codes and the set point."
+        },
+        {
+          "q": "A receiver rejects a load and says it was too warm. What shows if the reefer did its job?",
+          "options": [
+            "The reefer's temperature log",
+            "The tractor's fuel stop receipts",
+            "The trailer's ABS light",
+            "The driver's tug test"
+          ],
+          "why": "The reefer download is legal evidence in a spoilage claim. Clean logs from a working unit protect the fleet from claims it did not cause."
+        }
+      ]
+    },
+    {
+      "id": "trailer-4",
+      "title": "When the trailer or the reefer lets you down",
+      "simple": [
+        "Trailer problems strand loads just as fast as engine problems.",
+        "The most common trailer air leak is a small rubber seal in the **gladhands**, the couplers on the air lines. The seal costs about 3 dollars.",
+        "A trailer **ABS light** that stays on usually means a wheel sensor problem. The normal brakes still work, but it must be fixed before the next inspection.",
+        "On a reefer, the alarm that matters is not holding temperature. Causes can be low fuel, dirty coils, a bad door seal or low refrigerant."
+      ],
+      "phone": {
+        "says": "The reefer is showing an alarm and the temperature in the box is going up.",
+        "means": "The reefer is not holding temperature. The load is at risk of spoiling.",
+        "do": "Ask for the set point, the temperature now, the alarm code on the unit and the reefer's fuel level. Tell maintenance right away."
+      },
+      "deeper": [
+        "Causes of a reefer not holding temperature: low refrigerant, dirty coils, a bad door seal, a blocked evaporator drain icing up, low fuel, or a failed defrost cycle.",
+        "Modern reefer units log alarm codes that can be read out.",
+        "A trailer ABS light that stays on is usually a wheel-speed sensor pushed away from its tone ring, or a chafed wire at the axle.",
+        "Water collects in the trailer's air tank just like on the tractor, and in winter it must be drained.",
+        "A worn kingpin causes coupling slop and is an out-of-service item.",
+        "A seized landing gear leg strands a trailer as surely as a dead engine."
+      ],
+      "img": "16-trailer-reefer",
+      "model": { "part": "gladhands" },
+      "parts": ["gladhands", "kingpin", "landinggear"],
+      "questions": [
+        {
+          "q": "What is the most common air leak on a trailer?",
+          "options": [
+            "The small rubber seals in the gladhands",
+            "The air tank rusting through from water inside",
+            "The spring brakes losing their springs",
+            "The ABS light wiring at the mirror"
+          ],
+          "why": "The 3 dollar rubber seals in the gladhands are the number one trailer air leak. Drivers carry spares."
+        },
+        {
+          "q": "A driver says the trailer ABS light stays on. What does that mean for the trip?",
+          "options": [
+            "The normal brakes still work; fix it before the next inspection",
+            "The trailer has no brakes at all until the light goes out",
+            "The reefer will stop cooling until the light is reset",
+            "The light is only a bulb test and never needs any kind of repair at all"
+          ],
+          "why": "It is usually a wheel sensor or a rubbed-through wire. The base brakes still work, but it has to be fixed before the next inspection."
+        },
+        {
+          "q": "A driver calls: the reefer shows an alarm and the box is getting warmer. What do you ask first?",
+          "options": [
+            "Set point, temperature now, alarm code and reefer fuel level",
+            "Tire pressure, tread depth and the age of the trailer",
+            "Whether the landing gear is in low gear or in high gear",
+            "Whether the fifth wheel was slid at the last scale"
+          ],
+          "why": "Not holding temperature is the alarm that matters. Those four facts tell maintenance how bad it is and where to start."
+        },
+        {
+          "q": "Which of these can make a reefer stop holding its temperature?",
+          "options": [
+            "A bad door seal that lets warm air in",
+            "A trailer ABS light that stays on",
+            "A landing gear crank in high gear",
+            "A worn kingpin under the nose of the trailer"
+          ],
+          "why": "Warm air through a bad door seal is one cause. Others are low refrigerant, dirty coils, an iced-up drain, low fuel or a failed defrost."
+        },
+        {
+          "q": "A driver cannot raise the trailer's legs: one leg is seized. What does that mean for the load?",
+          "options": [
+            "The trailer is stuck, just like with a dead engine",
+            "Nothing, he can drive with the legs partly down",
+            "Only the trailer lights are affected by it",
+            "The reefer has to run in continuous mode"
+          ],
+          "why": "A seized leg strands a trailer as surely as a dead engine. And a driver must never drive off with the legs partly down."
+        }
+      ]
+    }
+  ]
+}

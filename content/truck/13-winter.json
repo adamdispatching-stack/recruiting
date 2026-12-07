@@ -1,0 +1,395 @@
+{
+  "id": "winter",
+  "title": "Winter: what cold does to a truck",
+  "blurb": "Gelled fuel, weak batteries, ice in the air lines and frozen DEF: what a cold morning call means and why October decides it.",
+  "lessons": [
+    {
+      "id": "winter-1",
+      "title": "Fuel turns to wax (gelling)",
+      "simple": [
+        "Diesel fuel has **wax** in it. When the fuel is warm, the wax stays melted and nobody sees it.",
+        "In the cold the wax turns into small solid bits. This is called **gelling**. For plain diesel it starts at about 10 to 20°F.",
+        "The wax sticks to the **fuel filter** first and blocks it. Then fuel cannot get to the engine, and the truck will not start.",
+        "Gelling is beaten before the cold comes, not after: winter fuel, an anti-gel additive, and fresh fuel filters."
+      ],
+      "phone": {
+        "says": "It's 5 degrees here. The truck ran fine yesterday, now it cranks but won't start, and there is a slimy film on the fuel filter.",
+        "means": "The fuel has gelled. Wax has blocked the fuel filter, so the engine gets no fuel. It is not a broken part.",
+        "do": "Ask how cold it is, how full the tanks are and whether anti-gel went in before the cold. Tell maintenance it looks like gelled fuel: the truck needs a warm shop and new filters, so plan the load as late."
+      },
+      "deeper": [
+        "Untreated #2 diesel starts to form wax crystals at around 10 to 20°F.",
+        "Winter-blend fuel is a mix of #1 and #2 diesel and is used once the cold arrives.",
+        "Anti-gel additive must go in before the cold snap: it stops wax from forming but cannot un-gel wax that is already there.",
+        "Water in the fuel makes gelling far worse and freezes into ice in the lines, so the water separator is drained every week, a 30-second job.",
+        "A near-empty tank breathes in moist air that turns into water, so tanks should not run low in winter.",
+        "A gelled truck is thawed in a warm shop and gets new filters; an open flame is never used on a fuel system."
+      ],
+      "img": "03-fuel",
+      "model": { "flow": "fuel" },
+      "parts": ["fueltanks", "fuelfilter", "s_wif"],
+      "questions": [
+        {
+          "q": "On a very cold morning a driver says the truck will not start and there is a slimy, see-through film on the fuel filter. What is most likely going on?",
+          "options": [
+            "The fuel has gelled: wax is blocking the filter",
+            "The batteries are too weak to turn the engine",
+            "The DEF has frozen in its tank and its lines",
+            "Ice in the air tanks is holding all of the brakes on"
+          ],
+          "why": "In the cold the wax in diesel turns solid and sticks to the fuel filter first. A slimy film on the filter is the sign of gelling, not of a broken part."
+        },
+        {
+          "q": "When must the anti-gel additive go into the fuel?",
+          "options": [
+            "Before the cold snap, while the fuel still flows",
+            "After the fuel has gelled, to melt the wax in it again",
+            "Only after the truck has failed to start once",
+            "Each cold morning, straight into the DEF tank"
+          ],
+          "why": "Anti-gel only stops wax from forming. It cannot un-gel wax that is already there, so it has to go in before the cold comes."
+        },
+        {
+          "q": "Why should the fuel tanks not run low in winter?",
+          "options": [
+            "A near-empty tank pulls in moist air that turns to water",
+            "A near-empty tank makes the fuel filter clean itself",
+            "Low fuel lets the anti-gel additive sink and harden",
+            "Low fuel makes the batteries work much harder at every startup"
+          ],
+          "why": "A near-empty tank breathes in moist air, and that moisture becomes water in the fuel. Water makes gelling worse and can freeze into ice in the lines."
+        },
+        {
+          "q": "A truck is sitting at a truck stop with gelled fuel. What should the office plan for?",
+          "options": [
+            "A warm shop to thaw it, and new fuel filters",
+            "A quick jump start from another truck nearby",
+            "A dose of anti-gel and a start ten minutes later",
+            "A fresh jug of DEF poured into the fuel tank"
+          ],
+          "why": "Once the fuel has gelled, the truck has to thaw in a warm shop and the waxed filters are changed. Additive cannot fix wax that has already formed, so the load will be late."
+        },
+        {
+          "q": "Which part does the wax block first?",
+          "options": [
+            "The fuel filter",
+            "The fuel tank cap",
+            "The exhaust stack",
+            "The air dryer"
+          ],
+          "why": "The wax bits stick to the fuel filter first. With the filter blocked, fuel cannot reach the engine."
+        }
+      ]
+    },
+    {
+      "id": "winter-2",
+      "title": "Batteries and the cold start",
+      "simple": [
+        "A **battery** is weaker in the cold. At 0°F it gives only about half of its starting power.",
+        "At the same time the engine oil gets thick. So the engine is hardest to turn exactly when the batteries are weakest.",
+        "A truck has several batteries that work as a team. One weak battery drags the whole set down.",
+        "The best helper is the **block heater**. The driver plugs it in overnight. It keeps the engine warm, so it turns and starts easily."
+      ],
+      "phone": {
+        "says": "The truck cranks really slow this morning and won't fire. It started fine all fall.",
+        "means": "The cold has cut the batteries' power, and thick oil makes the engine hard to turn. Batteries that were only just good enough in September fail in January.",
+        "do": "Ask how cold it is, whether the block heater was plugged in overnight and how the truck has been starting lately. Tell maintenance it is a cold no-start and warn the customer that the pickup may be late."
+      },
+      "deeper": [
+        "A battery at 0°F delivers only about half of its rated cranking power.",
+        "In the fall every battery in the bank is load-tested on its own, and a weak bank is replaced as a matched set before the cold, not during it.",
+        "Corrosion on the terminals adds resistance and costs voltage, so the terminals are cleaned and protected.",
+        "The block heater, plugged in overnight, keeps the coolant and the oil around it warm; the source calls it the single best cold-start tool.",
+        "The right winter oil (the 'W' number) flows at startup; oil that is too thick is like cranking against glue."
+      ],
+      "img": "07-electrical",
+      "model": { "flow": "elec" },
+      "parts": ["batteries", "starter", "alternator"],
+      "questions": [
+        {
+          "q": "At 0°F, about how much of its starting power does a battery give?",
+          "options": [
+            "About half of it",
+            "Nearly all of it",
+            "About twice as much",
+            "About one tenth"
+          ],
+          "why": "Cold cuts a battery's cranking power to about half at 0°F, exactly when thick oil makes the engine hardest to turn."
+        },
+        {
+          "q": "A driver says the truck started fine in September, but on a January morning it cranks slowly and will not start. What is most likely going on?",
+          "options": [
+            "Batteries that were just good enough are too weak in the cold",
+            "The DEF has frozen overnight and is now blocking the starter motor",
+            "The fuel tanks are too full for the cold weather outside",
+            "The air dryer has pushed its water into the engine oil"
+          ],
+          "why": "A battery loses about half its power at 0°F. Batteries that still 'worked fine' in September are the ones that cause January no-starts."
+        },
+        {
+          "q": "A driver calls with a slow-cranking truck on a freezing morning. Which question fits this lesson best?",
+          "options": [
+            "Was the block heater plugged in overnight?",
+            "Was the trailer loaded heavier than usual?",
+            "Did the tires get checked at the last stop?",
+            "Is the DEF tank more than half full?"
+          ],
+          "why": "The block heater keeps the engine warm so it turns easily. If it was not plugged in, weak batteries have to turn a cold engine full of thick oil."
+        },
+        {
+          "q": "Why is one weak battery a problem for the whole truck?",
+          "options": [
+            "It drags the whole set of batteries down",
+            "It makes the other batteries charge too fast",
+            "It freezes the engine oil that is around it",
+            "It switches the block heater off overnight"
+          ],
+          "why": "The batteries work as a team. One weak one pulls the set down, which is why each battery is tested on its own in the fall."
+        },
+        {
+          "q": "What does the block heater do?",
+          "options": [
+            "It keeps the coolant and oil warm overnight so the engine starts easily",
+            "It keeps the DEF tank warm overnight so the DEF can never freeze",
+            "It heats the fuel filter overnight so the wax melts away by itself",
+            "It charges the batteries overnight while the truck is parked"
+          ],
+          "why": "Plugged in overnight, the block heater keeps the coolant and the oil around it warm. A warm engine is much easier to crank and fire."
+        }
+      ]
+    },
+    {
+      "id": "winter-3",
+      "title": "Ice in the air lines",
+      "simple": [
+        "The **air compressor** pumps the air for the brakes. With every stroke it also pushes a little water into the air tanks.",
+        "In summer that water is drained out. In winter, water left in the tanks freezes. The ice blocks valves and makes brakes stick.",
+        "The result is the classic February morning: no air, and brakes that will not release.",
+        "The **air dryer** is the winter hero. It takes the water out of the air before it gets into the system. It needs a fresh cartridge before winter."
+      ],
+      "phone": {
+        "says": "I've been running the engine a long time and the air pressure won't come up. The brakes won't release. It's way below zero here.",
+        "means": "Water in the air system has probably frozen. Ice is blocking a valve or the dryer, so the truck cannot build air or let go of its brakes.",
+        "do": "Ask how cold it is, whether the air tanks were drained last night and what the air gauges show. Tell maintenance and plan for a delay: with no air and the brakes on, the truck is not going anywhere."
+      },
+      "deeper": [
+        "In deep cold all air tanks are drained at the end of each day, until only air hisses out.",
+        "A fresh desiccant cartridge in the air dryer going into winter keeps water out of the system.",
+        "Milky water at the wet-tank drain means the dryer cartridge is overdue.",
+        "The dryer's purge valve has an electric heater; a frozen purge valve is a truck that will not build air.",
+        "Alcohol evaporators and air-line antifreeze help on older trucks, but they treat the symptom; a working dryer treats the cause."
+      ],
+      "img": "10-air-brakes",
+      "model": { "flow": "air" },
+      "parts": ["compressor", "airdryer", "wettank"],
+      "questions": [
+        {
+          "q": "On a February morning a driver has no air pressure and the brakes will not release. What is most likely going on?",
+          "options": [
+            "Water in the air system has frozen into ice",
+            "The fuel has turned to wax inside the filter",
+            "The batteries have lost half of their power",
+            "The DEF heaters have thawed the tank too fast"
+          ],
+          "why": "Water left in the air tanks freezes in winter. The ice blocks valves and sticks brakes, which gives the classic morning with no air and no release."
+        },
+        {
+          "q": "Where does the water in the air tanks come from?",
+          "options": [
+            "The compressor pushes a little in with every stroke",
+            "Rain runs in through the couplers of the trailer air lines",
+            "The driver adds it together with the washer fluid",
+            "It leaks across from the coolant surge tank"
+          ],
+          "why": "Every stroke of the air compressor pushes a little water into the tanks along with the air. That is why tanks are drained and the dryer matters."
+        },
+        {
+          "q": "A driver drains the wet tank and milky water comes out. What does that tell you?",
+          "options": [
+            "The air dryer cartridge is overdue",
+            "The fuel has started to gel",
+            "The coolant mix is too weak",
+            "The wet tank has been drained too often"
+          ],
+          "why": "Milky water at the wet-tank drain means the dryer is no longer keeping water out. The cartridge is overdue, and that is worth telling maintenance before it freezes."
+        },
+        {
+          "q": "What should happen with the air tanks at the end of each day in deep cold?",
+          "options": [
+            "All of them are drained until only air hisses out",
+            "All of them are filled with antifreeze to the top",
+            "They are left closed overnight so that the water stays warm",
+            "Only the smallest tank is drained, once a month"
+          ],
+          "why": "Water that stays in the tanks overnight freezes. Draining every tank until only air comes out removes the water before it can turn into ice."
+        },
+        {
+          "q": "Why does the air dryer's purge valve have an electric heater?",
+          "options": [
+            "To keep the valve from freezing; if it freezes, the truck builds no air",
+            "To warm the cab up faster for the driver on very cold mornings before a trip",
+            "To keep the brake drums dry when the truck drives through snow",
+            "To thaw the DEF in the lines in the first minutes after startup"
+          ],
+          "why": "The purge valve can freeze shut in the cold. Its heater prevents that, because a frozen purge valve means a truck that will not build air."
+        }
+      ]
+    },
+    {
+      "id": "winter-4",
+      "title": "Frozen DEF is normal",
+      "simple": [
+        "**DEF** is the exhaust-cleaning fluid that the truck carries in its own tank.",
+        "DEF freezes at 12°F. That is expected and normal. The truck is built for it.",
+        "**Heaters** in the DEF tank and lines thaw the DEF after the engine starts. Freezing and thawing does no damage.",
+        "The one big mistake is to add something to the DEF to stop it from freezing. That ruins the DEF, and the truck sets a quality fault."
+      ],
+      "phone": {
+        "says": "My DEF is frozen solid. Should I pour something in so it doesn't freeze again?",
+        "means": "Frozen DEF is normal below 12°F, and the truck's own heaters thaw it after startup. Anything added to DEF ruins it and triggers a fault.",
+        "do": "Tell him not to add anything to the DEF. Ask whether a warning light or a loss of power stays on after the truck has warmed up, and pass that on to maintenance."
+      },
+      "deeper": [
+        "DEF freezes at 12°F, and freezing and thawing causes no damage.",
+        "Heaters in the tank and in the lines thaw the DEF after startup.",
+        "A failed DEF heater means a slow thaw and a possible derate (the truck cuts its own power) until the system reaches temperature.",
+        "The DEF tank and line heaters are checked in the fall.",
+        "Spare DEF is stored where it will not freeze and thaw again and again, because that degrades it.",
+        "DEF that has separated after freezing is never used."
+      ],
+      "img": "06-aftertreatment",
+      "model": { "flow": "def" },
+      "parts": ["deftank", "s_def", "doser"],
+      "questions": [
+        {
+          "q": "A driver asks if he should add something to the DEF so it will not freeze. What do you tell him?",
+          "options": [
+            "No: adding anything ruins the DEF and sets a fault",
+            "Yes: a little alcohol safely lowers the freezing point",
+            "Yes: anti-gel works in DEF the same as in fuel",
+            "No: he should drain the DEF tank until spring"
+          ],
+          "why": "Frozen DEF is normal and the truck thaws it by itself. Anything added to DEF ruins it and triggers a quality fault."
+        },
+        {
+          "q": "At what temperature does DEF freeze?",
+          "options": [
+            "12°F",
+            "32°F",
+            "0°F",
+            "-20°F"
+          ],
+          "why": "DEF freezes at 12°F. The truck is designed for this, so frozen DEF by itself is not a breakdown."
+        },
+        {
+          "q": "What thaws frozen DEF?",
+          "options": [
+            "Heaters in the DEF tank and lines, after startup",
+            "The block heater that is plugged in overnight",
+            "An additive that the driver pours into the tank",
+            "Hot air that is blown across from the air dryer unit"
+          ],
+          "why": "The truck has heaters in the DEF tank and lines. They thaw the DEF after the engine starts, and the freezing does no damage."
+        },
+        {
+          "q": "It is a very cold morning and a truck's DEF heater has failed. What may the driver notice?",
+          "options": [
+            "A slow thaw, and maybe a derate until the system warms up",
+            "A cracked DEF tank that leaks onto the ground at once",
+            "Gelled fuel, because the cold DEF cools the fuel tank",
+            "Stuck brakes, because the DEF lines run to the air tanks"
+          ],
+          "why": "Without a working heater the DEF thaws slowly, and the truck may cut its power (derate) until the system reaches temperature. That is why heaters are checked in the fall."
+        },
+        {
+          "q": "A driver has a jug of spare DEF that froze in his side box and has now separated. What does the lesson say about it?",
+          "options": [
+            "It should not be used",
+            "It is fine after a shake",
+            "It is stronger than new",
+            "It can go in the fuel"
+          ],
+          "why": "DEF that freezes and thaws again and again degrades, and DEF that has separated after freezing is never used."
+        }
+      ]
+    },
+    {
+      "id": "winter-5",
+      "title": "The 5 a.m. call: what else the cold attacks",
+      "simple": [
+        "Winter does not break trucks. It shows which ones were not looked after. Every January no-start was a job put off in September.",
+        "Cold lowers **tire** pressure, about 1 psi for every 10°F. Low tires flex, run hot and fail.",
+        "A weak **coolant** mix can freeze and crack the engine. Summer washer fluid freezes, and wiper blades freeze to the glass.",
+        "Good fleets spend about two hours on each truck in October: batteries, dryer cartridge, filters, coolant test, heater check. Then nobody waits for a tow in the cold."
+      ],
+      "phone": {
+        "says": "It's 5 in the morning, it's freezing, and the truck that ran fine yesterday won't go.",
+        "means": "The cold has found a weak spot. Usually the truck won't start, won't build air, or won't take fuel. Fleets lose trucks in the parking lot, not on the mountain.",
+        "do": "Ask which one it is: does the engine crank, does the air pressure build, do the brakes release? Pass the answers to maintenance and tell the customer early that the load may be late."
+      },
+      "deeper": [
+        "A weak coolant mix can freeze and crack the block or the heads, so the mix is tested in the fall, not after the freeze.",
+        "Tire pressure drops about 1 psi per 10°F, so pressures are set in the cold and checked every week all winter.",
+        "Moisture in the air bags freezes and leveling valves stick; dry air from a working air dryer prevents it.",
+        "Doors and locks freeze shut and fifth-wheel grease gets stiff, so winter-grade fifth-wheel grease is used.",
+        "On cold, short trips the exhaust never gets hot enough to burn off soot by itself, so soot builds up and parked regens have to be planned.",
+        "The October check takes about two hours per truck, and the source calls it the highest-return two hours of the maintenance year."
+      ],
+      "img": null,
+      "model": { "part": "steertires" },
+      "parts": ["steertires", "radiator", "wipers", "airbags"],
+      "questions": [
+        {
+          "q": "The temperature falls by 30°F overnight. Roughly what happens to the tire pressure?",
+          "options": [
+            "It drops by about 3 psi",
+            "It rises by about 3 psi",
+            "It drops by about 30 psi",
+            "It does not change at all"
+          ],
+          "why": "Tire pressure drops about 1 psi for every 10°F. A 30°F fall means about 3 psi less, and low tires flex, run hot and fail."
+        },
+        {
+          "q": "A driver calls at 5 a.m. in freezing weather: the truck 'won't go'. What do you ask first?",
+          "options": [
+            "Whether it cranks, builds air and releases the brakes",
+            "Whether the trailer is loaded heavy or light today",
+            "Whether he would like a different truck next week",
+            "Whether the truck was washed at the last terminal"
+          ],
+          "why": "A cold truck usually won't start, won't build air or won't take fuel. Knowing which one it is tells maintenance where to look."
+        },
+        {
+          "q": "A truck does only short trips in cold weather, with a lot of idling. What builds up?",
+          "options": [
+            "Soot, because the exhaust never gets hot enough to burn it off",
+            "Wax, because the DEF never gets warm enough to melt all of it away",
+            "Water, because the tires never get warm enough to dry out",
+            "Ice, because the coolant never gets hot enough to flow"
+          ],
+          "why": "On cold, short trips the exhaust does not reach the heat needed to burn soot off on its own. Soot builds, so parked regens must be planned."
+        },
+        {
+          "q": "What can a weak coolant mix do in a hard freeze?",
+          "options": [
+            "Freeze and crack the engine block or heads",
+            "Turn to wax and block the fuel filter",
+            "Make the batteries lose half their power",
+            "Lower the tire pressure by 1 psi a day"
+          ],
+          "why": "Coolant that is too weak can freeze, and freezing coolant cracks the block or the heads. That is why the mix is tested in the fall."
+        },
+        {
+          "q": "According to the lesson, when are winter breakdowns beaten?",
+          "options": [
+            "In October, with about two hours of checks per truck",
+            "In January, with a tow to a warm shop every time",
+            "In spring, when the snow has gone from the yard",
+            "On the road, when the driver first sees a warning light"
+          ],
+          "why": "Winter failures are prevented by preparation, not repair. Two hours per truck in October saves the mornings spent waiting on a tow."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,397 @@
+{
+  "id": "cooling",
+  "title": "The cooling system",
+  "blurb": "How coolant carries the engine's heat away, why a $15 cap matters, and what to ask when a truck runs hot or loses coolant.",
+  "lessons": [
+    {
+      "id": "cooling-1",
+      "title": "Carrying the heat away",
+      "simple": [
+        "A working engine makes as much heat as a house fire, all day long. Without cooling it destroys itself in minutes.",
+        "**Coolant** is water mixed with antifreeze. It works like a bucket brigade. The **water pump** pushes it through tunnels inside the engine, where it picks up heat.",
+        "Then it flows to the **radiator**. Wind blows through the thin fins and carries the heat away.",
+        "When there is not enough wind, on a slow, hot day or a heavy pull, the **fan** switches on. A big truck fan takes real muscle. That is why you can hear it roar."
+      ],
+      "phone": {
+        "says": "Every time I pull a long grade there's a loud roar from under the hood. At the top it goes away.",
+        "means": "That is most likely the fan switching on, because wind alone was not enough to cool the radiator on the heavy pull.",
+        "do": "Ask what the temperature gauge showed during the climb. If the temperature climbed too, pass it to the shop with that detail."
+      },
+      "deeper": [
+        "A working engine turns about a third of its fuel into heat the pistons cannot use.",
+        "The water pump is a centrifugal pump driven by gears or a belt; it moves more than 100 gallons a minute at road speed.",
+        "The coolant picks up heat in the block and the head, around the cylinder liners, the valves and the injectors.",
+        "The EGR cooler and the oil cooler put their heat into the same coolant; they are the two big extra heat loads on a modern engine.",
+        "Wind from driving (ram air) cools first; the fan clutch engages only when air alone is not enough.",
+        "The surge tank lets air out of the coolant, gives it room to expand, and carries the cap that sets the system pressure."
+      ],
+      "img": "05-coolant",
+      "model": { "flow": "cool" },
+      "parts": ["waterpump", "radiator", "fan", "surgetank"],
+      "questions": [
+        {
+          "q": "What is coolant?",
+          "options": [
+            "Water mixed with antifreeze",
+            "Engine oil mixed with water",
+            "Diesel mixed with antifreeze",
+            "Pure water with a blue color"
+          ],
+          "why": "Coolant is water plus antifreeze. It picks up heat in the engine and carries it to the radiator."
+        },
+        {
+          "q": "Where does the engine's heat leave the truck?",
+          "options": [
+            "At the radiator, where wind blows through thin fins",
+            "At the water pump, where the coolant is squeezed very hard",
+            "At the oil pan, where the hot coolant can rest",
+            "At the surge tank, where the steam is let out"
+          ],
+          "why": "The coolant carries the heat to the radiator. Wind through the fins, helped by the fan, takes it away."
+        },
+        {
+          "q": "A driver hears a loud roar from under the hood on a heavy pull. It stops at the top of the hill. What is most likely going on?",
+          "options": [
+            "The fan switched on because wind alone was not enough",
+            "The water pump broke and is now grinding itself to small bits",
+            "The coolant is boiling hard inside the radiator",
+            "The engine is running without any coolant in it"
+          ],
+          "why": "A big truck fan takes real muscle, so you hear it roar. It comes on when wind alone cannot cool the radiator."
+        },
+        {
+          "q": "A driver reports that roar on a climb. What do you ask first?",
+          "options": [
+            "What the temperature gauge showed during the climb",
+            "How many gallons of DEF are left in the tank",
+            "Which gear the truck was in when it reached the top of the hill",
+            "How old the tires on the drive axles are"
+          ],
+          "why": "The fan roaring on a pull is the system working. The gauge tells you if the temperature climbed as well, which the shop needs to know."
+        },
+        {
+          "q": "Why does a modern engine put extra load on the cooling system?",
+          "options": [
+            "The EGR cooler and oil cooler put their heat into the same coolant",
+            "The radiator on a modern truck is very much smaller than on an old one",
+            "The fan on a modern truck is only allowed to run at low speed",
+            "The coolant in a modern truck has no antifreeze mixed into it"
+          ],
+          "why": "The EGR cooler and the oil cooler ride on the same system. They are the two big extra heat loads on a modern engine."
+        }
+      ]
+    },
+    {
+      "id": "cooling-2",
+      "title": "Just right: the thermostat and the cap",
+      "simple": [
+        "An engine must not get too hot. But it also needs to be warm, about 190°F, to run right. So the real job is to keep the temperature just right.",
+        "The **thermostat** is the doorkeeper. Engine cold: door closed, and the coolant loops inside the engine so it warms up fast. Engine hot: door open, and the coolant flows to the radiator.",
+        "The **radiator cap** is like the lid on a pressure cooker. Squeezed water can get hotter than 212°F without boiling.",
+        "A tired $15 cap lets coolant boil at the hottest spots. Boiling coolant cannot carry heat, so the metal cooks."
+      ],
+      "phone": {
+        "says": "I've been on the highway an hour and the temp gauge still hasn't come up. The heater is barely warm.",
+        "means": "The thermostat may be stuck open. Then the coolant goes to the radiator all the time and the engine never reaches its temperature.",
+        "do": "Ask how long he has been driving and what the gauge shows. Pass it to the shop: an engine that stays cold burns more fuel and builds sludge."
+      },
+      "deeper": [
+        "The thermostat is closed below about 180°F and sends the coolant around a bypass loop; open, it gives full flow to the radiator.",
+        "Every psi of pressure adds about 3°F to the boiling point; a 15-psi cap plus antifreeze pushes boiling past 265°F.",
+        "The hottest spots inside the engine run hotter than the gauge ever shows, so a bad cap can kill a $30,000 engine while the dash still reads normal.",
+        "Thermostat stuck closed: the engine overheats fast. Stuck open: it never reaches temperature, with bad fuel economy, sludge and cab heat complaints.",
+        "Signs of a failing cap are coolant lost out of the overflow with no leak found, and boil-over below the red line.",
+        "A weak cap vents below its rating and burps coolant out a cup at a time; shops test it with a cap tester at every coolant service."
+      ],
+      "img": "05-coolant",
+      "model": { "part": "thermostat" },
+      "parts": ["thermostat", "surgetank", "radiator"],
+      "questions": [
+        {
+          "q": "What does the thermostat do while the engine is cold?",
+          "options": [
+            "It stays closed so the coolant loops inside the engine",
+            "It opens fully so the radiator gets all of the coolant at once",
+            "It switches the fan on to warm up the radiator",
+            "It lets pressure out of the system through the cap"
+          ],
+          "why": "With the door closed the coolant stays in the engine, so the engine warms up fast. The door opens when the engine is hot."
+        },
+        {
+          "q": "What is the job of the radiator cap?",
+          "options": [
+            "It keeps the system under pressure so the coolant does not boil",
+            "It keeps road dust and bugs out of the radiator and the coolant",
+            "It opens and closes the way to the radiator as the engine warms up or cools",
+            "It shows the driver how much coolant is left in the system"
+          ],
+          "why": "Like the lid on a pressure cooker, the cap squeezes the system. Squeezed water can get hotter than 212°F without boiling."
+        },
+        {
+          "q": "After an hour on the highway a driver's gauge has still not come up and the heater is barely warm. What is most likely going on?",
+          "options": [
+            "The thermostat is stuck open",
+            "The thermostat is stuck closed",
+            "The cap holds too much pressure",
+            "The fan is not switching on"
+          ],
+          "why": "A thermostat stuck open sends coolant to the radiator all the time, so the engine never reaches its temperature. Stuck closed would overheat fast."
+        },
+        {
+          "q": "Why can a bad cap ruin an engine while the gauge still reads normal?",
+          "options": [
+            "The hottest spots inside run hotter than the gauge shows",
+            "The gauge only works while the fan is switched on",
+            "The gauge takes its reading from inside the cap",
+            "The gauge shows the heat of the oil, not the heat of the coolant"
+          ],
+          "why": "Coolant boils first at the hottest spots, which the gauge never sees. Steam there cannot carry heat, and the metal cooks."
+        },
+        {
+          "q": "A truck boiled over although the gauge was below the red line, and the shop found no leak. Which cheap part is a likely suspect?",
+          "options": [
+            "The radiator cap",
+            "The water pump",
+            "The fan clutch",
+            "The oil cooler"
+          ],
+          "why": "Coolant lost out of the overflow with no leak, and boil-over below the red line, are the signs of a failing cap."
+        }
+      ]
+    },
+    {
+      "id": "cooling-3",
+      "title": "Coolant is not colored water",
+      "simple": [
+        "**Coolant** is a chemical package, not colored water. The **antifreeze** in it keeps it from freezing and from boiling. Other additives protect the metal inside the engine.",
+        "Why does metal need protection? Every explosion makes the cylinder wall ring like a struck bell. That makes tiny bubbles in the coolant. Each bubble that collapses hits the wall like a tiny hammer.",
+        "Millions of hits can drill pinholes right through the wall. The additives form a skin on the metal that takes the beating instead.",
+        "One rule: never mix different kinds of coolant. Mixed, both lose their protection."
+      ],
+      "phone": {
+        "says": "Coolant was a little low, so I topped it off with a jug from the truck stop. It's a different color than what was in there.",
+        "means": "He may have mixed two coolant families. Mixing degrades the protection of both.",
+        "do": "Ask what exactly he added and how much, and write it down. Tell the shop so they can test the coolant."
+      },
+      "deeper": [
+        "The damage from collapsing bubbles is called cavitation; it attacks the outer walls of wet cylinder liners and ends with pinholes through to the oil.",
+        "Conventional coolant needs its protection additive (SCA) kept up; it is checked with a cheap test strip.",
+        "OAT/NOAT extended-life coolant, which nearly all modern fleets run, protects for 300,000 to 600,000 miles or more with little upkeep.",
+        "The freeze point is tested with a refractometer; the target is -34°F at a 50/50 mix.",
+        "More antifreeze is not better: above 60% glycol the coolant carries heat worse.",
+        "A fleet with mixed coolants effectively has no coolant program: pick one, stock one, label the trucks."
+      ],
+      "img": "05-coolant",
+      "model": { "flow": "cool" },
+      "parts": ["surgetank", "engine"],
+      "questions": [
+        {
+          "q": "What do the protection additives in coolant do?",
+          "options": [
+            "They form a skin that protects the metal",
+            "They make the coolant easier to see",
+            "They make the engine warm up faster in winter",
+            "They keep the radiator fins clean"
+          ],
+          "why": "The additives form a skin on the metal. The collapsing bubbles hit that skin instead of the cylinder wall."
+        },
+        {
+          "q": "A driver topped off his coolant with a different kind from a truck stop. Why does that matter?",
+          "options": [
+            "Mixed coolant kinds both lose their protection",
+            "The engine will now run colder than it should",
+            "The new coolant will boil as soon as it is warm",
+            "Two colors make a leak much harder to find"
+          ],
+          "why": "Mixing coolant families degrades both additive packages. The shop should test the coolant."
+        },
+        {
+          "q": "A driver wants to add extra antifreeze 'to be safe' in the summer heat. What is true?",
+          "options": [
+            "Above 60% antifreeze the coolant carries heat worse",
+            "More antifreeze always carries more heat away",
+            "Antifreeze does nothing at all outside of winter",
+            "Extra antifreeze makes the radiator cap hold more pressure"
+          ],
+          "why": "More antifreeze is not better. Over 60% glycol the coolant actually moves heat worse."
+        },
+        {
+          "q": "What is cavitation?",
+          "options": [
+            "Tiny bubbles collapsing and hammering holes into the cylinder wall",
+            "Rust building up and blocking the small tunnels in the engine",
+            "Coolant freezing and cracking the radiator on a winter night",
+            "Air pockets that stop the heater from blowing any warm air"
+          ],
+          "why": "The cylinder wall rings like a bell and makes bubbles. Each collapsing bubble hits like a tiny hammer, and millions of hits drill pinholes."
+        },
+        {
+          "q": "What freeze point should a 50/50 coolant mix reach when it is tested?",
+          "options": [
+            "-34°F",
+            "0°F",
+            "12°F",
+            "-90°F"
+          ],
+          "why": "The target is -34°F at a 50/50 mix. Shops measure it with a refractometer instead of guessing."
+        }
+      ]
+    },
+    {
+      "id": "cooling-4",
+      "title": "Running hot: when does it happen?",
+      "simple": [
+        "When a driver says the truck runs hot, the best question is: when?",
+        "Hot only on a loaded pull up a hill means the truck cannot get rid of heat fast enough. Think air: a slipping **fan clutch**, or **radiator** fins blocked with dirt.",
+        "Hot at idle too means the coolant is not moving right. Think flow: the **water pump** or the **thermostat**. Or the reading is false.",
+        "Low coolant makes the gauge jump around. And coolant does not evaporate, so someone has to find where it went."
+      ],
+      "phone": {
+        "says": "The temp gauge climbs every time I pull a grade loaded. On the flat it comes right back down.",
+        "means": "Overheating only under load is an airflow problem. The fan clutch may be slipping or the radiator fins may be blocked.",
+        "do": "Ask if it also runs hot at idle and if the coolant level is low. Give the shop the pattern: only on loaded pulls, or at idle too."
+      },
+      "deeper": [
+        "First the shop checks that it is real: an infrared gun at the thermostat housing against the dash reading, because sensors lie.",
+        "Causes of load-only overheating: fan clutch, plugged radiator fins, a winterfront left on, or a bug-covered charge air cooler stacking heat.",
+        "A slipping fan clutch can hide for months and then show up on the first loaded mountain pull.",
+        "The early sign of a failing fan hub is grease slung from the hub; the late sign is a wobbling fan, and caught late it can take the radiator core with it.",
+        "Rotten or folded radiator fins give creeping temperatures on grades, worse each summer.",
+        "Air trapped after a repair gives an erratic gauge and a heater that blows cold at idle, and it can fake an overheat."
+      ],
+      "img": "05-coolant",
+      "model": { "part": "fan" },
+      "parts": ["fan", "radiator", "waterpump", "thermostat"],
+      "questions": [
+        {
+          "q": "A truck overheats only on loaded pulls up a hill. What is most likely going on?",
+          "options": [
+            "An airflow problem: fan clutch or blocked fins",
+            "A flow problem: the water pump has stopped turning",
+            "A thermostat that has been stuck closed",
+            "A coolant mix with too much antifreeze"
+          ],
+          "why": "Load-only overheating means the truck cannot get rid of heat fast enough. Fan and fins come first."
+        },
+        {
+          "q": "A truck runs hot even when it is just idling. What does that point to?",
+          "options": [
+            "A flow problem (pump or thermostat) or a false reading",
+            "A fan clutch that slips only under a heavy load",
+            "Radiator fins that are blocked by bugs and dirt",
+            "A winterfront that was left on in front of the radiator"
+          ],
+          "why": "Flow problems overheat everywhere, even at idle. Airflow problems show up under load."
+        },
+        {
+          "q": "A driver says 'my truck is running hot'. What do you ask first?",
+          "options": [
+            "When it happens: only on loaded pulls, or at idle too",
+            "Which brand of coolant was put in the truck last time",
+            "How many miles the radiator has already been in the truck",
+            "Whether the fan sounds louder than it did last year"
+          ],
+          "why": "The pattern splits the causes: load-only is airflow, idle too is flow or a false reading. That is what the shop needs."
+        },
+        {
+          "q": "A driver sees grease slung around the fan hub. What does it mean?",
+          "options": [
+            "An early warning that the fan hub is failing",
+            "A normal sign that the hub was just greased",
+            "A sign that the water pump seal is leaking",
+            "A sign that engine oil is leaking from the pan"
+          ],
+          "why": "A leaking hub is the early warning and a wobbling fan is the late one. Caught late it can take the radiator core with it."
+        },
+        {
+          "q": "After a cooling repair, a driver says the gauge jumps around and the heater blows cold at idle. What is most likely going on?",
+          "options": [
+            "Air is trapped in the cooling system",
+            "The cap is holding too much pressure",
+            "The coolant has too much antifreeze",
+            "The fan clutch is locked on all the time"
+          ],
+          "why": "Big engines trap air pockets after a repair. They give an erratic gauge, a cold heater at idle, and can fake an overheat."
+        }
+      ]
+    },
+    {
+      "id": "cooling-5",
+      "title": "Trouble: coolant that disappears",
+      "simple": [
+        "Coolant never just evaporates. If it goes missing and there is no puddle under the truck, it left through a hidden door.",
+        "It can go out the overflow, pushed by a bad cap or by engine gas. It can go into the oil, which then looks like a milkshake under the cap.",
+        "It can go into the cylinder and burn. Then white, sweet-smelling smoke comes from the stack. Or it leaks into the cab's heater and makes a sweet fog inside the windshield.",
+        "On modern trucks, suspect the **EGR cooler** first. It is the number one secret coolant thief."
+      ],
+      "phone": {
+        "says": "I keep adding coolant every couple of days but nothing drips under the truck. And I get white smoke when I pull hard.",
+        "means": "Coolant is leaving through a hidden door. White smoke on a hard pull points to the EGR cooler leaking coolant into the exhaust.",
+        "do": "Ask how much he adds and how often, if the smoke smells sweet, and if the oil looks milky. Report it to the shop with those answers."
+      },
+      "deeper": [
+        "EGR cooler internal leak: coolant loss, white smoke on a hard pull, pressurized surge tank; thousands of heat cycles crack its inner tubes.",
+        "On any EPA10 or newer engine the shop pressure-tests the EGR cooler before touching the head gasket.",
+        "A surge tank that pressurizes instantly on a cold start means combustion gas in the coolant: head gasket, EGR cooler, injector cup or cracked head.",
+        "Coolant in the oil shows as a milkshake look and as potassium and sodium in the oil sample.",
+        "The water pump has a weep hole to warn you: a drip that dries is normal aging, a steady leak means the seal is done.",
+        "Coolant can also cross through a cooler into the transmission or the fuel."
+      ],
+      "img": "05-coolant",
+      "model": { "part": "egr" },
+      "parts": ["egr", "surgetank", "waterpump"],
+      "questions": [
+        {
+          "q": "A modern truck keeps losing coolant, but there is no puddle. What does the shop suspect first?",
+          "options": [
+            "The EGR cooler",
+            "The water pump",
+            "The radiator fins",
+            "The fan clutch"
+          ],
+          "why": "The EGR cooler is the number one hidden coolant thief on modern trucks: steam goes out the stack and nothing reaches the ground."
+        },
+        {
+          "q": "A driver says the oil under the filler cap looks like a milkshake. What does that tell you?",
+          "options": [
+            "Coolant is getting into the oil",
+            "The oil is holding a lot of soot",
+            "Diesel is getting into the coolant",
+            "The oil was changed too early"
+          ],
+          "why": "Milky oil is one of the hidden doors for coolant. Soot only makes oil black, not milky."
+        },
+        {
+          "q": "A driver notices a sweet-smelling fog on the inside of the windshield. Where is the coolant going?",
+          "options": [
+            "Into the cab's heater",
+            "Into the engine oil",
+            "Out of the overflow",
+            "Into the cylinders"
+          ],
+          "why": "Coolant leaking into the cab's heater makes a sweet fog inside the windshield. Coolant in the cylinder shows as white smoke from the stack."
+        },
+        {
+          "q": "The surge tank is under pressure a few seconds after a cold start. What does that mean?",
+          "options": [
+            "Engine gas is being pushed into the coolant",
+            "The coolant is warming up in a healthy way",
+            "The tank was filled above the cold fill line",
+            "The thermostat opened earlier than it should"
+          ],
+          "why": "Coolant needs minutes to heat up, so instant pressure is combustion gas: head gasket, EGR cooler, injector cup or a cracked head."
+        },
+        {
+          "q": "A driver says: 'No leak, the coolant just evaporates in this heat.' What is true?",
+          "options": [
+            "Coolant does not evaporate, so it is going somewhere",
+            "Coolant evaporates in summer, so topping off is enough",
+            "Coolant evaporates only when the fan runs a lot",
+            "Coolant evaporates through the cap, as it is designed to"
+          ],
+          "why": "Coolant never just evaporates. If it is missing with no puddle, it used a hidden door, and finding the door finds the broken part."
+        }
+      ]
+    }
+  ]
+}

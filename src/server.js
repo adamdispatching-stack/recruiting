@@ -13,6 +13,7 @@ app.use(express.json({ limit: '25mb' }));
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" });
+  if (req.path === '/truck/model.html') res.set({ 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'none'" });
   if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
   next();
 });
@@ -96,6 +97,7 @@ require('./api-ai')(app);
 require('./api-coach')(app);
 require('./api-hire')(app);
 require('./api-train')(app);
+require('./api-truck')(app);
 require('./api-admin')(app);
 
 // ---------- website ----------

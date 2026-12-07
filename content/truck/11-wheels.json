@@ -1,0 +1,398 @@
+{
+  "id": "wheels",
+  "title": "Wheels, tires, steering and suspension",
+  "blurb": "The truck's knees, arms and ankles: air ride, steering, wheel bearings and tires, and the warning signs before a wheel comes off.",
+  "lessons": [
+    {
+      "id": "wheels-1",
+      "title": "Air ride: the truck's knees",
+      "simple": [
+        "Think of the truck as a body. The springs and **air bags** are its knees. They soak up the bumps.",
+        "Rubber air bags hold the truck up. A small **height valve** lets air in or out, so the truck stays at the same height, loaded or empty.",
+        "That height matters. It sets the angle of the driveshaft. So a lazy height valve can cause a shake that feels like a driveshaft problem.",
+        "The **shocks** do the calming. A dead shock makes the truck bounce like a ball and chews wavy spots into the tires."
+      ],
+      "phone": {
+        "says": "When I came out this morning the truck was sitting low, like it knelt down overnight.",
+        "means": "Air leaked out of the suspension during the night. The leak is in an air bag, a fitting or the height valve.",
+        "do": "Ask if it sits low on one side or all over, and if he can hear air leaking. Pass it on to maintenance and ask them what it means for today's load."
+      },
+      "deeper": [
+        "The height valve is also called the height-control or leveling valve: it admits or exhausts air to hold a set ride height whatever the load.",
+        "Ride height is a spec, not a preference, because it sets the driveline angles.",
+        "A lazy or misadjusted leveling valve causes driveline vibration, a poor ride and uneven air bag wear.",
+        "Shocks do all the damping on air ride, so a blown shock shows up as hard rebound in the cab and cupped tires.",
+        "Leaks in bags and fittings are found with soapy water.",
+        "Torque rods hold the axles in place front to back, and a dead torque-rod bushing gives a clunk on launch and a wandering axle."
+      ],
+      "img": "09-trucks-body",
+      "model": { "flow": "airsusp" },
+      "parts": ["airbags", "hcv"],
+      "questions": [
+        {
+          "q": "What does the height valve do?",
+          "options": [
+            "It keeps the truck at the same height, loaded or empty",
+            "It keeps the tires at the same pressure, hot or cold",
+            "It stops the truck from bouncing again and again after a bump",
+            "It keeps the two front wheels pointing parallel"
+          ],
+          "why": "The height valve lets air into the bags or out of them, so the ride height stays the same whatever the load."
+        },
+        {
+          "q": "A driver says the truck knelt down overnight. What is most likely going on?",
+          "options": [
+            "An air leak in a bag, a fitting or the height valve",
+            "Normal settling that every air suspension does",
+            "Cold night air shrinking inside the air bags",
+            "The weight of the load pressing the shocks down"
+          ],
+          "why": "A truck that kneels overnight is losing air somewhere in the suspension: a bag, a fitting or the leveling valve."
+        },
+        {
+          "q": "Why can a wrong ride height make the truck shake?",
+          "options": [
+            "The height sets the angle of the driveshaft",
+            "The height sets the pressure in the tires",
+            "The height changes how well the engine breathes",
+            "The height changes how the clutch grabs"
+          ],
+          "why": "Ride height sets the driveline angles. Wrong height means wrong angles, and that gives a vibration."
+        },
+        {
+          "q": "A driver says the truck keeps bouncing like a ball after every bump. Which part do you think of?",
+          "options": [
+            "A dead shock",
+            "A worn tie rod",
+            "A loose wheel nut",
+            "A slipping clutch"
+          ],
+          "why": "The shocks do the calming. With a dead shock the truck keeps bouncing, and the tires get wavy, cupped spots."
+        },
+        {
+          "q": "A driver hears a clunk every time he pulls away, and the axle seems to wander. Which suspension part fits?",
+          "options": [
+            "A torque rod with a dead bushing",
+            "An air bag with a slow leak",
+            "A height valve that is set too high",
+            "A shock that has gone soft"
+          ],
+          "why": "Torque rods hold the axles in place front to back. A dead bushing shows as a clunk on launch and a wandering axle."
+        }
+      ]
+    },
+    {
+      "id": "wheels-2",
+      "title": "Steering: the truck's arms",
+      "simple": [
+        "The steering parts are the truck's arms. They carry the turn of the steering wheel down to the front wheels.",
+        "The **steering gear** is a box that turns the steering wheel's motion into force at the wheels. It has built-in hydraulic muscle, so turning is easy.",
+        "Rods link it to the wheels. The **tie rod** keeps the two front wheels parallel. The **kingpins** are the pivots the front wheels turn on.",
+        "When these joints get loose, the truck wanders. A wandering truck means a tired driver and worn tires."
+      ],
+      "phone": {
+        "says": "The steering is really heavy first thing in the morning. Once it warms up it is fine.",
+        "means": "Mechanics call this morning sickness. Steering that is heavy only when cold means the power steering pump or the steering gear is wearing inside.",
+        "do": "Ask if it is heavy only when cold and how long this has been going on. Pass it on to maintenance with those details."
+      },
+      "deeper": [
+        "Legal limit: with the engine running, the steering wheel must not turn more than about 30 degrees before the wheels respond.",
+        "Worn kingpins cause wander, shimmy and inner-edge tire wear, and beyond limits they put the truck out of service.",
+        "The drag link runs from the steering gear's pitman arm, and the tie rod is the cross-link between the two wheels.",
+        "The steering gear leaks at its two shaft seals.",
+        "Toe means whether the two steer tires point perfectly parallel; an error the width of a coin edge scrubs them bald in a few thousand miles.",
+        "If the rear axles sit crooked, the truck drives slightly sideways (dog-tracking) and drags the steer tires all the time."
+      ],
+      "img": "09-trucks-body",
+      "model": { "flow": "steer" },
+      "parts": ["steergear", "steerkp", "steeraxle", "pspump"],
+      "questions": [
+        {
+          "q": "What does the tie rod do?",
+          "options": [
+            "It keeps the two front wheels parallel",
+            "It holds the truck at the right height",
+            "It carries the truck's weight on the hub",
+            "It stops the truck bouncing after bumps"
+          ],
+          "why": "The tie rod is the cross-link between the two steer wheels. It keeps them pointing the same way."
+        },
+        {
+          "q": "A driver says the steering is heavy only when the truck is cold. What does that point to?",
+          "options": [
+            "The steering pump or steering gear is wearing inside",
+            "The steer tires have too much air in them",
+            "The kingpins have been greased too much",
+            "The height valve is letting air out of the bags overnight"
+          ],
+          "why": "Heavy steering only when cold is called morning sickness. It means the pump or the gear is wearing inside."
+        },
+        {
+          "q": "A driver says the truck wanders and he has to correct the wheel all the time. What is most likely?",
+          "options": [
+            "Loose or worn steering joints",
+            "A reefer running in the wrong mode",
+            "Too little oil in the rear axle",
+            "A clutch with no free play"
+          ],
+          "why": "Loose arms mean a wandering truck. Worn kingpins and worn rod ends both let the wheels move on their own."
+        },
+        {
+          "q": "How far may the steering wheel turn before the wheels respond, with the engine running?",
+          "options": [
+            "About 30 degrees at most",
+            "About 90 degrees at most",
+            "About half a turn at most",
+            "About one full turn at most"
+          ],
+          "why": "The legal limit is about 30 degrees of free play. More than that means worn steering parts."
+        },
+        {
+          "q": "What is dog-tracking?",
+          "options": [
+            "The truck drives slightly sideways because the rear axles sit crooked",
+            "The trailer swings out wide in turns because the fifth wheel plate is dry",
+            "The truck bounces down the road because a shock is dead",
+            "The truck pulls to one side because one steer tire is low"
+          ],
+          "why": "Alignment is not only the front. Crooked rear axles push the whole truck a little sideways and drag the steer tires."
+        }
+      ]
+    },
+    {
+      "id": "wheels-3",
+      "title": "The wheel end: bearings, hubs and wheel nuts",
+      "simple": [
+        "The wheel bearings are the truck's ankles. Each wheel spins on two cone-shaped **bearings** inside the **hub**.",
+        "They must be set to a gap thinner than a hair. It is measured, never guessed.",
+        "A good habit: at every stop the driver lays a hand near each hub. One hub warmer than its brothers is a bearing starting to die.",
+        "**Wheel nuts** are tightened in a star pattern and checked again after 50 to 100 miles.",
+        "All of this is there to prevent the worst accident in trucking: a wheel coming off."
+      ],
+      "phone": {
+        "says": "At the fuel stop one hub felt a lot warmer than the others.",
+        "means": "A wheel bearing is starting to fail. This is the early warning before a wheel can come off.",
+        "do": "Ask which wheel it is, if he sees oil on it and if he hears a hum. Tell maintenance right away; do not tell him it is fine to keep going."
+      },
+      "deeper": [
+        "A wheel-off is a 250 lb wheel assembly leaving the truck at highway speed.",
+        "Bearing end play must be 0.001 to 0.005 inch, checked with a dial indicator.",
+        "Oil-bath hubs have a sight glass: the oil must be between the lines and clear, and milky oil means the seal is letting water in.",
+        "Hub-piloted wheels with M22 flange nuts are torqued to 450 to 500 lb-ft in a star pattern and re-torqued after 50 to 100 miles, because the joint settles.",
+        "Rust streaks running out from the stud holes, or shiny marks, mean the nuts have been moving.",
+        "Signs of a failing wheel end: a hub warmer than its neighbors, hub oil that turns dark, and a hum that changes on curves."
+      ],
+      "img": "15-wheel-end",
+      "model": { "flow": "wheelend" },
+      "parts": ["hubs", "rims"],
+      "questions": [
+        {
+          "q": "What does the hand-on-hub habit catch?",
+          "options": [
+            "A wheel bearing that is starting to fail",
+            "A tire that has too much air in it",
+            "A steering joint that has slowly worked loose",
+            "An air bag that is leaking overnight"
+          ],
+          "why": "A failing bearing runs hot. One hub warmer than the others is the early sign, long before the wheel is in danger."
+        },
+        {
+          "q": "A truck got a wheel put back on yesterday and has run 80 miles since. What still has to happen?",
+          "options": [
+            "The wheel nuts must be checked for tightness again",
+            "The wheel bearings must be set a little tighter",
+            "The hub oil must be drained and filled again",
+            "The tire must be turned around on the wheel"
+          ],
+          "why": "A new joint settles, like new shoes loosening. That is why the nuts are re-torqued after 50 to 100 miles."
+        },
+        {
+          "q": "A driver sees rust streaks running out from the stud holes of a wheel. What does that tell you?",
+          "options": [
+            "The wheel nuts have been moving",
+            "The wheel was washed too often",
+            "The hub oil is clean and full",
+            "The tire pressure is too high"
+          ],
+          "why": "Rust streaks from the stud holes are a warning letter, not decoration: the nuts are loose enough to move."
+        },
+        {
+          "q": "The oil in a hub's sight glass looks milky. What does that mean?",
+          "options": [
+            "The seal is letting water in",
+            "The oil is new and still foaming",
+            "The bearing is set too loose",
+            "The wheel nuts are too tight"
+          ],
+          "why": "Hub oil should be clear. Milky oil has water in it, and the water came in past the seal."
+        },
+        {
+          "q": "A driver hears a hum from one wheel that changes when he goes around curves. What is most likely going on?",
+          "options": [
+            "A wheel bearing is failing",
+            "A shock has stopped working",
+            "The height valve is stuck open",
+            "The steering gear is leaking"
+          ],
+          "why": "A hum that changes on curves is one of the ways a failing wheel end announces itself, together with a warm hub and dark hub oil."
+        }
+      ]
+    },
+    {
+      "id": "wheels-4",
+      "title": "Tires: the truck's diary",
+      "simple": [
+        "Tires are a diary. The way a tire wears down tells you what is wrong above it.",
+        "Worn in the middle means too much air. Worn on both edges means too little air. Worn on one edge means something is crooked.",
+        "On the **steer tires**, wear that feels feathered, like fish scales, means the wheels are not pointing straight. Wavy cups mean dead shocks or bad bearings.",
+        "So read the tire before replacing it. If the cause stays, the new tire wears out the same way."
+      ],
+      "phone": {
+        "says": "The tire shop wants to put two new steer tires on. The old ones are feathered on the edges.",
+        "means": "Feathering is an alignment problem: the two steer tires are not pointing parallel. The tires are only where it shows.",
+        "do": "Ask how exactly the old tires are worn: middle, one edge, both edges, feathered or cupped. Tell maintenance, so the cause is looked at and not only the tires."
+      },
+      "deeper": [
+        "Tires are the second-largest cost after fuel.",
+        "DOT minimum tread is 4/32 inch on steer tires and 2/32 inch everywhere else.",
+        "A dual tire running 20 percent low flexes, gets hot, comes apart in layers and drags its full-pressure twin down with it.",
+        "The two tires of a dual pair need matched pressure and matched size, with at most 1/4 inch difference in diameter.",
+        "Wear chart: center = too much air, both shoulders = too little air, feathering = toe, one shoulder = camber or thrust, cupping = shocks or bearings.",
+        "A diagonal wipe on trailer tires means the trailer axle is out of line."
+      ],
+      "img": "15-wheel-end",
+      "model": { "part": "steertires" },
+      "parts": ["steertires", "drivetires"],
+      "questions": [
+        {
+          "q": "A tire is worn in the middle of the tread. What does that mean?",
+          "options": [
+            "It ran with too much air",
+            "It ran with too little air",
+            "The shocks are worn out",
+            "The axle sits crooked"
+          ],
+          "why": "Too much air makes the middle of the tread carry the load, so the middle wears first. Too little air wears both edges."
+        },
+        {
+          "q": "A driver says his tires have wavy, cupped spots all around. What is most likely the cause?",
+          "options": [
+            "Dead shocks or bad wheel bearings",
+            "Too much air in the tires",
+            "Normal wear on a new tire that is bedding in",
+            "A leaking gladhand seal"
+          ],
+          "why": "Cups and waves mean something above the tire is letting it dance: shocks or bearings."
+        },
+        {
+          "q": "What is the DOT minimum tread depth on steer tires?",
+          "options": [
+            "4/32 inch",
+            "2/32 inch",
+            "10/32 inch",
+            "1/4 inch"
+          ],
+          "why": "Steer tires need at least 4/32 inch. All other positions need at least 2/32 inch."
+        },
+        {
+          "q": "One tire of a dual pair has been running low on air. What happens?",
+          "options": [
+            "It gets hot, comes apart and hurts its twin too",
+            "It wears in the middle and lasts a bit longer",
+            "The other tire carries the whole load with no harm at all",
+            "The hub oil turns milky from the extra heat"
+          ],
+          "why": "A dual running 20 percent low flexes hot and comes apart, and it drags the good tire beside it down with it."
+        },
+        {
+          "q": "A shop is replacing steer tires that wore out feathered. What should you make sure of?",
+          "options": [
+            "That the cause, the alignment, is looked at too",
+            "That the new tires get a little more air",
+            "That the new tires go on the drive axle",
+            "That the old tires are kept as spares"
+          ],
+          "why": "The tire only records the problem. If the alignment is not fixed, the new tires wear out the same way."
+        }
+      ]
+    },
+    {
+      "id": "wheels-5",
+      "title": "Warning signs you must not miss",
+      "simple": [
+        "Most trouble here gives a warning first. The driver feels it, hears it or sees it.",
+        "A truck that wanders has loose steering joints. A truck that keeps bouncing has a dead **shock**. A truck that sits low in the morning is leaking air.",
+        "The serious one is the wheel end. A warm **hub**, hub oil that turns dark, or a hum that changes in curves all say a bearing is failing.",
+        "Oil from a **wheel seal** that drips onto a brake is serious too. Nothing here needs a computer. It is checked with hands, eyes and a pry bar."
+      ],
+      "phone": {
+        "says": "There is oil on the inside of one wheel, and it is getting on the brake.",
+        "means": "A wheel seal is leaking and the oil is reaching the brake lining. At an inspection that is an out-of-service violation twice over: the leak and the oiled brake.",
+        "do": "Ask which wheel and how much oil. Tell maintenance right away, and keep in mind that an inspector can put the truck out of service for this."
+      },
+      "deeper": [
+        "A wheel seal dripping oil onto a brake lining is an out-of-service (OOS) violation twice: the leak and the contaminated friction material.",
+        "A hub cap that shows no oil means a bearing that is about to fail.",
+        "Kingpins worn beyond limits are an out-of-service item; the signs are wander, shimmy and inner-edge tire wear.",
+        "A blown shock on air ride shows up as hard rebound felt in the cab and cupped tires.",
+        "Hub-piloted and stud-piloted wheel hardware are different systems and must never be mixed.",
+        "Teaching drivers the walk-around hand-on-hub habit catches bearings for the cost of a coffee break."
+      ],
+      "img": "09-trucks-body",
+      "model": { "flow": "cabsusp" },
+      "parts": ["hubs", "airbags", "steerkp", "cabair"],
+      "questions": [
+        {
+          "q": "A driver says oil from a wheel seal is getting on the brake lining. How serious is that?",
+          "options": [
+            "It is an out-of-service violation twice over",
+            "It is normal and only needs a wipe",
+            "It is a small thing for the next oil change",
+            "It only matters if the tire is also worn"
+          ],
+          "why": "The leak is one violation and the oil on the brake lining is a second one."
+        },
+        {
+          "q": "A driver feels a shimmy in the steering, and the inner edges of the steer tires are wearing. Which part fits?",
+          "options": [
+            "Worn kingpins",
+            "A leaking air bag",
+            "A dry fifth wheel",
+            "Loose wheel nuts"
+          ],
+          "why": "Worn kingpins cause wander, shimmy and inner-edge tire wear. Beyond limits they put the truck out of service."
+        },
+        {
+          "q": "Which three signs all point to a failing wheel bearing?",
+          "options": [
+            "A warm hub, dark hub oil, a hum that changes in curves",
+            "A low truck, a hissing sound, a bouncy ride on every bump",
+            "Heavy steering, a wandering truck, feathered tires",
+            "A worn tire middle, a hard ride, a clunk on launch"
+          ],
+          "why": "Wheel-end failures announce themselves with heat, darkening oil and a hum. The other signs belong to suspension, steering and tires."
+        },
+        {
+          "q": "A driver looks at a hub cap and sees no oil in it at all. What does that mean?",
+          "options": [
+            "A bearing is about to fail",
+            "The hub was just serviced at a shop",
+            "The seal is working well",
+            "The tire needs more air"
+          ],
+          "why": "The bearings live in that oil. A hub cap with no oil showing means the bearing is running dry and close to failing."
+        },
+        {
+          "q": "A driver reports four things on one call. Which one do you pass on first?",
+          "options": [
+            "One hub is much warmer than the others",
+            "The ride feels a bit bouncy on bumps",
+            "The steer tires are wearing in the middle",
+            "The steering felt heavy when it was cold"
+          ],
+          "why": "A warm hub is a bearing starting to die, and a failed bearing can cost a wheel. That is the worst accident in trucking, so it goes first."
+        }
+      ]
+    }
+  ]
+}

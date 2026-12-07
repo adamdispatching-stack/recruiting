@@ -1,0 +1,319 @@
+{
+  "id": "drivetrain",
+  "title": "From the engine to the wheels",
+  "blurb": "How the engine's spin reaches the road: clutch, gearbox, driveshaft and differential, and what a shake, a noise or a slip tells you.",
+  "lessons": [
+    {
+      "id": "drivetrain-1",
+      "title": "The path of power",
+      "simple": [
+        "The engine makes spin. A chain of parts carries that spin to the road.",
+        "The **clutch** is a handshake between the engine and the gearbox. It grabs and it lets go.",
+        "The **transmission** is the gearbox. It works like bicycle gears: low gears for hard pulling, high gears for fast cruising.",
+        "The **driveshaft** is a spinning pole that carries the power to the back.",
+        "There the **differential** lets the left and right wheels spin at different speeds, so the truck can turn a corner without hopping."
+      ],
+      "phone": {
+        "says": "The engine revs up when I pull, but the truck does not speed up like it should.",
+        "means": "The clutch is probably slipping. The handshake between engine and gearbox is weak, so the power does not all reach the wheels.",
+        "do": "Ask when it happens: on a hard pull, loaded, uphill? Pass it on to maintenance in the driver's own words and warn that the delivery time may be at risk."
+      },
+      "deeper": [
+        "Between the engine and the road the turning force is multiplied roughly 15 to 20 times in first gear.",
+        "The full chain is flywheel, clutch, transmission, driveshaft, tandem drive axles, hubs, dual tires.",
+        "The steer axle is the front axle: it is not powered, it does the steering and legally carries about 12,000 lb.",
+        "Drive axles are the powered ones, and two drive axles together are called a tandem.",
+        "A tag or pusher axle is an extra unpowered axle that spreads the weight and can often be lifted to save tires when the truck is empty."
+      ],
+      "img": "08-drivetrain",
+      "model": { "flow": "power" },
+      "parts": ["clutch", "trans", "driveshaft", "rearaxle"],
+      "questions": [
+        {
+          "q": "The transmission is compared to bicycle gears. What do the low gears give?",
+          "options": [
+            "Strong pull at low speed",
+            "Fast cruising on the highway",
+            "Less wear on the tires",
+            "A smoother ride on bumps"
+          ],
+          "why": "Low gears are for hard pulling, like a bicycle going uphill. High gears are for fast cruising."
+        },
+        {
+          "q": "In which order does power travel from the engine to the road?",
+          "options": [
+            "Clutch, transmission, driveshaft, drive axles",
+            "Transmission, clutch, tandem drive axles, driveshaft",
+            "Driveshaft, clutch, transmission, drive axles",
+            "Clutch, driveshaft, transmission, drive axles"
+          ],
+          "why": "The clutch connects the engine to the gearbox, the gearbox picks the gear, the driveshaft carries the spin back, and the drive axles turn the wheels."
+        },
+        {
+          "q": "A driver says: \"The engine revs up when I pull, but the truck does not speed up.\" What is most likely going on?",
+          "options": [
+            "The clutch is slipping",
+            "The differential is locked",
+            "The driveshaft is too long",
+            "The steer axle is overloaded"
+          ],
+          "why": "A slipping clutch is like a weak handshake: the engine spins faster but the power does not reach the wheels."
+        },
+        {
+          "q": "Why does a truck need a differential?",
+          "options": [
+            "So the left and right wheels can spin at different speeds in a turn",
+            "So the engine can be disconnected from the gearbox at a stop",
+            "So the driveshaft can get longer and shorter over bumps",
+            "So the truck can use low gears for hard pulling and high gears for speed"
+          ],
+          "why": "In a turn the outside wheel travels farther than the inside one. The differential lets them turn at different speeds so the tires do not hop."
+        },
+        {
+          "q": "A driver says he lifted his tag axle because he is running empty. What is a tag axle?",
+          "options": [
+            "An extra unpowered axle that spreads the weight",
+            "The front axle that does the steering",
+            "The powered rear axle that holds the power divider inside",
+            "A spare axle carried under the trailer"
+          ],
+          "why": "A tag or pusher axle is not powered. It helps carry weight for legal loads and can often be lifted when empty to save tires."
+        }
+      ]
+    },
+    {
+      "id": "drivetrain-2",
+      "title": "The clutch and the gearbox",
+      "simple": [
+        "A **clutch** is two sides pressed together: an engine side and a gearbox side. Pressed together, power flows. With the pedal down, they let go.",
+        "A worn clutch is a sweaty handshake. The engine revs but the truck does not pull. That is called slipping.",
+        "Most modern trucks have an **AMT**. It is a gearbox where a robot works the clutch and picks the gears.",
+        "The robot decides with data that the engine sends. So a truck that shifts badly often has an engine data problem, not a gearbox problem."
+      ],
+      "phone": {
+        "says": "Ever since the engine repair, this truck shifts terribly.",
+        "means": "The gearbox computer picks gears from data the engine sends. Bad shifting right after an engine repair is likely an engine data problem, not a transmission problem.",
+        "do": "Ask if any warning lights or engine codes are showing. Tell maintenance that it started right after the engine repair, because engine codes get fixed first."
+      },
+      "deeper": [
+        "An AMT (Eaton Endurant or UltraShift, Detroit DT12, Volvo I-Shift, Mack mDRIVE) is a computer-shifted mechanical gearbox with an electronic clutch actuator, not a torque-converter automatic.",
+        "On a manual truck, free play is the small slack at the top of the clutch pedal, and it shrinks as the clutch wears.",
+        "No free play means the parts are always half-touching, so the clutch slips and wears out all day.",
+        "A clutch can slip from worn friction material, from engine oil leaking onto the disc, or from no free play.",
+        "The clutch brake stops the gearbox input shaft when the pedal is on the floor, so the driver can take first or reverse at a standstill without grinding.",
+        "Most AMTs need a clutch calibration (relearn) after clutch or actuator work."
+      ],
+      "img": "08-drivetrain",
+      "model": { "flow": "power" },
+      "parts": ["clutch", "trans", "nopedal", "ecm"],
+      "questions": [
+        {
+          "q": "What is an AMT?",
+          "options": [
+            "A gearbox where a computer works the clutch and picks the gears",
+            "A gearbox with no clutch at all, only a torque converter",
+            "A small extra differential between the two drive axles",
+            "A sensor that tells the engine how fast the driveshaft is spinning"
+          ],
+          "why": "An AMT is a normal mechanical gearbox, but a computer does the clutch work and the shifting. It is not a torque-converter automatic."
+        },
+        {
+          "q": "A driver says his automated truck shifts terribly since an engine repair. What should be checked first?",
+          "options": [
+            "The engine codes and the data the engine sends",
+            "The oil level in the rear drive axle",
+            "The gears and bearings inside the transmission itself",
+            "The angle of the driveshaft joints"
+          ],
+          "why": "The gearbox robot shifts on data from the engine. Bad data in, bad shifts out, so engine codes are fixed first."
+        },
+        {
+          "q": "On a manual truck, the driver says there is no slack at all at the top of the clutch pedal. What does that mean?",
+          "options": [
+            "The clutch parts are always half-touching and wearing out",
+            "The clutch is new and adjusted exactly right",
+            "The gearbox is low on oil and needs a top-up",
+            "The clutch brake is doing its job at every shift"
+          ],
+          "why": "The small free play proves the parts are not touching all the time. No free play means slipping and wear all day."
+        },
+        {
+          "q": "What is the clutch brake for?",
+          "options": [
+            "Getting into first or reverse at a standstill without grinding",
+            "Slowing the loaded truck down on a long downhill without the brakes",
+            "Holding the truck still when it is parked",
+            "Stopping the wheels from spinning on ice"
+          ],
+          "why": "With the pedal on the floor, the clutch brake stops the gearbox input shaft so the gear goes in quietly. It is only used when standing still."
+        },
+        {
+          "q": "Which of these can make a clutch slip?",
+          "options": [
+            "Engine oil leaking onto the clutch disc",
+            "Too much air in the drive tires",
+            "A locked inter-axle differential",
+            "Water in the rear axle gear oil"
+          ],
+          "why": "A clutch works by friction. Oil on the disc, worn friction material or no free play all make it slip."
+        }
+      ]
+    },
+    {
+      "id": "drivetrain-3",
+      "title": "Driveshaft, differential and the power divider",
+      "simple": [
+        "The **driveshaft** is a spinning pole from the gearbox to the rear axles. It has flexible joints called **u-joints** at each end, so the axle can bounce while the pole spins.",
+        "In a turn the outside wheel travels farther than the inside one. The **differential** lets them spin at different speeds.",
+        "A truck with two drive axles has one more small differential between them: the **power divider**. The driver can lock it for slippery roads.",
+        "The rule: lock it before the slippery part, unlock it on dry road. Thirty seconds of wild wheelspin with the lock off can wreck it."
+      ],
+      "phone": {
+        "says": "I got stuck on ice and spun the wheels for a while. Now I hear a howl from the back.",
+        "means": "The power divider may be damaged. Wheelspin with the lock off makes its small gears spin very fast with no oil film between them.",
+        "do": "Ask if the inter-axle lock was on, how long the wheels spun, and if the noise changes with the lock on and off. Tell maintenance before you plan the next load on this truck."
+      },
+      "deeper": [
+        "The power divider (inter-axle differential) sits in the forward-rear axle of a tandem and splits the turning force between the two axles.",
+        "Its driver-controlled lock is called the IAD lock, and some trucks also have wheel diff locks that fully lock a pair of wheels.",
+        "Each axle's differential turns the power 90 degrees and multiplies it by the axle ratio, typically 2.6 to 3.6 to 1 on highway fleet trucks.",
+        "The two u-joints on a shaft must be lined up, with equal and opposite angles, so the second joint cancels the wobble of the first.",
+        "A slip yoke lets the driveshaft change length as the suspension moves.",
+        "Axle gear oil is typically synthetic 75W-90 and is checked for water (a gray milkshake look) after deep water."
+      ],
+      "img": "08-drivetrain",
+      "model": { "flow": "diff" },
+      "parts": ["driveshaft", "fwdaxle", "interaxle", "df_lock"],
+      "questions": [
+        {
+          "q": "What are the u-joints on a driveshaft for?",
+          "options": [
+            "They let the shaft keep spinning while the axle bounces",
+            "They let the two rear wheels turn at different speeds in a turn",
+            "They lock the two drive axles together on ice",
+            "They multiply the pulling force in low gear"
+          ],
+          "why": "U-joints are flexible joints at the ends of the driveshaft. The axle moves up and down, and the shaft still turns."
+        },
+        {
+          "q": "What does the power divider do?",
+          "options": [
+            "It splits the power between the two drive axles",
+            "It splits the power between engine and gearbox",
+            "It sends extra power to the steer axle on slippery ice",
+            "It cuts engine power when the wheels spin"
+          ],
+          "why": "The power divider is a small third differential in the forward-rear axle of a tandem. It shares the turning force between the two drive axles."
+        },
+        {
+          "q": "A driver is about to climb an icy ramp. What is the rule for the inter-axle lock?",
+          "options": [
+            "Lock it before the slippery part, unlock it on dry road",
+            "Lock it only after the wheels have started to spin",
+            "Leave it unlocked on ice and lock it on dry road",
+            "Keep it locked all winter and unlock it in spring"
+          ],
+          "why": "The lock protects the power divider from wild wheelspin. It goes on before the slick spot and comes off on dry pavement."
+        },
+        {
+          "q": "A driver spun his wheels on ice with the lock off. Now there is a howl from the rear. What is most likely hurt?",
+          "options": [
+            "The power divider between the drive axles",
+            "The clutch brake inside the gearbox housing",
+            "The slip yoke on the driveshaft",
+            "The bearings in the steer axle"
+          ],
+          "why": "With the lock off, the power divider's small gears spin at crazy speed without an oil film. Thirty seconds can ruin them."
+        },
+        {
+          "q": "A driver went through deep water. What can happen to the drive axles afterwards?",
+          "options": [
+            "Water gets into the gear oil and turns it gray and milky",
+            "The differential locks itself and will not unlock",
+            "The axle ratio changes and the truck pulls less than before on hills",
+            "The u-joints swell up and stop the driveshaft"
+          ],
+          "why": "Axles can pull water in as they cool. Gear oil that looks like a gray milkshake has water in it, so the oil is checked after deep water."
+        }
+      ]
+    },
+    {
+      "id": "drivetrain-4",
+      "title": "Shakes, noises and slipping",
+      "simple": [
+        "Drivetrain trouble shows up as a shake, a noise or a slip. When it happens tells you where to look.",
+        "A shake that comes when the truck pulls hard and goes away when it coasts points to the **u-joints** on the driveshaft.",
+        "A shake that follows road speed points to the driveshaft or the tires. A shake that follows engine speed points to the engine or the **clutch**.",
+        "A whine or a howl from the back points to the **drive axles**. A clunk when the driver gets on or off the throttle means something in the chain has loose play."
+      ],
+      "phone": {
+        "says": "I get a shudder when I pull away loaded, but it is gone as soon as I coast.",
+        "means": "A shake that loads on the pull and vanishes when coasting points to the u-joints: wrong angles or a joint that is failing.",
+        "do": "Ask at what speed it starts and if it began after a suspension repair or a ride height change. Give maintenance those details; do not guess that it is safe to keep running."
+      },
+      "deeper": [
+        "Vibration that stays constant with road speed means driveline or tires; vibration that follows engine RPM means engine or clutch.",
+        "Vibration that loads on the pull and is gone when coasting means u-joint angles or a failing u-joint.",
+        "A suspension repair or a lazy leveling valve changes the ride height, and that changes the u-joint angles.",
+        "Any movement you can feel in a u-joint, or rust powder around it, means the joint is finished.",
+        "A whine while accelerating points to the ring and pinion gears, a whine while coasting to the pinion bearing, and a howl that changes with the IAD lock to the power divider.",
+        "A driveline vibration left alone shakes the u-joints, hanger bearings and even transmission bearings to death."
+      ],
+      "img": "08-drivetrain",
+      "model": { "flow": "power" },
+      "parts": ["driveshaft", "zk_dl", "df_pinion", "df_ring"],
+      "questions": [
+        {
+          "q": "A driver says: \"It shudders when I pull hard, but it is smooth when I coast.\" What does this point to?",
+          "options": [
+            "The u-joints on the driveshaft",
+            "The drive tires being out of balance",
+            "The engine running rough",
+            "The clutch brake wearing out"
+          ],
+          "why": "A shake that depends on pulling force, not on speed, comes from u-joint angles or a failing u-joint."
+        },
+        {
+          "q": "A driver says the shake changes with engine speed, not with road speed. Where is the cause most likely?",
+          "options": [
+            "In the engine or the clutch",
+            "In the tires or the wheel rims",
+            "In the rear axle gear oil",
+            "In the power divider lock"
+          ],
+          "why": "A shake that follows engine RPM comes from the engine or clutch. A shake that follows road speed comes from the driveline or tires."
+        },
+        {
+          "q": "A driver reports a vibration. What do you ask first?",
+          "options": [
+            "When it happens: pulling, coasting, at a certain speed or engine speed",
+            "How many miles the truck has run since it was new",
+            "Which brand of gear oil is in the rear axles",
+            "Whether the trailer is a dry van or a reefer"
+          ],
+          "why": "When the shake appears tells the mechanic where to look: road speed, engine speed or pulling force each point to different parts."
+        },
+        {
+          "q": "A driver hears a clunk every time he gets on or off the throttle. What does that mean?",
+          "options": [
+            "Loose play somewhere: u-joints, slip splines or differential",
+            "The engine is sending bad data to the gearbox",
+            "The inter-axle lock was left on over dry road",
+            "The tires on one axle have too little air"
+          ],
+          "why": "A clunk when the pull changes direction is slack being taken up somewhere in the chain. The source names u-joints, slip splines and the differential."
+        },
+        {
+          "q": "During a check, rust powder is found around a u-joint. What does it mean?",
+          "options": [
+            "The joint is worn out and is finished",
+            "The joint was greased too often",
+            "The joint is brand new and still bedding in",
+            "The joint only got wet in the rain"
+          ],
+          "why": "Rust powder (\"bleeding\") or any movement you can feel means the u-joint is running dry and worn. It is condemned."
+        }
+      ]
+    }
+  ]
+}

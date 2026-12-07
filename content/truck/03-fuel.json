@@ -1,0 +1,322 @@
+{
+  "id": "fuel",
+  "title": "The fuel system",
+  "blurb": "How diesel gets from the tank into the engine as a fine mist, the three enemies of the fuel system, and why DEF must never go into the fuel tank.",
+  "lessons": [
+    {
+      "id": "fuel-1",
+      "title": "The fuel's journey",
+      "simple": [
+        "Think of the fuel system like the truck's heart and blood. The **fuel tank** holds the fuel. The **filters** are the kidneys that clean it.",
+        "The **pump** is the heart. It squeezes the fuel unbelievably hard.",
+        "The **injectors** are tiny spray bottles. They turn the fuel into a fine mist, because mist burns great and puddles burn badly.",
+        "The fuel is cleaned twice on the way: first by a filter that catches big dirt and water, then by a finer one.",
+        "Fuel that is not burned flows back to the tank. On its way it cools and oils the parts."
+      ],
+      "phone": {
+        "says": "It's really hot out here, I'm almost out of fuel, and the truck feels weak.",
+        "means": "Fuel also cools the fuel system. With the tanks near empty on a hot day the fuel can get too hot, and the fuel pressure goes soft.",
+        "do": "Ask how much fuel is left and how far the next fuel stop is. Plan the fuel stop sooner, and keep the tanks fairly full on hot days."
+      },
+      "deeper": [
+        "The path is: tank, first filter with water separator, lift pump, second filter, high-pressure pump, rail and injectors, return line to the tank.",
+        "The first filter catches particles of 10 to 30 microns and separates water; the second catches 2 to 5 microns.",
+        "The small lift pump is a gear pump that builds 60 to 150 psi.",
+        "The high-pressure pump builds up to about 35,000 psi and more.",
+        "Far more fuel goes around than is burned; it carries heat away from the injectors and the pump.",
+        "Everything before the high-pressure pump runs at gentle pressure and is where dirt, water and air get in."
+      ],
+      "img": "03-fuel",
+      "model": { "flow": "fuel" },
+      "parts": ["fueltanks", "fuelfilter", "fuelpump", "rail"],
+      "questions": [
+        {
+          "q": "What do the injectors do?",
+          "options": [
+            "They spray the fuel into the engine as a fine mist",
+            "They pull the fuel out of the tank and to the filters",
+            "They take the water and the dirt out of the fuel",
+            "They send the fuel that is left back to the tank"
+          ],
+          "why": "The injectors are tiny spray bottles. They turn fuel into mist, because mist burns great and puddles burn badly."
+        },
+        {
+          "q": "How many times is the fuel cleaned on its way to the engine?",
+          "options": [
+            "Twice: by a first filter and then a finer one",
+            "Once: by a small screen in the cap of the fuel tank",
+            "Once: by a filter right inside each injector",
+            "Never: the fuel is already clean at the pump"
+          ],
+          "why": "The first filter catches big dirt and water. A second, finer filter cleans the fuel again before the high-pressure parts."
+        },
+        {
+          "q": "What happens to fuel that the engine does not burn?",
+          "options": [
+            "It flows back to the tank and cools parts on its way",
+            "It is burned off later inside the exhaust pipe",
+            "It stays in the injectors until the next morning",
+            "It drains out under the truck through a small drain valve"
+          ],
+          "why": "Far more fuel goes around than is burned. The extra fuel cools and oils the pump and injectors and returns to the tank."
+        },
+        {
+          "q": "On a very hot day a driver with nearly empty tanks says the truck feels weak. What is most likely going on?",
+          "options": [
+            "The little fuel left gets too hot and the pressure drops",
+            "The fuel turns to wax and plugs up both of the fuel filters",
+            "The turbo is sucking in fuel in place of fresh air",
+            "The injectors freeze from the fast flow of fuel"
+          ],
+          "why": "Fuel is also the system's coolant. Running the tanks near empty on a hot day can overheat the fuel and soften the fuel pressure."
+        },
+        {
+          "q": "What do you plan for that driver with hot, nearly empty tanks?",
+          "options": [
+            "An earlier fuel stop, and tanks kept fairly full",
+            "A later fuel stop, so the tanks run fully empty",
+            "A stop to pour some DEF into the diesel tanks",
+            "A stop to drain half of the fuel that is left"
+          ],
+          "why": "More fuel in the tanks carries more heat away, so the fuel stop is planned sooner and the tanks are kept fairly full."
+        }
+      ]
+    },
+    {
+      "id": "fuel-2",
+      "title": "Extreme pressure: pump, rail and injectors",
+      "simple": [
+        "Fuel only burns well as a fine mist, like hairspray, not like a water gun. Making mist takes crazy pressure.",
+        "The big **high-pressure pump** squeezes the fuel to around 30,000 psi. That is like the weight of ten cars pressing on your thumbnail.",
+        "The **rail** is a pipe that holds this squeezed fuel, like a water tower feeding all the houses on a street.",
+        "The **injectors** are spray bottles run by the computer, one for each cylinder. Their holes are thinner than a hair.",
+        "This pressure is dangerous. A jet of fuel can go right through skin."
+      ],
+      "phone": {
+        "says": "I think there's a fuel leak up by the engine. I'll feel around for it while it's running.",
+        "means": "At this pressure a jet of fuel goes through skin. Fuel injected under the skin is a surgical emergency.",
+        "do": "Tell him right away not to put his hand near the leak. Then report the suspected fuel leak to the shop."
+      },
+      "deeper": [
+        "The system is called common rail: one pump keeps the shared rail at the pressure the computer wants, all the time.",
+        "Each injector is a fast electric valve that can open several times for one explosion: a tiny first squirt, the main squirt, and small late squirts.",
+        "Finer mist means a faster, cleaner burn: more work per gallon, less soot and a quieter engine.",
+        "A fuel injection injury is a surgical emergency, so the high-pressure side is checked with sensors and scan data, never with fingers.",
+        "Every injector has its own code printed on its body, and the shop must program that code into the engine computer when it replaces the injector.",
+        "Rail pressure can reach about 35,000 psi and more."
+      ],
+      "img": "03-fuel",
+      "model": { "part": "rail" },
+      "parts": ["fuelpump", "rail", "s_rail"],
+      "questions": [
+        {
+          "q": "Why is the fuel squeezed to such extreme pressure?",
+          "options": [
+            "To tear the fuel into a fine mist that burns well",
+            "To push the fuel all the way from the tanks",
+            "To keep the fuel from turning to wax in cold weather",
+            "To wash dirt off the tips of the injectors"
+          ],
+          "why": "Fuel only burns well as a fine mist, and making mist takes very high pressure."
+        },
+        {
+          "q": "What is the rail?",
+          "options": [
+            "A pipe that holds the squeezed fuel for all the injectors",
+            "A filter that takes the water and dirt out of the diesel fuel",
+            "A small pump that moves fuel gently out of the tank",
+            "A line that takes the unused fuel back to the tank"
+          ],
+          "why": "The rail holds the high-pressure fuel ready for every injector, like a water tower feeding all the houses on a street."
+        },
+        {
+          "q": "A driver wants to find a fuel leak near the running engine with his hand. What do you tell him?",
+          "options": [
+            "Keep your hand away; the fuel jet can go through skin",
+            "Put a thick glove on first; then it is safe to feel for it",
+            "Rev the engine first; then the leak is easier to feel",
+            "Feel only along the rail; the other lines are safe"
+          ],
+          "why": "Never put a hand near a suspected high-pressure fuel leak. At these pressures a jet of fuel injects through skin."
+        },
+        {
+          "q": "A driver says fuel from a high-pressure leak went into his finger, but it is only a small spot. How serious is it?",
+          "options": [
+            "It is a surgical emergency",
+            "It will heal by itself in a day",
+            "It only needs soap and water",
+            "It can wait until after delivery"
+          ],
+          "why": "The masterclass calls a fuel injection injury a surgical emergency, even when the spot looks small."
+        },
+        {
+          "q": "When a shop replaces an injector, what else must it do?",
+          "options": [
+            "Program the injector's code into the engine computer",
+            "Replace all of the other injectors at the same time",
+            "Drain both fuel tanks and fill them with new fuel",
+            "Change the high-pressure pump as a matching part"
+          ],
+          "why": "Each injector has its own code. Without it the engine runs, but the fueling is off enough to hurt smoothness and emissions."
+        }
+      ]
+    },
+    {
+      "id": "fuel-3",
+      "title": "The three enemies: dirt, water and air",
+      "simple": [
+        "The fuel system has three enemies: dirt, water and air bubbles. Almost every fuel problem is one of those three sneaking in.",
+        "Dirt scratches the tiny parts. One grain of sand is a boulder to an injector.",
+        "Water rusts steel. At the hot injector tip it turns to steam and pops the tip off like popcorn. The first filter, the **water separator**, has a little drain. It is opened every week to pour the water out.",
+        "Air makes bubbles. The pump ends up pumping foam, and the engine stumbles.",
+        "A half-empty **tank** sweats water inside like a cold soda can. So tanks are kept fairly full."
+      ],
+      "phone": {
+        "says": "Every morning it cranks forever before it starts. Once it's warm it starts right up.",
+        "means": "Fuel is sneaking back to the tank overnight through a tiny air leak, like a straw losing its suction. The fix is usually a cheap o-ring, not expensive injectors.",
+        "do": "Ask if it happens only after the truck sat overnight and if it starts fine when warm. Give the shop exactly that pattern."
+      },
+      "deeper": [
+        "A 5-micron particle is a boulder to an injector; dirt comes from bad fuel, sloppy filter changes and rusty tanks.",
+        "Water also grows microbes ('algae') that slime the filters.",
+        "The weekly water drain is a 30-second job that saves five-figure repairs.",
+        "Air gets in on the suction side: rubbed-through lines, bad primer pumps, loose filter caps and o-rings.",
+        "Signs of air are a long crank after sitting overnight, a stumble under load and jumpy rail pressure.",
+        "Nine times out of ten the overnight hard start is an o-ring on the first filter housing, the hand primer or a suction line fitting."
+      ],
+      "img": "03-fuel",
+      "model": { "part": "fuelfilter" },
+      "parts": ["fuelfilter", "fueltanks", "s_wif"],
+      "questions": [
+        {
+          "q": "What are the three enemies of the fuel system?",
+          "options": [
+            "Dirt, water and air",
+            "Heat, cold and vibration",
+            "Rust, paint and grease",
+            "Gasoline, oil and coolant"
+          ],
+          "why": "Almost every fuel problem is dirt, water or air bubbles sneaking in."
+        },
+        {
+          "q": "How often is the water drained from the water separator?",
+          "options": [
+            "Every week; it takes about 30 seconds",
+            "Every year; it takes about half a day",
+            "Every oil change; it takes about an hour",
+            "Only when the engine will not start"
+          ],
+          "why": "The drain on the first filter is opened weekly to pour out the water. It takes 30 seconds and saves very expensive repairs."
+        },
+        {
+          "q": "Why are the fuel tanks kept fairly full?",
+          "options": [
+            "A half-empty tank sweats water on the inside",
+            "A half-empty tank lets in dirt from the road",
+            "A full tank makes the truck ride more smoothly",
+            "A full tank raises the pressure in the rail"
+          ],
+          "why": "A half-empty tank sweats water inside like a cold soda can, and water is one of the three enemies."
+        },
+        {
+          "q": "A driver says the truck is hard to start every morning but starts fine when it is warm. What is most likely going on?",
+          "options": [
+            "Fuel drains back overnight through a small air leak",
+            "The piston rings are worn and leak when they are cold",
+            "The batteries are weak and crank slowly in the morning",
+            "The injectors are worn out and all need to be replaced"
+          ],
+          "why": "Fuel sneaks back to the tank through a tiny air leak, like a straw losing suction. It is usually a cheap o-ring, not injectors."
+        },
+        {
+          "q": "A driver says the engine stumbles when it pulls hard. Which enemy makes the pump pump foam?",
+          "options": [
+            "Air bubbles in the fuel",
+            "Water drops in the fuel",
+            "Grains of dirt in the fuel",
+            "Wax crystals in the fuel"
+          ],
+          "why": "Air makes bubbles, the pump ends up pumping foam, and the engine stumbles under load."
+        }
+      ]
+    },
+    {
+      "id": "fuel-4",
+      "title": "Trouble: DEF in the fuel tank, and gelling",
+      "simple": [
+        "One golden rule: never pour **DEF**, the blue-cap liquid, into the fuel tank. It destroys the whole fuel system in minutes of running.",
+        "If the driver notices before he starts the engine, the engine must stay off. Then everything is drained.",
+        "If the engine ran, the truck needs new tanks, lines, pump, rail and injectors.",
+        "Cold is another trouble. Diesel has wax in it. In the cold the wax turns solid and plugs the **fuel filters**. This is called gelling. The truck has no power or will not start."
+      ],
+      "phone": {
+        "says": "I think I just put DEF in the diesel tank.",
+        "means": "DEF eats metal and destroys the fuel system within minutes if the engine runs. If the engine was not started, the fuel system can be drained.",
+        "do": "First ask: did you start the engine? If not, tell him not to start it, and report it to the shop at once so everything can be drained."
+      },
+      "deeper": [
+        "DEF is corrosive urea and water; one start sends it through the pump, the rail and the injectors.",
+        "Untreated #2 diesel starts to form wax at around 10 to 20°F.",
+        "The sign of gelling is a winter no-power or no-start with a slimy, see-through film on the filter; it is not a mechanical fault.",
+        "Gelling is prevented with winter-blend fuel, anti-gel additive put in before the cold snap, and new filters before winter.",
+        "Filters that plug again and again with black or brown slime and a rotten-egg smell mean microbes growing in the tank where fuel meets water.",
+        "Rail pressure problems under load cause a derate and low power; the shop checks the filters first, then air leaks, then the pumps, from cheap to expensive."
+      ],
+      "img": "03-fuel",
+      "model": { "flow": "fuel" },
+      "parts": ["fueltanks", "fuelfilter", "deftank", "rail"],
+      "questions": [
+        {
+          "q": "A driver put DEF into the fuel tank but has not started the engine. What happens next?",
+          "options": [
+            "The engine stays off and everything is drained",
+            "He starts it briefly and watches the dash lights",
+            "He adds diesel on top to thin out the DEF",
+            "He drives slowly to the shop while it still runs"
+          ],
+          "why": "Caught before the start, it is a drain. One start sends DEF through the pump, rail and injectors and destroys them."
+        },
+        {
+          "q": "A driver calls: \"I put DEF in the diesel tank.\" What is the first thing you ask?",
+          "options": [
+            "Did you start the engine after that?",
+            "Which pump did you fill up at?",
+            "How much did the DEF cost you?",
+            "Is the DEF tank full as well?"
+          ],
+          "why": "Everything depends on whether the engine ran. Not started means a drain; started means a destroyed fuel system."
+        },
+        {
+          "q": "The engine ran with DEF in the fuel. What does the truck need?",
+          "options": [
+            "New tanks, lines, pump, rail and injectors",
+            "Only two new fuel filters and a new cap",
+            "Only a new DEF tank and a new DEF level sensor",
+            "Nothing, if diesel is added on top quickly"
+          ],
+          "why": "DEF is corrosive and destroys the entire fuel system in minutes of running: tanks, lines, pump, rail and injectors."
+        },
+        {
+          "q": "On a very cold morning a truck has no power, and the fuel filter has a slimy, see-through film on it. What is most likely going on?",
+          "options": [
+            "The fuel is gelling: wax is plugging the filters",
+            "The fuel has DEF in it that is eating the pump",
+            "The turbo is frozen and cannot spin up at all",
+            "The injectors are spraying a mist that is too fine"
+          ],
+          "why": "In the cold the wax in diesel turns solid and coats the filters first. That is gelling, not a mechanical fault."
+        },
+        {
+          "q": "A truck's fuel filters keep plugging with black slime, and there is a rotten-egg smell. What is most likely going on?",
+          "options": [
+            "Microbes are growing in the tank where fuel meets water",
+            "Wax is forming in the fuel because of the cold weather",
+            "DEF was poured into the fuel tank by mistake the week before",
+            "Air is leaking into the fuel line during the night"
+          ],
+          "why": "Black or brown slime with a rotten-egg smell is microbial growth. It lives where fuel and water meet, so the water problem must be fixed first."
+        }
+      ]
+    }
+  ]
+}

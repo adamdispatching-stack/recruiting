@@ -250,3 +250,13 @@ dispatcher's profile under Progress. Count what was asked and Follow the instruc
   `ANTHROPIC_API_KEY` set also by the AI (`TRAIN_KB_MODEL`, default `claude-haiku-5-5`), which then also writes the
   questions from what the knowledge base lacks. Without the key the questions come from a fixed list in `src/train.js`.
 - An admin sees every dispatcher under **Dispatcher training** (`#/training`). A dispatcher never sees another dispatcher's page; the leaderboard on the profile shows only name, photo, level, XP of the last 7 days and streak.
+
+## Truck school
+
+Short lessons about the truck for everyone on the team (`#/school`): 15 units, 66 lessons. It is voluntary. A lesson is read (simple text, with "Go deeper" for more), what a driver says on the phone and what to do, look (a diagram, the 3D truck, real photos of the parts), then five questions. Four right out of five passes it and gives 10 XP; a finished unit gives 20 more.
+
+- The lessons are files in `content/truck/` (one JSON file per unit). In a file the first option of a question is the right one; the site shuffles the options for each person. To change a lesson, edit its file and deploy.
+- Questions from passed lessons come back as reminders: two a day, sooner after a wrong answer and later after a right one (1, 3, 7, 14, 30 days). They show on the Truck school page and as a small extra step at the end of the daily training, 2 XP each.
+- Anyone can add a real photo of a part. It shows to the others only after an admin approves it (Truck school → Photos to approve); an approved photo gives 5 XP.
+- The 3D truck (`public/truck/model.html`) and its three.js files (`public/truck/vendor/`) are copies kept inside this site, so nothing is loaded from other servers.
+- Admins see who passed what under Training → Truck school.

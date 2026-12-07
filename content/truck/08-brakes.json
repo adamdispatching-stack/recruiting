@@ -1,0 +1,398 @@
+{
+  "id": "brakes",
+  "title": "Air brakes",
+  "blurb": "Why truck brakes run on air, why losing air locks them on, and what leaks, warnings and bad adjustment mean for the load.",
+  "lessons": [
+    {
+      "id": "brakes-1",
+      "title": "Air holds the springs back",
+      "simple": [
+        "A loaded truck weighs as much as 25 cars. Its brakes run on squeezed air, like a bicycle pump system.",
+        "Press the pedal, the air pushes, and pads squeeze the wheels.",
+        "Here is the clever part. At the back wheels sit giant **springs**. They always try to slam the brakes on. Air pressure is what holds them back.",
+        "So if the air ever leaks out, the springs win and the truck stops itself. A broken air brake system does not mean no brakes. It means brakes locked on. It fails in the safe direction, on purpose."
+      ],
+      "phone": {
+        "says": "I lost my air and now the truck will not move. The brakes are locked.",
+        "means": "The system did what it is built to do. With no air to hold them back, the springs put the brakes on, and they stay on while the air is gone.",
+        "do": "Ask where he is standing and whether he is safely out of traffic, and what the air gauge shows. Tell whoever handles repairs, and tell the customer early that the load will be late."
+      },
+      "deeper": [
+        "Brake fluid like in a car cannot work here: fluid lines cannot be connected and disconnected at every trailer swap, and one leak would mean no brakes at all.",
+        "The spring brakes are massive coil springs in the rear brake chambers, held squeezed by air pressure.",
+        "The yellow diamond knob is the parking brake and the red octagon knob is the trailer air supply.",
+        "Both knobs pop out by themselves if the pressure falls below about 20 to 40 psi.",
+        "Pulling the red knob dumps the trailer's supply air, so the trailer's spring brakes apply.",
+        "A low-air warning must come on by 60 psi, before the springs take over."
+      ],
+      "img": "10-air-brakes",
+      "model": { "flow": "air" },
+      "parts": ["drivechambers", "bk_spring", "parkknobs"],
+      "questions": [
+        {
+          "q": "What happens to the brakes if a truck loses all its air?",
+          "options": [
+            "The springs put the brakes on",
+            "The brakes stop working at all",
+            "Only the front brakes still work",
+            "The brakes work at half power"
+          ],
+          "why": "Air holds the big springs back. No air means the springs win, so the system can only fail into 'brakes on'."
+        },
+        {
+          "q": "What holds the giant springs back while the truck is driving?",
+          "options": [
+            "Air pressure",
+            "Thick brake fluid",
+            "The engine",
+            "A steel pin"
+          ],
+          "why": "The springs always want to apply the brakes. Air pressure holds them off, all day long."
+        },
+        {
+          "q": "A driver says: 'I lost air and the truck will not roll.' What is most likely going on?",
+          "options": [
+            "The springs have applied the brakes, as designed",
+            "The engine has shut down to protect itself from damage",
+            "The transmission is stuck in one gear",
+            "The brake pads have melted onto the wheels"
+          ],
+          "why": "Without air nothing holds the springs back, so they lock the brakes on. That is the safe way to fail."
+        },
+        {
+          "q": "Why do trucks not use brake fluid like cars do?",
+          "options": [
+            "Trailers are swapped all day, and one fluid leak would mean no brakes",
+            "Brake fluid is far too expensive for a vehicle of this size",
+            "Brake fluid freezes much sooner than air does in winter",
+            "Brake fluid cannot push hard enough to stop a heavy truck"
+          ],
+          "why": "You cannot connect and disconnect fluid lines at every trailer swap, and a single fluid leak would take away all braking."
+        },
+        {
+          "q": "A driver says the yellow and red knobs on the dash popped out by themselves. What does that tell you?",
+          "options": [
+            "The air pressure fell very low, to about 20 to 40 psi",
+            "The air tanks are too full, at about 150 psi",
+            "The ABS has found a wheel that is locking up on the road",
+            "The trailer was hooked up the wrong way round"
+          ],
+          "why": "The parking and trailer supply knobs pop out on their own when pressure drops below about 20 to 40 psi, and the spring brakes apply."
+        }
+      ]
+    },
+    {
+      "id": "brakes-2",
+      "title": "Making and drying the air",
+      "simple": [
+        "An air pump on the engine, the **compressor**, fills the air tanks. A **governor** tells it to take a break when the tanks are full, at about 125 psi.",
+        "Squeezing air wrings water out of it, like squeezing a wet sponge. Wet air rusts the tanks and freezes valves solid in winter.",
+        "So the air goes through the **air dryer**, a can of beads that soak up water. The loud PSSHT from a truck is the dryer spitting out its water.",
+        "The same air also feeds the suspension, the driver's seat, the horn and the trailer. But there is one rule: the brakes eat first."
+      ],
+      "phone": {
+        "says": "It is freezing here. The truck sat all night and now it will not build air.",
+        "means": "In winter this is almost always ice: in a low spot of an air line or in the dryer's purge valve. Without air the spring brakes stay on.",
+        "do": "Ask how cold it is, how long the truck sat and what the air gauge shows. Tell whoever handles repairs, and warn the customer that the pickup or delivery may be late."
+      },
+      "deeper": [
+        "The governor switches the compressor on at about 100 to 110 psi and off at about 120 to 135 psi.",
+        "The dryer cleans itself with a burst of dry air each time the governor cuts out; that is the 'pssht'.",
+        "The wet tank is the first tank and catches what the dryer missed; milky water at its drain means the dryer cartridge is overdue.",
+        "A dryer cartridge costs about $60 a year and prevents the classic February problem of brakes that will not release because a valve froze.",
+        "Guard valves (pressure-protection valves) cut off the accessories when pressure drops, so a leaking seat or horn cannot starve the brakes.",
+        "A safety valve on the wet tank opens at about 150 psi; a truck that pops it has a governor problem, not a valve problem."
+      ],
+      "img": "10-air-brakes",
+      "model": { "part": "airdryer" },
+      "parts": ["compressor", "airdryer", "wettank", "primtank"],
+      "questions": [
+        {
+          "q": "What does the air dryer do?",
+          "options": [
+            "It takes the water out of the air",
+            "It pumps the air into the tanks",
+            "It warms the air on cold winter mornings",
+            "It shares the air between axles"
+          ],
+          "why": "Squeezing air makes water. The dryer's beads soak it up so the tanks do not rust and the valves do not freeze."
+        },
+        {
+          "q": "A new driver is worried about a loud PSSHT from under the truck every few minutes. What is it most likely?",
+          "options": [
+            "The air dryer spitting out its water, which is normal",
+            "A brake line that has burst and is quickly losing its air",
+            "A tire that is slowly going flat",
+            "The spring brakes putting themselves on"
+          ],
+          "why": "The dryer purges its collected water with a loud burst when the tanks are full. That sound is normal."
+        },
+        {
+          "q": "A driver drains the wet tank and milky water comes out. What does that mean?",
+          "options": [
+            "The dryer cartridge is overdue",
+            "The compressor is brand new",
+            "The governor is set much too high",
+            "The tank is healthy and dry"
+          ],
+          "why": "The wet tank catches what the dryer misses. Water there means the dryer's beads are full and the cartridge needs changing."
+        },
+        {
+          "q": "On a freezing morning a truck that sat all night will not build air. What is the usual cause?",
+          "options": [
+            "Ice in an air line or in the dryer's purge valve",
+            "A compressor that has worn out during the cold night",
+            "Brake shoes frozen to the brake drums",
+            "A governor that is set to the wrong pressure"
+          ],
+          "why": "Water in the air system freezes. The source says a winter no-build after a night parked is almost always ice in a line low spot or a frozen dryer purge valve."
+        },
+        {
+          "q": "The driver's air seat is leaking. Why can it not take all the air away from the brakes?",
+          "options": [
+            "Guard valves cut off accessories when pressure drops",
+            "The seat has its own small compressor and its own tank",
+            "The seat uses a different kind of air than brakes",
+            "The governor pumps faster whenever a seat leaks"
+          ],
+          "why": "The brakes eat first. Pressure-protection valves close below a set pressure and keep what is left for braking."
+        }
+      ]
+    },
+    {
+      "id": "brakes-3",
+      "title": "From the pedal to the wheel",
+      "simple": [
+        "The brake pedal works an air valve, the **foot valve**. Pressing harder lets more air through.",
+        "A truck is long, and pushing air all the way takes too long. So the pedal sends only a small signal. **Relay valves** at the axles hear it and feed the brakes from tanks right next to them.",
+        "At each wheel the air fills a **chamber** and pushes a rod. The rod works a lever, and the lever presses big brake **shoes** against a **drum**. The rubbing slows the wheel.",
+        "There are two separate circuits, front and back, like two ropes holding one weight. If one breaks, the other still holds."
+      ],
+      "phone": {
+        "says": "I hooked up the trailer and I hear air hissing where the lines connect.",
+        "means": "The air lines to the trailer join at couplings called gladhands. They seal with cheap rubber rings, and those rings cause a large share of trailer air leaks.",
+        "do": "Ask which line is hissing, the red or the blue one, and whether the air gauge holds its pressure. Pass it on to whoever handles repairs before you count on the departure time."
+      },
+      "deeper": [
+        "The foot valve (treadle valve) takes air from both the primary tank (rear brakes) and the secondary tank (front brakes).",
+        "Quick-release valves dump the chamber air right at the wheel, so the brakes let go at once.",
+        "Gladhands connect the trailer: blue is the service line, red is the supply (emergency) line.",
+        "The tractor protection valve seals the tractor's air if the trailer breaks away or blows a line, so a trailer failure cannot drain the tractor.",
+        "A Type 30 chamber has 30 square inches of diaphragm: at 100 psi it pushes the rod with 3,000 lb, and the lever multiplies that again.",
+        "Air disc brakes use a caliper instead of shoes and a drum; they fade less, stop shorter, and are more and more standard on steer axles."
+      ],
+      "img": "10-air-brakes",
+      "model": { "flow": "brake" },
+      "parts": ["footvalve", "relayvalve", "bk_shoes", "gladhands"],
+      "questions": [
+        {
+          "q": "Why do trucks have relay valves at the axles?",
+          "options": [
+            "For speed: they feed the brakes from tanks close by",
+            "For power: they double the force of the brakes",
+            "For safety: they dry the air once more before it is used",
+            "For comfort: they make the pedal softer to press"
+          ],
+          "why": "Pushing air down the whole truck takes too long. The pedal sends a small signal, and the relay valve feeds the brakes from a tank right next to it."
+        },
+        {
+          "q": "What slows the wheel in a drum brake?",
+          "options": [
+            "Brake shoes rubbing against the drum",
+            "Air blowing very hard against the wheel",
+            "A spring that squeezes the tire",
+            "The relay valve gripping the axle"
+          ],
+          "why": "Air pushes a rod, the rod works a lever, and the lever presses the shoes against the drum. The friction slows the wheel."
+        },
+        {
+          "q": "Why are there two separate brake circuits, front and back?",
+          "options": [
+            "If one fails, the other still stops the truck",
+            "One is for summer and the other for winter",
+            "One is for the driver, one for the computer",
+            "The trailer needs one and the tractor the other"
+          ],
+          "why": "Like two ropes holding one weight: one circuit can die and the other still holds."
+        },
+        {
+          "q": "A driver hears air hissing at the couplings to the trailer. What is the most likely cause?",
+          "options": [
+            "A worn rubber seal in a gladhand",
+            "A cracked brake drum on the trailer",
+            "A broken spring in a brake chamber",
+            "A frozen valve in the air dryer"
+          ],
+          "why": "Gladhands seal with cheap rubber rings, and these cause a large share of all trailer air leaks."
+        },
+        {
+          "q": "The trailer breaks away or blows an air line. What keeps the tractor from losing its own air?",
+          "options": [
+            "The tractor protection valve",
+            "The quick-release valve",
+            "The air dryer cartridge",
+            "The governor on the compressor"
+          ],
+          "why": "The tractor protection valve seals off the tractor's air system so a trailer failure cannot drain it."
+        }
+      ]
+    },
+    {
+      "id": "brakes-4",
+      "title": "Adjustment: the problem nobody feels",
+      "simple": [
+        "As the brake shoes wear, the **pushrod** must travel farther before the shoes touch the drum.",
+        "Too far, and it is like a boxer punching from too far away. When the fist arrives, there is no power left in it.",
+        "The pedal feels exactly the same to the driver. Nobody notices it from the seat.",
+        "That is why people measure how far each rod moves. It is the number one thing roadside inspectors check.",
+        "A lever called the **slack adjuster** tightens itself as the shoes wear. But it can fail, and then nobody knows."
+      ],
+      "phone": {
+        "says": "They inspected me at the roadside and wrote me up: brakes out of adjustment.",
+        "means": "The inspector measured how far the pushrods move and at least one moves too far. That brake reaches the drum with almost no force left.",
+        "do": "Ask him to send the inspection paper and to say which wheels are named on it. Pass it on to whoever handles repairs and plan for a delay on the load."
+      },
+      "deeper": [
+        "A chamber has about 2.5 inches of usable stroke, and the force falls off near the end of it.",
+        "Brakes out of adjustment are the number one out-of-service violation at roadside inspections.",
+        "The stroke limit of a standard Type 30 chamber, the fleet standard on drive and trailer axles, is 2 inches (2.5 inches for a long-stroke chamber).",
+        "Type 16, 20 and 24 chambers have a limit of 1 3/4 inches (2 inches for a long-stroke Type 24).",
+        "Stroke is measured with the brakes released and then applied at 90 to 100 psi; the difference is the applied stroke.",
+        "A seized automatic slack adjuster is worse than a manual one, because everyone assumed it was working."
+      ],
+      "img": "10-air-brakes",
+      "model": { "part": "bk_slack" },
+      "parts": ["bk_slack", "bk_pushrod", "bk_service", "slacks"],
+      "questions": [
+        {
+          "q": "What does 'out of adjustment' mean for a brake?",
+          "options": [
+            "The pushrod has to travel too far",
+            "The air pressure is set too high",
+            "The pedal sits too low in the driver's cab",
+            "The drum has become too hot"
+          ],
+          "why": "As shoes wear, the rod travels farther. Too far, and the brake uses up its stroke on travel and has little force left at the drum."
+        },
+        {
+          "q": "A driver says: 'My brakes are fine, the pedal feels normal.' Why is that not proof?",
+          "options": [
+            "The pedal feels the same even when adjustment is bad",
+            "The pedal always feels hard when the brakes are bad",
+            "The pedal only works the front brakes of the truck",
+            "The pedal feels normal only when the tanks are empty"
+          ],
+          "why": "Bad adjustment cannot be felt from the seat. Only measuring the pushrod travel shows it."
+        },
+        {
+          "q": "What is the number one out-of-service violation at roadside inspections?",
+          "options": [
+            "Brakes out of adjustment",
+            "Tires with too little tread",
+            "Lights that do not work",
+            "Oil leaking at the wheels"
+          ],
+          "why": "Pushrod travel is the number one thing inspectors check, because the driver cannot feel it and it quietly takes away stopping power."
+        },
+        {
+          "q": "What is the stroke limit for a standard Type 30 brake chamber?",
+          "options": [
+            "2 inches",
+            "3 1/2 inches",
+            "1 inch",
+            "6 inches"
+          ],
+          "why": "A standard Type 30 chamber may move its rod 2 inches when applied; a long-stroke one 2.5 inches."
+        },
+        {
+          "q": "A driver was written up at the roadside for brake adjustment. What do you ask for first?",
+          "options": [
+            "The inspection paper and which wheels it names",
+            "The air pressure at which the governor cuts out",
+            "The date the air dryer cartridge was last changed",
+            "The colour of the gladhand that is leaking"
+          ],
+          "why": "The repair people need to know exactly what the inspector found and on which wheels. Then you can plan the delay."
+        }
+      ]
+    },
+    {
+      "id": "brakes-5",
+      "title": "Leaks, warnings and the ABS light",
+      "simple": [
+        "Air systems may leak a little, but there are limits. Engine off and brakes released, a truck with a trailer may lose at most 3 psi in a minute.",
+        "If the pressure keeps falling, a **low-air warning** must come on by 60 psi. That gives the driver time to stop under control.",
+        "Lower still, the spring brakes come on by themselves.",
+        "The **ABS** keeps the wheels from locking up when the truck brakes. It has its own warning lamp. An ABS fault never switches off the normal brakes."
+      ],
+      "phone": {
+        "says": "My low air warning is on and the gauge keeps going down.",
+        "means": "The truck is losing air faster than it makes it. If the pressure keeps falling, the spring brakes will come on by themselves at roughly 20 to 45 psi.",
+        "do": "Ask where he is and whether he can stop in a safe place now, while he still controls the stop. Then tell whoever handles repairs and tell the customer the load will be late."
+      },
+      "deeper": [
+        "Leak limits with the engine off: brakes released, 2 psi a minute for a single vehicle and 3 for a combination; brakes fully applied, 3 and 4.",
+        "In the pump-down check the spring brakes must pop out between roughly 20 and 45 psi.",
+        "A healthy compressor builds from 85 to 100 psi in 45 seconds or less.",
+        "Soapy water in a spray bottle finds outside leaks: at gladhand seals, chamber clamps, fitting threads and valve exhaust ports.",
+        "The ABS lamp tests itself at key-on; most ABS sensor faults are a wrong gap after wheel work or a chafed wire at the axle.",
+        "Blue spots on a drum mean it got hot from a dragging brake, and linings must be at least 1/4 inch thick."
+      ],
+      "img": "10-air-brakes",
+      "model": { "flow": "air" },
+      "parts": ["gladhands", "abs", "bk_abs", "s_air"],
+      "questions": [
+        {
+          "q": "By what pressure must the low-air warning come on?",
+          "options": [
+            "60 psi",
+            "20 psi",
+            "100 psi",
+            "125 psi"
+          ],
+          "why": "The warning at 60 psi gives the driver time to stop under control before the springs apply the brakes at roughly 20 to 45 psi."
+        },
+        {
+          "q": "A driver says the low-air warning is on and the gauge keeps dropping. What will happen if the air keeps falling?",
+          "options": [
+            "The spring brakes will come on by themselves",
+            "The brakes will stop working completely",
+            "The engine will switch to a low power mode by itself",
+            "The compressor will switch itself off"
+          ],
+          "why": "When the air gets very low, nothing holds the springs back and they apply the brakes on their own."
+        },
+        {
+          "q": "A driver says the ABS light stays on. What does the lesson say about the normal brakes?",
+          "options": [
+            "An ABS fault never switches off the normal brakes",
+            "The normal brakes work only on the trailer now",
+            "The normal brakes are locked on until it is fixed",
+            "The normal brakes need twice the air pressure now"
+          ],
+          "why": "ABS only keeps wheels from locking. Its fault lamp does not take away the base brakes, though the fault still needs to be reported."
+        },
+        {
+          "q": "Engine off, brakes released: how much air may a truck with a trailer lose in one minute?",
+          "options": [
+            "At most 3 psi",
+            "At most 10 psi",
+            "At most 20 psi",
+            "At most 30 psi"
+          ],
+          "why": "The limit for a combination with brakes released is 3 psi a minute (2 for a single vehicle). More than that is a leak to find."
+        },
+        {
+          "q": "The low-air warning comes on while the driver is on the road. What do you ask first?",
+          "options": [
+            "Where are you, and can you stop safely now?",
+            "When was your last roadside inspection?",
+            "How many miles are left to the delivery?",
+            "What colour is the knob for the trailer air?"
+          ],
+          "why": "The warning exists to give the driver time to stop under control, before the springs decide for him. His position and safety come first."
+        }
+      ]
+    }
+  ]
+}

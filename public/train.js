@@ -410,7 +410,8 @@
   let memT = null;
   const ORDER = PARTS.map((p) => p[0]);
   const xpNow = () => (D.eye.state.pts || 0) + (D.mem.state.pts || 0) + (D.voice.pts || 0) + (D.grow.pts || 0) + (D.case.pts || 0) + (D.reflect.pts || 0) + (D.note.pts || 0);
-  const nextPart = () => ORDER.find((k) => !D.parts[k]) || 'end';
+  // after the seven parts: the questions from Truck school that are due today, if there are any (they can be skipped)
+  const nextPart = () => ORDER.find((k) => !D.parts[k]) || (D.truck && !D.truck.done && !(U && U.skipTruck) ? 'truck' : 'end');
   const reload = async () => { D = await api('/api/train/today'); };
   async function viewDaily() {
     const live = App.drawing(); clearTimeout(memT); await reload(); if (!live()) return;
@@ -424,13 +425,19 @@
   const jump = () => `<ul class="gm-jump">${PARTS.map(([k, ic, name]) => `<li><button type="button" data-act="gmJump" data-p="${k}" class="${D.parts[k] ? 'ok' : ''}${k === U.part ? ' cur' : ''}">${D.parts[k] ? svg('tick', 13) : ''}${name}</button></li>`).join('')}</ul>`;
   const kick = (key, name, pts) => `<p class="gm-kick">Part ${ORDER.indexOf(key) + 1} of ${ORDER.length} · ${name}<span>${pts}</span></p>`;
   function drawDaily(keep) {
-    const y = window.scrollY; const body = U.part === 'eye' || U.part === 'mem' ? eyeHtml() : U.part === 'case' ? caseHtml() : U.part === 'reflect' ? reflectHtml() : U.part === 'voice' || U.part === 'grow' ? voiceHtml() : U.part === 'note' ? noteHtml() : endHtml();
+    const y = window.scrollY; const body = U.part === 'eye' || U.part === 'mem' ? eyeHtml() : U.part === 'case' ? caseHtml() : U.part === 'reflect' ? reflectHtml() : U.part === 'voice' || U.part === 'grow' ? voiceHtml() : U.part === 'note' ? noteHtml() : U.part === 'truck' ? truckHtml() : endHtml();
     view.innerHTML = header('daily') + `<main><div class="gm gm-run">${bar()}${body}${U.part === 'end' || D.done ? '' : jump()}</div></main>`;
     fill(); window.scrollTo(0, keep ? y : 0);
     if (U.part === 'reflect' && !D.reflect.done) draftBack();
     if (U.part === 'end' && U.fin && U.fin.party) { U.fin.party = false; if (U.fin.levelUp || U.fin.score >= 90) confetti(40); countUp(document.getElementById('gmscore'), U.fin.score); }
   }
   App.on('gmJump', (b) => { clearTimeout(memT); recStop(); if (R.url) URL.revokeObjectURL(R.url); R.url = ''; R.blob = null; R.msg = ''; U.part = b.dataset.p; U.hold = null; U.reading = false; drawDaily(); });
+  function truckHtml() {
+    App.truck.redraw = () => drawDaily(true); App.truck.onReview = (review) => { D.truck = review; drawDaily(true); };
+    return `<section class="gm-part"><p class="gm-kick">Extra · Truck school<span>${D.truck.done ? `+${D.truck.pts} XP` : `up to ${D.truck.questions.length * D.truck.each} XP`}</span></p>${App.truck.reviewHtml(D.truck, 'daily')}
+      <div class="ts-nav">${D.truck.done ? '<button type="button" class="gm-next" data-act="gmNext">Continue</button>' : '<button type="button" class="gm-next ghost" data-act="gmTruckSkip">Skip for today</button>'}</div></section>`;
+  }
+  App.on('gmTruckSkip', () => { U.skipTruck = true; U.part = nextPart(); drawDaily(); });
   App.on('gmNext', () => { clearTimeout(memT); U.hold = null; U.part = nextPart(); U.sel = new Set(); drawDaily(); });
 
   // ---------- parts 1 and 2: attention and memory. The games rotate, and each has five levels. ----------
@@ -734,7 +741,7 @@
   // An admin: every dispatcher's training
   // =====================================================================================================
   // the page in tabs: each tab loads only what it shows, so the team list opens fast
-  const TEAM_TABS = [['team', 'Dispatchers'], ['trend', 'Last 30 days'], ['praise', 'Most praised'], ['said', 'Recordings'], ['duels', 'Duels'], ['shop', 'Rewards'], ['rules', 'Company rules'], ['setup', 'Set-up']];
+  const TEAM_TABS = [['team', 'Dispatchers'], ['trend', 'Last 30 days'], ['praise', 'Most praised'], ['school', 'Truck school'], ['said', 'Recordings'], ['duels', 'Duels'], ['shop', 'Rewards'], ['rules', 'Company rules'], ['setup', 'Set-up']];
   const TEAM_SHOW = [['all', 'All'], ['notyet', 'Not done today'], ['never', 'Never signed in'], ['none', 'No login']];
   let teamShow = 'all';
   const PRAISE_SPANS = [['week', 'Last 7 days'], ['month', 'Last 30 days'], ['all', 'All time']];
@@ -745,10 +752,10 @@
         <td class="n">${p.opened7} / ${p.closed7}</td><td class="n">${p.named7}</td><td class="acts"><button type="button" class="linkbtn" data-act="gmNotDisp" data-id="${p.id}" data-name="${esc(p.name)}">Not a dispatcher</button></td></tr>`;
   async function viewTeam(params) {
     const live = App.drawing(); const tab = TEAM_TABS.some(([k]) => k === (params && params.get('tab'))) ? params.get('tab') : 'team';
-    const need = { team: ['team', 'off'], trend: ['trends'], praise: ['praise'], said: ['team'], duels: ['duels'], shop: ['shop'], rules: ['rules'], setup: ['setup'] }[tab];
-    const URL = { team: '/api/train/team', off: '/api/train/off', trends: '/api/train/trends', praise: '/api/train/praise', duels: '/api/train/duels', shop: '/api/train/shop/admin', rules: '/api/train/rules', setup: '/api/train/setup' };
+    const need = { team: ['team', 'off'], trend: ['trends'], praise: ['praise'], school: ['school'], said: ['team'], duels: ['duels'], shop: ['shop'], rules: ['rules'], setup: ['setup'] }[tab];
+    const URL = { team: '/api/train/team', off: '/api/train/off', trends: '/api/train/trends', praise: '/api/train/praise', school: '/api/truck/team', duels: '/api/train/duels', shop: '/api/train/shop/admin', rules: '/api/train/rules', setup: '/api/train/setup' };
     const got = await Promise.all(need.map((k) => api(URL[k]).catch((e) => (k === 'off' ? { people: [] } : Promise.reject(e))))); if (!live()) return;
-    const D = Object.fromEntries(need.map((k, i) => [k, got[i]])); const r = D.team, off = D.off, trends = D.trends, praise = D.praise, duels = D.duels, shop = D.shop, rules = D.rules, setup = D.setup;
+    const D = Object.fromEntries(need.map((k, i) => [k, got[i]])); const r = D.team, off = D.off, trends = D.trends, praise = D.praise, school = D.school, duels = D.duels, shop = D.shop, rules = D.rules, setup = D.setup;
     document.title = 'Dispatcher training · FleetHire';
     const nav = `<nav class="teamtabs gm-ttabs" aria-label="Dispatcher training">${TEAM_TABS.map(([k, l]) => `<a href="#/training${k === 'team' ? '' : '?tab=' + k}" class="${k === tab ? 'on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
     let body = '';
@@ -785,6 +792,12 @@
         ${open && notes.length ? `<tr class="gm-pnotes"><td></td><td colspan="7"><ul class="gm-kudos">${notes.map((k) => `<li><p>${esc(k.text)}</p><span>${esc(k.from)} · ${esc(dayText(k.day, { month: 'short', day: 'numeric' }))} · ${k.kind === 'day' ? 'Worked hard today' : 'Thanks'}</span></li>`).join('')}</ul>${s.n > notes.length ? `<p class="gm-tip">The latest ${notes.length} of ${s.n}.</p>` : ''}</td></tr>` : ''}`; }).join('') || '<tr><td colspan="8" class="hint">No dispatchers yet.</td></tr>'}
       </tbody></table></div>
       ${any ? '' : '<p class="gm-tip">Nobody was named in this period.</p>'}
+`;
+    } else if (tab === 'school') {
+      body = `<p class="gm-tip">Truck school is open to everyone and is voluntary: ${school.total} short lessons in ${school.units.length} units. <a href="#/school">Open Truck school</a> · <a href="#/school/photos">Photos to approve</a></p>
+      <div class="sheet"><table class="gm-team gm-trend ts-team"><thead><tr><th>Name</th><th>Lessons passed</th><th class="n">Units finished</th><th>Working on</th><th class="n">Reminders right</th><th>Last lesson</th></tr></thead><tbody>
+      ${school.people.map((p) => `<tr class="${p.done ? '' : 'none'}"><th scope="row"><a href="#/me?user=${p.id}">${esc(p.name)}</a>${p.role === 'dispatcher' ? '' : ` <small class="mut">${esc(p.role)}</small>`}</th><td><span class="bar"><i style="width:${school.total ? Math.round((p.done / school.total) * 100) : 0}%"></i></span>${p.done} of ${school.total}</td><td class="n">${p.units}</td><td>${esc(p.at || (p.done ? 'Between units' : 'Not started'))}</td><td class="n">${p.seen ? `${p.seen - p.wrong} of ${p.seen}` : '–'}</td><td>${p.last ? esc(dayText(String(p.last).slice(0, 10), { month: 'short', day: 'numeric' })) : '–'}</td></tr>`).join('') || '<tr><td colspan="6" class="hint">Nobody yet.</td></tr>'}
+      </tbody></table></div>
 `;
     } else if (tab === 'said') {
       const said = []; r.people.forEach((p) => (p.said || []).forEach((v) => said.push([p, v])));
@@ -929,7 +942,7 @@
   // =====================================================================================================
   // The app shell for dispatchers on a phone: a bottom bar, the home-screen install, small animations
   // =====================================================================================================
-  const TABS = [['#/me', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', 'feedback'], ['#/daily', 'Training', 'M13 2L4 14h7l-1 8 9-12h-7z', 'training'], ['#/know', 'Knowledge', 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM19 19v2H6', 'know'], ['#/duel', 'Duel', 'M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1', 'duel']];
+  const TABS = [['#/me', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', 'feedback'], ['#/daily', 'Training', 'M13 2L4 14h7l-1 8 9-12h-7z', 'training,duel'], ['#/know', 'Knowledge', 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM19 19v2H6', 'know'], ['#/school', 'School', 'M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.4 2.7 2.8 6 2.8s6-1.4 6-2.8v-4.5M22 9v6', 'school']];
   let nudgeAt = 0, nudge = {};
   const inApp = () => !!(S.me && S.me.role === 'dispatcher');
   function tabs() {
@@ -941,8 +954,8 @@
       document.body.appendChild(n);
       n.querySelector('#gmMore').addEventListener('click', () => { const b = document.querySelector('.navbtn'); if (b) { window.scrollTo({ top: 0 }); b.click(); } }); }
     const path = location.hash.split('?')[0]; const mate = location.hash.includes('?user=');
-    n.querySelectorAll('a').forEach((a) => { const here = a.getAttribute('href') === path && !(mate && path === '#/me'); a.classList.toggle('on', here); if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-      const dot = a.querySelector('i'), k = a.dataset.k; dot.hidden = !(k && nudge[k]) || here; });
+    n.querySelectorAll('a').forEach((a) => { const h = a.getAttribute('href'); const here = (h === path || (h === '#/school' && path.startsWith('#/school/')) || (h === '#/daily' && path === '#/duel')) && !(mate && path === '#/me'); a.classList.toggle('on', here); if (here) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      const dot = a.querySelector('i'), k = a.dataset.k; dot.hidden = !(k && k.split(',').some((x) => nudge[x])) || here; });
     if (Date.now() - nudgeAt > 60000) { nudgeAt = Date.now(); api('/api/train/nudge').then((r) => { nudge = r || {}; tabs(); }).catch(() => {}); }
   }
   window.addEventListener('hashchange', () => setTimeout(tabs, 0));

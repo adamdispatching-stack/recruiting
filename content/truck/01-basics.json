@@ -1,0 +1,320 @@
+{
+  "id": "basics",
+  "title": "How a truck works",
+  "blurb": "The truck as a set of systems, how a diesel engine makes its power, and why the part a driver names is often not the real problem.",
+  "lessons": [
+    {
+      "id": "basics-1",
+      "title": "One truck, many systems",
+      "simple": [
+        "A big truck is not one machine. It is about a dozen **systems** that work together: air, fuel, oil, coolant, exhaust, electrical and mechanical parts.",
+        "Diesel fuel is stored energy. The **engine** turns less than half of it into motion. The rest leaves the truck as heat.",
+        "Almost every problem is one of four things. Something leaks. Something is blocked. Something is worn out. Or a sensor tells the computer something wrong.",
+        "So when a driver calls, a good first thought is: which system is this about?"
+      ],
+      "phone": {
+        "says": "The truck has no power. I think the turbo is gone.",
+        "means": "'Low power' is only a symptom. It can be the computer limiting power on purpose (a derate), a slipping clutch, or a trailer with dragging brakes. The driver's guess about the part is often wrong.",
+        "do": "Ask what exactly the truck does, when it started and which lights are on. Pass on what the driver sees and hears, not only the part he names."
+      },
+      "deeper": [
+        "A Class 8 tractor has about 2,000 parts that matter, organized into a dozen systems.",
+        "The truck turns roughly 40 to 46% of the fuel's energy into motion; the rest leaves as heat through the radiator, the exhaust and the charge-air cooler.",
+        "A leak is air, fuel, oil, coolant or exhaust escaping where it should not, or getting in where it should not.",
+        "A restriction is a filter, cooler, passage or pipe that no longer lets through what it was designed for.",
+        "A bad signal can come from a sensor, a rubbed-through wire harness, a corroded ground or a bad connector.",
+        "The shop's method has four steps: verify the complaint, pull the fault codes and data, find the system, and test before replacing parts."
+      ],
+      "img": "00-system-map",
+      "model": { "flow": "power" },
+      "parts": ["engine", "radiator", "cac", "stack"],
+      "questions": [
+        {
+          "q": "About how much of the fuel's energy does a truck turn into motion?",
+          "options": [
+            "Less than half, roughly 40 to 46%",
+            "Almost all of it, roughly 90 to 95%",
+            "About three quarters, roughly 70 to 75%",
+            "Only a little, roughly 5 to 10%"
+          ],
+          "why": "The truck turns roughly 40 to 46% of the fuel's energy into motion. The rest leaves as heat through the radiator, the exhaust and the charge-air cooler."
+        },
+        {
+          "q": "Which list names the four things behind almost every truck problem?",
+          "options": [
+            "A leak, a restriction, wear, or a bad signal",
+            "A leak, a bad driver, old fuel, or bad weather",
+            "Heat, cold, rain, or a rough road surface",
+            "Bad tires, bad oil, bad fuel, or bad brakes"
+          ],
+          "why": "Nearly every failure is a leak, something blocked (a restriction), a worn part, or a sensor or wire giving the computer a wrong signal."
+        },
+        {
+          "q": "A driver says: \"No power. The turbo is gone.\" What is the best thing to do first?",
+          "options": [
+            "Ask what the truck does and which lights are on",
+            "Tell the shop to order a new turbo right away",
+            "Tell him the engine is worn out and must be rebuilt",
+            "Write down 'bad turbo' and end the call quickly"
+          ],
+          "why": "Low power is a symptom, and the driver's guess is often wrong. What the truck does and which lights are on help the shop find the real system."
+        },
+        {
+          "q": "A filter is so dirty that not enough can pass through it. Which of the four kinds of problem is this?",
+          "options": [
+            "A restriction: something is blocked",
+            "A leak: something is escaping somewhere",
+            "A bad signal: a sensor is wrong",
+            "Wear: a part is worn out"
+          ],
+          "why": "A restriction is a filter, cooler, passage or pipe that no longer lets through what it was designed for."
+        },
+        {
+          "q": "A driver complains about 'low power'. Which of these can it be, according to the lesson?",
+          "options": [
+            "A derate, a slipping clutch, or dragging trailer brakes",
+            "A full DEF tank, new tires, or fresh engine oil",
+            "A dirty windshield, worn-out wipers, or one dim headlight",
+            "A full fuel tank, a light load, or a flat road"
+          ],
+          "why": "'Low power' from a driver might mean the computer is limiting power (a derate), the clutch is slipping, or a trailer's brakes are dragging."
+        }
+      ]
+    },
+    {
+      "id": "basics-2",
+      "title": "How a diesel engine makes power",
+      "simple": [
+        "A diesel **engine** is an air squeezer. A **piston** squeezes air so hard that the air gets burning hot. It is like a bicycle pump getting warm, but far stronger.",
+        "Then a little fuel is sprayed into that hot air. The fuel lights by itself. There is no spark plug.",
+        "The explosion punches the piston down. The piston turns the **crankshaft**, and that turning goes on to the wheels.",
+        "Six pistons do this in turn, like six kids pedaling one bicycle. That is why the engine runs so smoothly."
+      ],
+      "phone": {
+        "says": "She blew white smoke when I started this morning, but it was gone after a few minutes.",
+        "means": "A thin white cloud on a cold morning that clears in minutes is condensation. That is normal. White smoke that stays has several possible causes and needs testing.",
+        "do": "Ask how long the smoke took to clear and whether there is a sweet smell, a fuel smell or coolant loss. Write the answers down for the shop."
+      },
+      "deeper": [
+        "The air is squeezed into a space about 17 times smaller and gets hotter than 1,000°F.",
+        "The engine works in four steps: breathe in, squeeze, punch (power) and breathe out; only the power step makes power.",
+        "The crankshaft turns twice for each power step of one cylinder.",
+        "The fuel is injected at up to 35,000 psi and more.",
+        "A diesel is 25 to 35% more efficient than a gasoline engine because it can squeeze the air much harder.",
+        "Truck diesels use gears, not a belt, to keep the valves opening at exactly the right moment."
+      ],
+      "img": "01-diesel",
+      "model": { "part": "engine" },
+      "parts": ["engine"],
+      "questions": [
+        {
+          "q": "What lights the fuel in a diesel engine?",
+          "options": [
+            "Air that got very hot from being squeezed",
+            "A spark plug in each of the six cylinders",
+            "A hot wire that glows inside the cylinder",
+            "Heat that comes back from the exhaust pipe"
+          ],
+          "why": "Squeezing the air about 17 times smaller heats it past 1,000°F. Fuel sprayed into that hot air lights by itself, with no spark."
+        },
+        {
+          "q": "The engine works in four steps. Which step makes the power?",
+          "options": [
+            "Only the third, when the fuel explodes",
+            "Only the first, when the air comes in",
+            "Only the last, when the smoke is pushed out",
+            "All four steps make the same power"
+          ],
+          "why": "Only the power step pushes the piston down. Breathing in, squeezing and breathing out are preparation."
+        },
+        {
+          "q": "Why does a six-cylinder truck engine run so smoothly?",
+          "options": [
+            "Six pistons take turns at evenly spaced moments",
+            "One very big piston does all of the work quite slowly",
+            "The spark plugs fire very softly each time",
+            "The turbo moves the pistons up and down gently"
+          ],
+          "why": "The six pistons fire one after another at evenly spaced moments, like six kids pedaling one bicycle."
+        },
+        {
+          "q": "A driver says: \"White smoke at start-up this cold morning, gone in a few minutes.\" What is most likely going on?",
+          "options": [
+            "Condensation, which is normal on a cold morning",
+            "A turbo that is worn and is going to fail very soon",
+            "DEF that was poured into the diesel tank",
+            "A piston that has hit an open valve"
+          ],
+          "why": "A thin white cloud on a cold morning that clears in minutes is condensation. White smoke that stays is a different story and needs testing."
+        },
+        {
+          "q": "The same driver calls about the white smoke. What do you ask him?",
+          "options": [
+            "How long it took to clear, and if there is any smell",
+            "Which brand of diesel he bought the week before",
+            "Whether all of the lights on the trailer are still working",
+            "How loud the engine brake is when going downhill"
+          ],
+          "why": "How long the smoke lasts and whether it smells sweet or of fuel helps the shop tell normal condensation from a real problem."
+        }
+      ]
+    },
+    {
+      "id": "basics-3",
+      "title": "Torque, low RPM and the Jake brake",
+      "simple": [
+        "**Torque** is how hard you can push a door. **Horsepower** is how fast you can keep pushing it. A truck needs the hard push.",
+        "That is why a truck engine spins slow and lazy, around 1,200 RPM. It is a weightlifter, not a sprinter.",
+        "The **Jake brake** (engine brake) makes the engine work backwards. The engine squeezes air and then lets it whoosh out without pushing back. That wasted effort slows the truck.",
+        "The loud BRAP-BRAP-BRAP of a truck going downhill is that air escaping, on purpose."
+      ],
+      "phone": {
+        "says": "My Jake brake feels weak and the engine misses a little at idle.",
+        "means": "The valves most likely need their adjustment, called an overhead run. That is scheduled maintenance, not a repair.",
+        "do": "Ask when the last overhead (valve adjustment) was done. Tell the shop both things together: weak Jake brake and a miss at idle."
+      },
+      "deeper": [
+        "Horsepower is torque times RPM divided by 5,252.",
+        "A typical fleet engine makes 455 HP and 1,650 lb-ft, with its strongest torque around 1,000 to 1,100 RPM.",
+        "A DD15 or X15 engine earns its living between 1,000 and 1,500 RPM; this sweet spot is where fuel economy lives.",
+        "Lugging means pulling a load below roughly 950 RPM: it hammers the bearings and overheats the pistons, while revving past 1,600 RPM just burns fuel.",
+        "The Jake brake opens the exhaust valves at the top of the squeeze and can make 400 to 600 braking horsepower or more.",
+        "A Jake brake that is weak on one or two cylinders is almost always a matter of the overhead adjustment."
+      ],
+      "img": "01-diesel",
+      "model": { "part": "jake" },
+      "parts": ["engine", "jake"],
+      "questions": [
+        {
+          "q": "In simple words, what is torque?",
+          "options": [
+            "How hard the engine can push",
+            "How fast the engine can spin",
+            "How much fuel the engine burns",
+            "How hot the engine can get"
+          ],
+          "why": "Torque is the hard push, like pushing a door. Horsepower is how fast you can keep pushing. Trucks need the hard push."
+        },
+        {
+          "q": "How does a Jake brake slow the truck?",
+          "options": [
+            "It squeezes air, then lets it out without pushing back",
+            "It presses the wheel brakes harder and harder as the speed rises",
+            "It shuts off the fuel and uses the fan as a brake",
+            "It turns the turbo backwards to push on the pistons"
+          ],
+          "why": "The engine spends effort squeezing air, and the Jake brake lets that air escape before it can push the piston back. The wasted effort slows the truck."
+        },
+        {
+          "q": "A new colleague hears a loud BRAP-BRAP-BRAP from a truck going downhill and asks if it is broken. What do you say?",
+          "options": [
+            "No, that is the Jake brake letting air out on purpose",
+            "Yes, that sound means the exhaust pipe has a big leak in it",
+            "Yes, that sound means the engine is lugging badly",
+            "No, that is the turbo spinning up to its full speed"
+          ],
+          "why": "The famous bark of a truck going downhill is the squeezed air escaping when the engine brake works."
+        },
+        {
+          "q": "A driver says the Jake brake is weak and the engine misses at idle. What do you ask first?",
+          "options": [
+            "When the last overhead (valve adjustment) was done",
+            "When the fuel tanks were last filled right up to the top",
+            "When the drive tires were last changed for new",
+            "When the windshield wipers were last replaced"
+          ],
+          "why": "A weak Jake brake plus a miss at idle plus an overdue overhead points to the valve adjustment, which is scheduled maintenance."
+        },
+        {
+          "q": "A driver likes to pull heavy loads uphill at very low RPM, below about 950. What does the lesson say about this?",
+          "options": [
+            "It is lugging: it hammers the bearings and overheats pistons",
+            "It is the sweet spot: it gives the best fuel economy",
+            "It is harmless: the engine only makes more noise",
+            "It is good: it lets the Jake brake rest and cool"
+          ],
+          "why": "Lugging below roughly 950 RPM under load hammers the bearings and overheats the pistons. The engine is happiest between about 1,000 and 1,500 RPM."
+        }
+      ]
+    },
+    {
+      "id": "basics-4",
+      "title": "Trouble: a symptom is not the cause",
+      "simple": [
+        "A symptom is not a cause. Smoke, heat and weak power are only messengers. The same symptom can come from different parts.",
+        "Drivers often name an expensive part first: the turbo, the starter, the head gasket. Good mechanics check the cheap and simple things first.",
+        "In one real story a weak truck did not need a $3,500 **turbo**. It needed a $40 hose.",
+        "Many warning lights at once usually mean one problem, not many. The truck's computers talk on one shared wire. If that wire is hurt, they all look broken.",
+        "The truck whispers before it screams. A noise, a drip, a smell or a light is an early warning."
+      ],
+      "phone": {
+        "says": "ABS, check engine and transmission lights all came on at once. It's a disaster.",
+        "means": "It is probably not three broken systems. The computers share one wire to talk to each other, and when that wire has a problem every one of them looks broken.",
+        "do": "Ask what happened just before the lights came on and whether anyone worked on the truck lately. Tell the shop that all three lights came on at the same moment."
+      },
+      "deeper": [
+        "White smoke has four possible causes: coolant in the cylinder (sweet smell), unburned fuel (fuel smell, stings the eyes), low compression (worse when cold) or wrong timing (weak, noisy running).",
+        "With a truck that will not start, the sound tells the shop where to begin: silence, a click, a slow spin, or spinning without firing.",
+        "In one no-start story the cause was a $12 corroded ground cable, not the $600 starter the driver had ordered by phone.",
+        "Wires fail more often than computers: nine of ten 'electronic' failures are connections.",
+        "A breakdown charges three times: the repair, the tow, and the load that did not arrive.",
+        "A new problem right after a repair is no coincidence until proven otherwise, so always ask what was changed."
+      ],
+      "img": "18-system-overview",
+      "model": { "flow": "power" },
+      "parts": ["engine", "turbo", "ecm"],
+      "questions": [
+        {
+          "q": "A driver says three different warning lights came on at the same moment. What is most likely going on?",
+          "options": [
+            "One shared problem, like the wire the computers talk on",
+            "Three separate systems that all broke at the very same moment",
+            "Three sensors that all wore out on the same day",
+            "A driver who pressed the wrong switch on the dash"
+          ],
+          "why": "Many alarms at once usually mean one messenger is down. The computers share one wire, and when it has a problem they all look broken."
+        },
+        {
+          "q": "A driver says: \"It won't start. Put a starter in it.\" What do you ask?",
+          "options": [
+            "What it does at the key: silence, a click, or a spin",
+            "Whether he wants a new starter or a rebuilt one",
+            "Which shop sold him the starter that is in it now",
+            "What color the exhaust smoke was the day before"
+          ],
+          "why": "The sound tells the shop where to start looking. In the lesson's story the cause was a $12 ground cable, not the $600 starter."
+        },
+        {
+          "q": "The lesson says a breakdown charges three times. What are the three?",
+          "options": [
+            "The repair, the tow, and the load that did not arrive",
+            "The parts, the labor, and the sales tax on both",
+            "The driver, the dispatcher, and the broker",
+            "The fuel, the road tolls, and the parking"
+          ],
+          "why": "A breakdown costs the repair, the tow, and the load that did not arrive. That is why early warnings are worth acting on."
+        },
+        {
+          "q": "A truck came out of the shop yesterday. Today the driver reports a new problem. What does the lesson tell you to do?",
+          "options": [
+            "Ask what was changed; the two are likely connected",
+            "Treat it as a coincidence and as a fully new case",
+            "Assume it is the computer and ask for a new one",
+            "Assume it is the turbo and have one ordered today"
+          ],
+          "why": "A new problem after a repair is no coincidence until proven otherwise. What changed is the first thing to ask."
+        },
+        {
+          "q": "In the story of the truck that would not pull hills, what was the real cause?",
+          "options": [
+            "A leaking $40 hose, not the turbo",
+            "A worn $3,500 turbo, as the driver said",
+            "A bad $600 starter, found a day later",
+            "A $12 ground cable full of corrosion"
+          ],
+          "why": "The driver was sure it was the turbo, but the shop checked the cheap things first and found a leaking $40 hose."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,319 @@
+{
+  "id": "aftertreatment",
+  "title": "Clean exhaust: DPF, DEF and regens",
+  "blurb": "How the truck cleans its own smoke, what a regen and DEF are, and why a warning light starts a countdown to 5 mph.",
+  "lessons": [
+    {
+      "id": "aftertreatment-1",
+      "title": "Two bad things in the smoke",
+      "simple": [
+        "Engine smoke has two bad things. **Soot** is black dust, like candle smoke. **NOx** is an invisible gas that makes city air dirty. The law does not allow them anymore.",
+        "So a cleaning machine is bolted to the exhaust pipe, after the engine. That is why it is called **aftertreatment**.",
+        "It works in three steps, like washing dishes. A heater makes the exhaust hot. A stone sponge catches the soot. Then a blue-cap liquid called **DEF** is sprayed in and destroys the NOx.",
+        "One big rule: this machine is the trash can, not the trash maker."
+      ],
+      "phone": {
+        "says": "This emissions stuff is nothing but trouble. A guy told me you can delete it and the truck runs better.",
+        "means": "He is talking about removing the cleaning system. That is a federal Clean Air Act violation, with fines per truck that can reach six figures for fleets.",
+        "do": "Tell him clearly that a delete is not an option. Ask what problem he actually has with the truck and pass that to the shop."
+      },
+      "deeper": [
+        "NOx is born when the fire burns very hot; soot is born when it burns too cool or with too much fuel, so pushing one down brings the other up.",
+        "EGR sends up to about 30% of the exhaust, cooled in the EGR cooler, back into the engine; it soaks up heat like a wet log on a fire, so less NOx is born.",
+        "The order in the pipe is DOC (the heater), DPF (the soot filter), DEF doser, SCR catalyst, ammonia slip catalyst, stack.",
+        "Deleting or defeating emissions systems also voids the warranty and can be detected at inspection.",
+        "EGR, the turbo and the cooling system are diagnosed together, because a problem in one shows up as symptoms in the others.",
+        "A well-kept aftertreatment system is reliable; nearly every DPF horror story traces back to an unfixed problem upstream in the engine."
+      ],
+      "img": "06-aftertreatment",
+      "model": { "flow": "exhaust" },
+      "parts": ["egr", "dpf", "scr", "stack"],
+      "questions": [
+        {
+          "q": "Which two bad things in the smoke does the system clean up?",
+          "options": [
+            "Soot and NOx",
+            "Soot and DEF",
+            "NOx and coolant",
+            "Ash and ammonia"
+          ],
+          "why": "Soot is the black dust and NOx is the invisible gas. DEF and ammonia are tools the system uses, not what it removes."
+        },
+        {
+          "q": "What does 'the trash can, not the trash maker' mean?",
+          "options": [
+            "If it fills up too fast, the engine is making too much dirt",
+            "The system makes its own soot whenever the exhaust is cold",
+            "The driver has to empty the soot filter by hand every single week",
+            "The soot filter is thrown away and replaced when it is full"
+          ],
+          "why": "The cleaning machine only catches what the engine throws at it. If it fills too fast, the cause is upstream in the engine."
+        },
+        {
+          "q": "A driver says he wants to 'delete' the emissions system. What is true?",
+          "options": [
+            "It is a federal violation with very high fines",
+            "It is allowed on trucks that are older than five years",
+            "It is fine if the truck does not smoke after",
+            "It is legal as long as the DEF tank stays full"
+          ],
+          "why": "Deleting emissions systems breaks the federal Clean Air Act. Fines per truck can reach six figures for fleets, and it voids the warranty."
+        },
+        {
+          "q": "What does EGR do?",
+          "options": [
+            "It sends cooled exhaust back into the engine so less NOx is made",
+            "It sprays DEF into the exhaust pipe so that the soot burns away",
+            "It filters the black soot out of the smoke before the turbo",
+            "It heats up the exhaust so that the soot filter can clean itself"
+          ],
+          "why": "Burned gas cannot burn again. In the cylinder it soaks up heat like a wet log on a fire, and a cooler fire makes much less NOx."
+        },
+        {
+          "q": "A driver complains that the emissions system is 'always the problem' on his truck. What is usually behind such stories?",
+          "options": [
+            "An unfixed engine problem upstream of the system",
+            "Filters that are built to fail every couple of months",
+            "A system that only works well in cold weather",
+            "A driver who fills up with DEF far too often"
+          ],
+          "why": "A well-kept system is reliable. Nearly every DPF horror story traces back to an engine problem that was never fixed."
+        }
+      ]
+    },
+    {
+      "id": "aftertreatment-2",
+      "title": "The soot filter (DPF) and the regen",
+      "simple": [
+        "The **DPF** is a stone sponge in the exhaust. The smoke has to pass through its walls. The black soot stays behind, and clean air passes through.",
+        "A sponge fills up. But soot is carbon, and carbon burns. So the truck heats the filter until the soot burns away. That is a **regen**: make it new again.",
+        "On the highway this happens by itself and nobody notices. City trucks never get hot enough. They need a **parked regen**, standing still in the yard.",
+        "One thing a regen cannot burn is **ash**. It stays, like the gray dust after a campfire."
+      ],
+      "phone": {
+        "says": "I've done nothing but short city runs all week and now the truck is asking for a parked regen.",
+        "means": "The soot filter is filling up. Short hauls and long idling never let the exhaust get hot enough to burn the soot off on the road.",
+        "do": "Ask how long the light has been on and if the engine has lost power. Tell the shop and plan the time for the regen into the schedule."
+      },
+      "deeper": [
+        "The DPF is a ceramic honeycomb with every other channel plugged, so the exhaust must pass through the walls; it traps more than 98% of the soot.",
+        "Passive regen: at normal highway temperatures (500 to 650°F) a gas made by the DOC quietly burns the soot all the time.",
+        "Active regen: the engine computer injects fuel into the exhaust, the DOC burns it, and the DPF inlet reaches about 1,100°F; a pressure sensor (delta-P) across the filter triggers it.",
+        "A parked or forced regen is the same event standing still, started by a technician, for trucks on short hauls, heavy idle or city work.",
+        "Ash comes from metal additives in engine oil; the filter is taken off and cleaned typically every 200,000 to 400,000 miles.",
+        "A truck that regens more and more often while the engine is healthy is asking for a DPF cleaning."
+      ],
+      "img": "06-aftertreatment",
+      "model": { "flow": "regen" },
+      "parts": ["dpf", "s_dpfdp", "s_egt"],
+      "questions": [
+        {
+          "q": "What does the DPF catch?",
+          "options": [
+            "Soot, the black dust in the smoke",
+            "NOx, the invisible gas in the smoke",
+            "DEF that did not turn into ammonia",
+            "Water that drips out of the exhaust"
+          ],
+          "why": "The DPF is a stone sponge: the smoke passes through its walls and the black soot stays behind."
+        },
+        {
+          "q": "What is a regen?",
+          "options": [
+            "Burning the trapped soot away with heat",
+            "Washing the filter out with DEF and water",
+            "Blowing the filter clean with shop air",
+            "Swapping the full filter for a new one"
+          ],
+          "why": "Soot is carbon, and carbon burns. The truck heats the filter until the soot burns away."
+        },
+        {
+          "q": "A truck that only does short city runs asks for a parked regen. Why does this happen to city trucks?",
+          "options": [
+            "The exhaust never gets hot enough to burn the soot on the road",
+            "The air in a city has far more soot in it than highway air",
+            "The fuel sold in a city is dirtier and fills the filter much faster",
+            "The DEF is used up much too quickly in stop-and-go traffic"
+          ],
+          "why": "On the highway the regen happens by itself. Short hauls, idling and city work never give it the chance, so the truck must do it parked."
+        },
+        {
+          "q": "A highway truck needs regens more and more often, and the shop finds the engine healthy. What is the filter most likely asking for?",
+          "options": [
+            "A cleaning, because it is filling with ash",
+            "A new DEF tank, because the old one leaks",
+            "More idle time, so that it can cool down",
+            "Thicker oil, so the engine makes less soot"
+          ],
+          "why": "Ash does not burn in a regen and slowly builds up. More and more regens with a healthy engine means the filter needs to come off for cleaning."
+        },
+        {
+          "q": "What can a regen NOT remove from the filter?",
+          "options": [
+            "Ash from engine oil",
+            "Soot from city runs",
+            "Soot from a hard pull",
+            "Black dust in the walls"
+          ],
+          "why": "Ash is what is left after burning, like the gray dust after a campfire. It stays until the filter is taken off and cleaned."
+        }
+      ]
+    },
+    {
+      "id": "aftertreatment-3",
+      "title": "DEF: the blue-cap liquid",
+      "simple": [
+        "You cannot filter an invisible gas. You have to kill it with chemistry.",
+        "The truck sprays **DEF**, the blue-cap liquid, into the hot exhaust pipe. There it turns into ammonia. In a chamber called the **SCR**, the ammonia meets the **NOx** and they destroy each other. Out comes plain nitrogen and water, the same things already in the air.",
+        "DEF is a simple mix of urea and pure water. A truck drinks it slowly: about 2 to 3 gallons for every 100 gallons of diesel.",
+        "DEF can freeze on a cold night. That is normal. Built-in heaters thaw it after the engine starts."
+      ],
+      "phone": {
+        "says": "It was way below freezing last night and my DEF is frozen solid. Is that going to hurt anything?",
+        "means": "DEF freezes at 12°F. That is expected and normal: built-in heaters thaw it after the engine starts.",
+        "do": "Tell him that frozen DEF by itself is normal. Ask him to report it if a DEF or emissions warning light comes on, and make a note of the call."
+      },
+      "deeper": [
+        "DEF is 32.5% urea in pure water; that exact mix freezes evenly at 12°F instead of separating into layers.",
+        "The SCR catalyst destroys up to about 95% or more of the NOx.",
+        "Buy certified DEF (ISO 22241) and never add tap water: the system detects watered-down fluid and complains.",
+        "The DEF doser valve crystallizes at its tip; the white buildup spoils the spray and the NOx cleaning gets poor.",
+        "After the SCR an ammonia slip catalyst catches leftover ammonia, and NOx sensors before and after check the whole system.",
+        "The DEF quality and level sensor sits in the tank and detects low or bad DEF; when it fails, the whole in-tank unit fails."
+      ],
+      "img": "06-aftertreatment",
+      "model": { "flow": "def" },
+      "parts": ["deftank", "doser", "scr", "s_def"],
+      "questions": [
+        {
+          "q": "How does DEF clean the exhaust?",
+          "options": [
+            "It turns into ammonia, which destroys the NOx",
+            "It coats the filter so that soot cannot stick",
+            "It cools the exhaust until the gas is harmless",
+            "It mixes with the diesel so it burns cleaner"
+          ],
+          "why": "In the hot pipe DEF becomes ammonia. In the SCR, ammonia and NOx destroy each other and leave nitrogen and water."
+        },
+        {
+          "q": "How much DEF does a truck use?",
+          "options": [
+            "About 2 to 3 gallons per 100 gallons of diesel",
+            "About 20 to 30 gallons per 100 gallons of diesel",
+            "About 1 gallon for every 1,000 gallons of diesel",
+            "About the same amount as the diesel that it burns"
+          ],
+          "why": "A truck drinks DEF slowly: roughly 2 to 3 gallons for every 100 gallons of diesel."
+        },
+        {
+          "q": "A driver calls on a very cold morning: his DEF is frozen. What is true?",
+          "options": [
+            "It is normal; heaters thaw it after the engine starts",
+            "The DEF is ruined and the tank has to be drained",
+            "He should pour hot tap water into the DEF tank",
+            "The SCR is broken and let the cold air into the DEF tank"
+          ],
+          "why": "DEF freezes at 12°F, and that is expected. Built-in heaters thaw it after start."
+        },
+        {
+          "q": "A driver is low on DEF and wants to stretch it with tap water. What do you tell him?",
+          "options": [
+            "No: the system detects watered-down DEF and complains",
+            "Yes: DEF is mostly water, so a little more is fine",
+            "Yes: but only in summer, when it cannot freeze",
+            "No: tap water makes the DEF burn inside the soot filter"
+          ],
+          "why": "The rule is certified DEF only and never tap water. The truck checks the DEF quality and reports watered-down fluid."
+        },
+        {
+          "q": "What comes out after the SCR has done its work?",
+          "options": [
+            "Nitrogen and water",
+            "Ammonia and soot",
+            "Urea and carbon",
+            "Oxygen and ash"
+          ],
+          "why": "Ammonia and NOx destroy each other. What is left is nitrogen and water, the same things already in the air."
+        }
+      ]
+    },
+    {
+      "id": "aftertreatment-4",
+      "title": "Trouble: warning lights and the derate",
+      "simple": [
+        "When the **DEF light** or an emissions light comes on, a legal countdown starts. First a warning. Then less power, called a **derate**. Then crawling speed: 5 mph.",
+        "The truck WILL slow itself down. The countdown runs whether the driver reports the light or not.",
+        "So the fleet rule is: an amber DEF or emissions light gets a shop visit the same week, every time.",
+        "And remember the trash can. A soot filter that plugs every few weeks is not a filter problem. Something in the engine makes too much soot, like a dripping injector. Fix the thrower, not the can."
+      ],
+      "phone": {
+        "says": "I've had an amber DEF light since yesterday. The truck still pulls fine, so I'll just keep an eye on it.",
+        "means": "The legal countdown is already running. If the light is ignored, the truck cuts its power by 25% and later limits itself to 5 mph.",
+        "do": "Ask when the light came on, how full the DEF tank is, and if power is already down. Tell the shop and plan a shop visit in the same week."
+      },
+      "deeper": [
+        "The ladder is set by federal rules: warning lamp, then a 25% power derate, then a 5-mph limp if it is ignored long enough or the DEF runs empty.",
+        "NOx sensors are the number one aftertreatment repair; a faulty outlet sensor triggers 'SCR efficiency' derates.",
+        "Most real repairs are on the sensors; the ceramic bricks usually outlive the truck when the engine upstream is healthy.",
+        "A DPF pressure (delta-P) sensor with plugged or cracked tubes reports a false soot load: runaway regens, or a really plugging filter that is ignored.",
+        "A lying exhaust temperature sensor can abort every regen and quietly load the filter.",
+        "A DPF that plugs every three weeks points to a lazy injector, a weeping turbo seal, a stuck EGR valve, or work with no highway time."
+      ],
+      "img": "06-aftertreatment",
+      "model": { "part": "s_nox" },
+      "parts": ["s_nox", "s_dpfdp", "dpf", "deftank"],
+      "questions": [
+        {
+          "q": "In what order does the truck react when an emissions warning is ignored?",
+          "options": [
+            "Warning light, then 25% less power, then 5 mph",
+            "Warning light, then 5 mph, then full shutdown",
+            "Less power, then warning light, then no restart",
+            "Warning light, then a fine, then full power again"
+          ],
+          "why": "The ladder is set by federal rules: warning, then a 25% derate, then a 5-mph crawl."
+        },
+        {
+          "q": "A driver has an amber DEF light, but the truck pulls fine and he wants to wait. What do you do?",
+          "options": [
+            "Tell the shop and plan a visit in the same week",
+            "Wait until the truck loses power, then call the shop",
+            "Ask him to top off the DEF tank with some water",
+            "Nothing, as long as the load is still on time"
+          ],
+          "why": "The countdown is already running. The fleet rule is a same-week shop visit for every amber DEF or emissions light."
+        },
+        {
+          "q": "A truck's soot filter has plugged again, three weeks after the last time. What is most likely going on?",
+          "options": [
+            "Something in the engine is making too much soot",
+            "The filter was built wrong at the factory",
+            "The driver is using too much DEF per mile",
+            "The filter is too small for this kind of truck and load"
+          ],
+          "why": "The filter is the trash can, not the trash maker. A lazy injector, a weeping turbo seal or a stuck EGR valve fills it too fast."
+        },
+        {
+          "q": "Which part is the most common aftertreatment repair?",
+          "options": [
+            "The NOx sensors",
+            "The DPF brick",
+            "The DEF tank",
+            "The exhaust stack"
+          ],
+          "why": "NOx sensors are the number one repair. The ceramic bricks themselves usually outlive the truck."
+        },
+        {
+          "q": "What happens to the countdown if the driver does not report the light?",
+          "options": [
+            "It keeps running anyway",
+            "It stops until he calls",
+            "It starts over every day",
+            "It waits for the next fuel stop"
+          ],
+          "why": "The countdown runs whether the light is reported or not. Waiting only brings the derate closer."
+        }
+      ]
+    }
+  ]
+}

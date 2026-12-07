@@ -1,0 +1,319 @@
+{
+  "id": "electrical",
+  "title": "Batteries and electrical",
+  "blurb": "Batteries, starter and alternator, why a rusty connection acts like a broken part, and how the truck's computers talk on one shared wire.",
+  "lessons": [
+    {
+      "id": "electrical-1",
+      "title": "Batteries, starter, alternator",
+      "simple": [
+        "**Batteries** store the truck's power. A truck has three or four of them. They work as a team, like four friends who carry a couch together.",
+        "If one friend is weak, the other three strain and the couch barely moves. That is why one bad battery makes the whole set act dead.",
+        "The **starter** needs a river of power for a few seconds to spin the engine.",
+        "Once the engine runs, the **alternator** refills the batteries while the truck drives."
+      ],
+      "phone": {
+        "says": "The shop found one bad battery, but they want to replace all of them. Is that right?",
+        "means": "Yes, that is how it is done. The batteries live and die as a team: one bad one drags the others down day and night, so they are tested one by one and replaced as a matched set.",
+        "do": "Ask whether each battery was tested alone and what the result was. Pass that on to whoever approves the repair, and do not push for changing only the one battery."
+      },
+      "deeper": [
+        "A typical truck has 3 or 4 Group 31 batteries wired in parallel; a full battery rests at about 12.6 volts.",
+        "What starts an engine is CCA, cold-cranking amps: a big diesel wants 1,500 to 2,250 or more.",
+        "One shorted cell in one battery drags the others down 24 hours a day, 7 days a week.",
+        "Alternators are 130 to 320 amp units.",
+        "Healthy charging is about 13.8 to 14.4 volts, measured at the batteries with the engine at fast idle and loads on.",
+        "A lasting difference of 0.5 volt or more between the alternator and the battery means a cable or connection is stealing voltage."
+      ],
+      "img": "07-electrical",
+      "model": { "flow": "elec" },
+      "parts": ["batteries", "starter", "alternator"],
+      "questions": [
+        {
+          "q": "What does the alternator do?",
+          "options": [
+            "It refills the batteries while the engine runs",
+            "It spins the engine each time the key is turned",
+            "It stores the power when the truck is parked",
+            "It carries messages between the computers"
+          ],
+          "why": "Batteries store power, the starter uses a lot of it to spin the engine, and the alternator puts it back while driving."
+        },
+        {
+          "q": "One battery of four is bad. What happens to the set?",
+          "options": [
+            "The bad one drags the other three down",
+            "The other three simply do its work",
+            "Only the bad one goes flat, slowly, over weeks",
+            "The set gets stronger for a while"
+          ],
+          "why": "The batteries are a team carrying a couch. One weak member makes the others strain, and the whole set acts dead."
+        },
+        {
+          "q": "A driver asks why the shop wants to change all the batteries when only one tested bad. What is the reason?",
+          "options": [
+            "Batteries are replaced as a matched team",
+            "The shop always sells more than is needed",
+            "New batteries only come in packs of four",
+            "The law does not allow mixing brands"
+          ],
+          "why": "A battery bank dies as a team, so each battery is tested alone and the set is replaced together."
+        },
+        {
+          "q": "Which part needs 'a river of power' for a few seconds?",
+          "options": [
+            "The starter motor",
+            "The alternator",
+            "The dashboard",
+            "The whole battery box"
+          ],
+          "why": "The starter must spin the whole engine, so for a few seconds it pulls hundreds of amps from the batteries."
+        },
+        {
+          "q": "You are told one battery is bad. What do you ask the shop first?",
+          "options": [
+            "Was each battery tested alone, and with what result?",
+            "Can the bad one stay in until the next oil change?",
+            "Is the starter under warranty at the moment?",
+            "Which computer on the truck reported the battery?"
+          ],
+          "why": "The team only shows its weak member when each battery is tested by itself. That result is what the person approving the repair needs."
+        }
+      ]
+    },
+    {
+      "id": "electrical-2",
+      "title": "Wires are hoses: connections and grounds",
+      "simple": [
+        "Think of a wire as a hose and power as water. Rust inside a connection is a kink in the hose. The power just cannot get through.",
+        "From outside, the hose looks fine. So mechanics test it while the power is really flowing. This is the **voltage-drop test**.",
+        "Every circuit is a loop. The power must also get back to the battery. The way back is called the **ground**, and it is the forgotten half.",
+        "Half of all mystery faults on a truck are electrical. And half of those are a bad connection pretending to be a bad part."
+      ],
+      "phone": {
+        "says": "When I put the turn signal on, my lights go dim and the gauges jump around.",
+        "means": "This is the typical picture of a bad ground: the power cannot get back to the battery properly. It is usually a connection, not a broken lamp or gauge.",
+        "do": "Ask when it started and whether any warning lights or codes show. Pass on the driver's exact words to whoever handles repairs, because the pattern itself is the clue."
+      },
+      "deeper": [
+        "An ohm-meter tests a dead circuit with a trickle of current and can call a badly corroded cable fine.",
+        "In a voltage-drop test the meter sits across one section while the engine cranks and shows how much voltage that section steals.",
+        "More than about 0.5 volt across a section, or about 0.2 volt across one single connection, marks the problem.",
+        "A single corroded cable end can eat 2 volts and make a good starter act lazy.",
+        "Bad grounds come from frame paint, corrosion at the engine block ground strap, and several terminals chained on one bolt.",
+        "Bad grounds cause lights that dim with the turn signals, gauges that dance and sensors that drift."
+      ],
+      "img": "07-electrical",
+      "model": { "flow": "elec" },
+      "parts": ["batteries", "starter", "lights", "pdm"],
+      "questions": [
+        {
+          "q": "In the hose picture, what is rust inside a connection?",
+          "options": [
+            "A kink that stops the power getting through",
+            "A leak that lets the power spill out",
+            "A pump that pushes the power harder",
+            "A tap that the driver can open and close by hand"
+          ],
+          "why": "Corrosion inside a connection blocks the flow like a kink in a hose, even though the wire looks fine from outside."
+        },
+        {
+          "q": "Why do mechanics test a cable while the engine is cranking?",
+          "options": [
+            "A bad connection only shows when real power flows",
+            "The cable is easier to reach when the engine turns",
+            "The batteries must be empty before a test is valid",
+            "The alternator has to be running to power the meter"
+          ],
+          "why": "A meter with a trickle of current calls a corroded cable fine. Under real load the bad section shows how much voltage it steals."
+        },
+        {
+          "q": "A driver says his lights dim when the turn signal is on and the gauges dance. What is most likely going on?",
+          "options": [
+            "A bad ground connection",
+            "A worn-out alternator",
+            "A failed turn signal switch",
+            "A broken dashboard computer"
+          ],
+          "why": "Dimming lights, dancing gauges and drifting sensors are the classic signs that the return path, the ground, is poor."
+        },
+        {
+          "q": "What is the 'ground' in a truck's wiring?",
+          "options": [
+            "The way the power gets back to the battery",
+            "The wire that carries power to the starter",
+            "The lowest point of the wiring under the truck",
+            "The place where the batteries stand in their box"
+          ],
+          "why": "Every circuit is a loop. The ground is the return half, and it is the half people forget."
+        },
+        {
+          "q": "A starter turns lazily. The mechanic finds one corroded cable end. Why can that be the whole problem?",
+          "options": [
+            "One bad connection can eat 2 volts on the way",
+            "A corroded cable end makes the batteries leak acid",
+            "The starter senses the rust and slows itself down",
+            "The rust sends false codes to the engine computer"
+          ],
+          "why": "Hundreds of amps flow to the starter. A single corroded connection can steal 2 volts and make a good starter look bad."
+        }
+      ]
+    },
+    {
+      "id": "electrical-3",
+      "title": "The group chat: how the computers talk",
+      "simple": [
+        "A truck has many computers: for the engine, the transmission, the brakes, the dashboard and more.",
+        "They all talk to each other on one shared pair of wires, like a group chat. It is called **J1939**.",
+        "When that wire gets pinched, the computers stop hearing each other. The dashboard panics and lights up like a Christmas tree, with codes from every system at once.",
+        "The parts themselves can be perfectly healthy. The wire is hurt, not the engine, the transmission and the brakes all at the same time."
+      ],
+      "phone": {
+        "says": "The dash shows a transmission fault, and then a bunch of other lights came on with it.",
+        "means": "It may not be the transmission at all. The dash may simply have stopped hearing the transmission's computer, because the shared data wire is hurt.",
+        "do": "Ask which lights came on, whether they came together, and how the truck behaves. Pass it on as a possible communication problem and let the repair people decide; do not tell anyone the transmission is broken."
+      },
+      "deeper": [
+        "J1939 is a twisted pair of wires (CAN-H and CAN-L) running the length of the truck, with a 120-ohm resistor, an 'end cap', at each end.",
+        "On it talk the engine computer (ECM), the transmission, the ABS, the dash, the aftertreatment and the telematics.",
+        "Measured across the two wires with the key off, about 60 ohms means a healthy network.",
+        "About 120 ohms means one end cap is missing or half of the network is disconnected.",
+        "Near zero ohms means the harness is pinched and the two wires touch each other.",
+        "With FMI 9, a 'transmission' code on the dash may only mean that the dash stopped hearing the transmission: the wire is chased, not the gearbox."
+      ],
+      "img": "07-electrical",
+      "model": { "part": "ecm" },
+      "parts": ["ecm", "pdm"],
+      "questions": [
+        {
+          "q": "What is J1939?",
+          "options": [
+            "The shared pair of wires the computers talk on",
+            "The thick cable from the batteries to the starter",
+            "The test that finds a kink in a connection",
+            "The size of battery that most trucks use"
+          ],
+          "why": "All the truck's computers share one pair of wires, like a group chat. That network is called J1939."
+        },
+        {
+          "q": "A driver says the dashboard suddenly shows codes from every system at once. What is most likely going on?",
+          "options": [
+            "The shared data wire is hurt somewhere",
+            "Every system on the truck broke together",
+            "The batteries are overcharged by the alternator",
+            "The driver pressed the wrong dash button"
+          ],
+          "why": "When the group chat wire is pinched, the computers go silent to each other and the dash fills with codes, though the parts are healthy."
+        },
+        {
+          "q": "A mechanic measures about 60 ohms across the two data wires. What does that mean?",
+          "options": [
+            "The network is healthy",
+            "One end cap is missing",
+            "The wires touch each other",
+            "The battery is weak"
+          ],
+          "why": "Two 120-ohm end caps together read about 60. A reading of 120 means one is missing, and near zero means the wires are pinched together."
+        },
+        {
+          "q": "The dash shows a transmission code with FMI 9. What may it really mean?",
+          "options": [
+            "The dash stopped hearing the transmission",
+            "The transmission oil is much too hot",
+            "The transmission is stuck in one gear",
+            "The dash needs a new set of bulbs"
+          ],
+          "why": "FMI 9 is a network complaint. The module that should send data went quiet, so the wire is chased, not the gearbox."
+        },
+        {
+          "q": "A driver reports a transmission fault plus many other lights. What should you NOT do?",
+          "options": [
+            "Tell the customer the transmission is broken",
+            "Ask whether the lights came on together",
+            "Ask how the truck is behaving right now",
+            "Pass it on as a possible communication problem"
+          ],
+          "why": "Many lights together often mean the computers stopped hearing each other. Naming a broken transmission before anyone has checked would be a guess."
+        }
+      ]
+    },
+    {
+      "id": "electrical-4",
+      "title": "Trouble: slow crank and green corrosion",
+      "simple": [
+        "A common call: the engine turns over slowly when the driver tries to start it.",
+        "The **starter** gets the blame, but often it is innocent. A weak **battery** or a rusty cable may be stealing the power on the way.",
+        "So the starter is judged last. Only when full power reaches it and it still turns slowly is the starter done.",
+        "Road salt, mixed metals and 12 volts make a slow chemical fire that eats wiring from the inside out. Green powder creeps along inside a cable, where nobody sees it."
+      ],
+      "phone": {
+        "says": "It cranked really slow this morning. It barely turned over.",
+        "means": "A slow spin points to the batteries and cables, not first to the starter. Either the battery set is weak or a connection is stealing power.",
+        "do": "Ask whether it started in the end and whether this is the first time. Report it as 'slow crank' to whoever handles repairs, and plan for the chance that the truck does not start at the next stop."
+      },
+      "deeper": [
+        "A battery set should rest at 12.5 volts or more; below about 9.5 volts while cranking means a weak set or a huge loss in the cables.",
+        "Each battery is load-tested alone, because one bad cell spoils the whole set.",
+        "The cables are tested while cranking, on the positive side and on the ground side; more than 0.5 volt lost means clean or replace.",
+        "The ground side is where most trucks fail.",
+        "Green powder can creep feet up a cable from one damaged end.",
+        "Fleet defenses are dielectric grease in every opened connector, heat-shrink with glue, and battery terminal protectant; harnesses chafe behind the cab, on cross-members and at spring hangers."
+      ],
+      "img": "07-electrical",
+      "model": { "flow": "elec" },
+      "parts": ["batteries", "starter", "alternator"],
+      "questions": [
+        {
+          "q": "A driver says the engine cranked very slowly this morning. Where does that point first?",
+          "options": [
+            "The batteries and the cables",
+            "The fuel filters and injectors",
+            "The dashboard and its lights",
+            "The computers' shared data wire"
+          ],
+          "why": "A slow spin means the starter is not getting enough power. A weak battery set or a bad connection is the usual reason."
+        },
+        {
+          "q": "When is the starter itself judged to be bad?",
+          "options": [
+            "When full power reaches it and it still turns slowly",
+            "As soon as the engine turns over slowly one time",
+            "When the batteries are more than one year old",
+            "Whenever the dash shows any electrical code"
+          ],
+          "why": "The starter is condemned last. First the batteries and both cable sides are checked; only full voltage with slow turning proves the starter."
+        },
+        {
+          "q": "What does road salt do to a truck's wiring?",
+          "options": [
+            "It eats the wiring from the inside out",
+            "It makes the wires carry more power",
+            "It protects the copper from rust",
+            "It only makes the outside look dirty and grey"
+          ],
+          "why": "Salt, mixed metals and 12 volts make a slow chemical fire. Green powder travels inside the insulation where it cannot be seen."
+        },
+        {
+          "q": "On which side of the starter circuit do most trucks fail the cable test?",
+          "options": [
+            "The ground side",
+            "The plus side",
+            "The alternator side",
+            "The dashboard side"
+          ],
+          "why": "The return path from the starter back to the battery is the forgotten half, and it is where most trucks fail."
+        },
+        {
+          "q": "A driver reports a slow crank but the truck did start. What do you plan for?",
+          "options": [
+            "That it may not start at the next stop",
+            "That the problem has now fixed itself",
+            "That the transmission will fail next",
+            "That the brakes will lock on by themselves"
+          ],
+          "why": "A slow crank means the batteries or cables are weak, and nothing in the lesson says it heals itself. Report it and plan for a no-start."
+        }
+      ]
+    }
+  ]
+}

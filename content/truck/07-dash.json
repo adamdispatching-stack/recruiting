@@ -1,0 +1,321 @@
+{
+  "id": "dash",
+  "title": "Sensors, dash lights and fault codes",
+  "blurb": "How the truck's computer sees, decides and complains: sensors, the starting sequence, and what a fault code really tells you.",
+  "lessons": [
+    {
+      "id": "dash-1",
+      "title": "Eyes, brain and muscles",
+      "simple": [
+        "A truck works like your body. **Sensors** are the eyes and nose. They watch and smell everything, all day.",
+        "The **ECM** is the brain. It is a computer. It reads the reports from the sensors and decides what to do.",
+        "The injectors, the turbo, the fan and the DEF doser are the muscles. They do what the brain says.",
+        "Even the pedal is a sensor. Pressing it is only a request. The brain decides how much fuel that request gets.",
+        "Every sensor asks one question all day, like 'How hot am I?' If the brain gets a wrong report, it makes a wrong decision, even when the brain itself is healthy."
+      ],
+      "phone": {
+        "says": "The truck runs strange and the dash shows a sensor code. Is the computer broken?",
+        "means": "Most likely the computer is fine but it is getting wrong information. A truly broken ECM is rare; an ECM that is being lied to is an everyday thing.",
+        "do": "Ask what the dash shows and when it started, and write it down in his words. Pass that on to whoever handles repairs, and do not assume the truck needs a new computer."
+      },
+      "deeper": [
+        "The ECM reads dozens of sensors every few milliseconds; Detroit calls its engine computer the MCM.",
+        "There are no mechanical linkages left: the ECM commands the injectors, the turbo vanes, the EGR valve, the DEF doser, the fan clutch and the grid heater.",
+        "There are six kinds of sensor: temperature, pressure, position, speed, level and chemistry (the NOx sensors that smell the exhaust).",
+        "After a night parked, every temperature sensor must read the same outside temperature; the one that reads differently is the liar.",
+        "The ECM checks its sensors against each other, so one lying sensor can light codes in three systems.",
+        "NOx sensors are the most-replaced smart sensors on the truck, and they have their own little computers, so power and ground are checked before buying one."
+      ],
+      "img": "14-sensors-ecm",
+      "model": { "flow": "sensors" },
+      "parts": ["ecm", "s_ect", "s_nox", "accel"],
+      "questions": [
+        {
+          "q": "In the picture of the truck as a body, what is the ECM?",
+          "options": [
+            "The brain that reads reports and decides",
+            "The eyes and nose that watch and smell everything",
+            "The muscles that do the heavy work",
+            "The heart that pumps fuel to the engine"
+          ],
+          "why": "Sensors are the eyes and nose, the ECM is the brain, and parts like the injectors and the fan are the muscles that do what the brain says."
+        },
+        {
+          "q": "The driver presses the pedal. What really happens?",
+          "options": [
+            "The pedal sends a request and the ECM decides the fuel",
+            "A cable from the pedal pulls the fuel pump open a little more",
+            "The pedal opens a valve that lets more air in",
+            "The pedal tells the turbo directly to spin faster"
+          ],
+          "why": "The pedal is a sensor. There are no mechanical linkages left, so the ECM decides how much fuel the request gets."
+        },
+        {
+          "q": "A driver says the truck acts strange and asks if the computer is broken. What is most likely?",
+          "options": [
+            "The computer is healthy but gets wrong information",
+            "The computer is worn out and must be replaced very soon",
+            "The computer is fine and the driver imagines it",
+            "The computer has switched itself off to rest"
+          ],
+          "why": "Real ECM failures are rare. An ECM that gets bad reports from a sensor or a wire makes bad decisions, and that happens every day."
+        },
+        {
+          "q": "A truck stood parked all night. One temperature sensor shows a very different number from all the others. What does that tell the mechanic?",
+          "options": [
+            "That one sensor is probably the liar",
+            "All the other sensors are probably wrong",
+            "The engine was running during the night",
+            "The outside temperature changed very fast"
+          ],
+          "why": "After a night parked everything has cooled to the outside temperature, so all temperature sensors must agree. The odd one out is the liar."
+        },
+        {
+          "q": "Why can one bad sensor light up codes in three different systems?",
+          "options": [
+            "The ECM checks sensors against each other and they stop agreeing",
+            "Every sensor is wired to three systems at the same time",
+            "A bad sensor sends too much power into the other systems",
+            "The dash always shows three codes for every single problem"
+          ],
+          "why": "The ECM compares its sensors like witnesses. When one lies, the stories no longer match, and codes appear in several systems."
+        }
+      ]
+    },
+    {
+      "id": "dash-2",
+      "title": "Starting the truck: the wake-up steps",
+      "simple": [
+        "Starting a truck is a chain of steps, always in the same order.",
+        "Key on: the **ECM** wakes up, checks its sensors, and the dash tests its lights. On a cold day the **grid heater** warms the air first, and a WAIT lamp shows.",
+        "Then the ECM checks that it is safe to crank, for example that the truck is in neutral. If so, it lets the **starter** spin the engine.",
+        "When the engine fires, the starter lets go. The **alternator** takes over and refills the batteries.",
+        "If the truck does not start, ask which step failed. Silence, a click, a slow spin, or a strong spin with no fire each point to a different place."
+      ],
+      "phone": {
+        "says": "I turn the key and I only hear a click. Nothing spins.",
+        "means": "The truck got as far as asking the starter to work, but the engine is not turning. Either power is not reaching the starter, or the starter itself is the problem.",
+        "do": "Ask exactly what he hears: silence, a click, a slow spin, or a strong spin with no start. Pass those words on to whoever handles repairs and plan the load as if the truck is not moving yet."
+      },
+      "deeper": [
+        "Silence when the key is turned points to the key, an interlock (neutral, clutch) or the starter relay.",
+        "A click but no spin points to power delivery or the starter.",
+        "A slow spin points to the batteries and cables.",
+        "A strong spin with no fire means the electrical side did its job: now it is fuel, air, or the crank and cam signals.",
+        "The starter spins the engine at about 150 to 250 RPM.",
+        "The ECM begins to inject fuel only when the crank and cam signals are in sync and the fuel rail pressure is high enough."
+      ],
+      "img": "14-sensors-ecm",
+      "model": { "flow": "sensors" },
+      "parts": ["ecm", "starter", "alternator", "s_ckp"],
+      "questions": [
+        {
+          "q": "What happens first when the driver turns the key on?",
+          "options": [
+            "The ECM wakes up and checks its sensors",
+            "The starter spins the engine right away at full speed",
+            "The alternator refills the batteries",
+            "The injectors begin to spray fuel"
+          ],
+          "why": "Key on comes first: the ECM boots, takes a roll-call of its sensors, and the dash tests its lights. Cranking comes after that."
+        },
+        {
+          "q": "On a cold morning the driver sees a WAIT lamp before starting. What is going on?",
+          "options": [
+            "The grid heater is warming the air first",
+            "The batteries are too weak to start the engine",
+            "The ECM has found a serious fault",
+            "The starter is cooling down after use"
+          ],
+          "why": "On a cold day the grid heater works first and the WAIT lamp shows. It is a normal step of the wake-up, not a fault."
+        },
+        {
+          "q": "A driver says: 'I turn the key and nothing at all happens, total silence.' Where does that point?",
+          "options": [
+            "The key, an interlock like neutral, or the relay",
+            "The fuel filters or the fuel pump",
+            "The alternator and the belt that drives it from the engine",
+            "The crank and cam position sensors"
+          ],
+          "why": "Silence means the chain stopped before the starter was allowed to work: the key, an interlock such as neutral, or the starter relay."
+        },
+        {
+          "q": "A driver says: 'It spins strong and fast but it will not start.' What does that tell you?",
+          "options": [
+            "The electrical side works; it is fuel, air or the crank and cam signals",
+            "The batteries are nearly empty and need a charge",
+            "The starter is worn out and must be replaced",
+            "The key switch or the neutral interlock has failed"
+          ],
+          "why": "A strong spin shows that batteries, cables and starter did their job. What is missing is fuel, air, or the signals the ECM needs to inject."
+        },
+        {
+          "q": "What does the alternator do once the engine is running?",
+          "options": [
+            "It takes over and refills the batteries",
+            "It keeps turning the engine with the starter",
+            "It warms the air going into the engine",
+            "It tells the ECM where the crankshaft is"
+          ],
+          "why": "When the engine runs, the starter lets go and the alternator takes over the electrical work and recharges the batteries."
+        }
+      ]
+    },
+    {
+      "id": "dash-3",
+      "title": "Fault codes: SPN and FMI",
+      "simple": [
+        "When the truck feels sick, its computer writes little notes. These notes are called **fault codes**.",
+        "Each note has two parts. The **SPN** says which body part hurts: the oil, a sensor, the turbo.",
+        "The **FMI** says how it hurts: too high, too low, or not answering. People often skip this half, and it changes everything.",
+        "A code is a witness, not the criminal. It tells where it hurts. Finding out why is the mechanic's job."
+      ],
+      "phone": {
+        "says": "I have a code on the dash for oil pressure, and it says FMI 1.",
+        "means": "FMI 1 means 'too low'. The sensor works and the problem is real: the oil pressure really is low.",
+        "do": "Treat it as a real problem, not as a sensor glitch. Ask him to read you both numbers, the SPN and the FMI, write them down and pass them on right away."
+      },
+      "deeper": [
+        "SPN means Suspect Parameter Number (what is measured) and FMI means Failure Mode Identifier (how it failed).",
+        "FMI 0 or 1, too high or too low: the sensor works and the condition is real, so the system needs fixing, not the sensor.",
+        "FMI 2, data erratic or wrong: the reading does not make sense, often because of wiring or a drifting sensor.",
+        "FMI 3 or 4, voltage above or below normal: the wire to the sensor is hurt, so the wiring is checked before the part is bought.",
+        "FMI 7, not responding: the computer gave an order and the part did not move, so something is stuck mechanically.",
+        "FMI 9 or 19, stopped talking: a module went quiet on the network, so the wire is chased, not the part the code talks about."
+      ],
+      "img": "14-sensors-ecm",
+      "model": { "part": "ecm" },
+      "parts": ["ecm", "s_oil"],
+      "questions": [
+        {
+          "q": "What do the two parts of a fault code tell you?",
+          "options": [
+            "SPN: which part hurts. FMI: how it hurts",
+            "SPN: how fast it went. FMI: how far it went",
+            "SPN: which shop to use. FMI: what it costs",
+            "SPN: the truck number. FMI: the driver number"
+          ],
+          "why": "SPN names the body part, FMI names the kind of pain. You need both halves to understand the note."
+        },
+        {
+          "q": "A driver reads you a code for oil pressure with FMI 1 ('too low'). What does it most likely mean?",
+          "options": [
+            "The oil pressure really is low",
+            "The wire to the oil sensor is broken",
+            "The dash cannot hear the engine",
+            "The oil sensor is stuck in one place"
+          ],
+          "why": "With FMI 0 or 1 the sensor is fine and the condition is real. Low oil pressure means low oil pressure."
+        },
+        {
+          "q": "A code has FMI 3 or 4 (voltage wrong). What gets checked first?",
+          "options": [
+            "The wiring to the sensor",
+            "The thing the sensor measures",
+            "The ECM's own software",
+            "The batteries and alternator"
+          ],
+          "why": "FMI 3 or 4 is the circuit talking, not the part. Checking the wire before buying a sensor is the rule that saves thousands."
+        },
+        {
+          "q": "A driver reads you only the SPN and says the rest does not matter. What do you ask for?",
+          "options": [
+            "The FMI, because it says how the part failed",
+            "The truck's mileage, because codes depend on it",
+            "The outside temperature at this very moment",
+            "Nothing more, because the SPN says it all"
+          ],
+          "why": "The FMI is the half people skip, and it changes everything: a real problem, a hurt wire, a stuck part or a quiet module."
+        },
+        {
+          "q": "Why is a fault code called 'a witness, not the criminal'?",
+          "options": [
+            "It shows where it hurts, but not yet why",
+            "It is usually wrong and can be ignored",
+            "It always names the exact part to replace",
+            "It only appears after the repair is done"
+          ],
+          "why": "A code points to the place of the pain. The cause still has to be found, and that is the mechanic's job."
+        }
+      ]
+    },
+    {
+      "id": "dash-4",
+      "title": "When the whole dash lights up",
+      "simple": [
+        "Sometimes the dash shows many codes at once. That looks very bad. Often it is one small problem.",
+        "Many sensors share one 5-volt power supply from the **ECM**. One rubbed-through wire can pull that supply down. Then a dozen sensors report nonsense together.",
+        "Codes also fall like dominoes. One real problem can knock down five more. So mechanics look for the code that came first.",
+        "When a report sounds crazy, the problem is usually the wire that carries the report, not the **sensor** itself. Wire first, sensor last."
+      ],
+      "phone": {
+        "says": "My whole dash just lit up. I have maybe ten codes, all at the same moment.",
+        "means": "Ten parts almost never fail together. More likely one shorted wire or one first problem set off all the others.",
+        "do": "Ask whether the lights came on all at once and how the truck drives right now. Tell whoever handles repairs that the codes came together, and ask the driver which code was first if he can see it."
+      },
+      "deeper": [
+        "The three-step rule: wire first, then compare the reading with reality and with other sensors, and replace the sensor last.",
+        "The 5-volt trap shows as SPN 3509 or 3510: one chafed sensor wire shorts the shared supply and sets a dozen codes.",
+        "To find it, sensors are unplugged one at a time until the supply comes back; the last one unplugged is the culprit.",
+        "The freeze frame is a snapshot the computer takes at the moment of the fault: how hot, how fast, how loaded.",
+        "Fixing the first code often makes the other codes vanish.",
+        "Soot can plug the small tubes of a pressure sensor, and carbon can jam a part so that its position sensor gets blamed for telling the truth."
+      ],
+      "img": "14-sensors-ecm",
+      "model": { "flow": "sensors" },
+      "parts": ["ecm", "s_dpfdp", "s_imp"],
+      "questions": [
+        {
+          "q": "A driver calls: twelve sensor codes appeared at the same moment. What is most likely going on?",
+          "options": [
+            "One shorted wire pulled down the shared 5-volt supply",
+            "Twelve sensors wore out on the very same day",
+            "The engine has been badly damaged inside",
+            "The dash is showing codes from another truck"
+          ],
+          "why": "Many sensors share one 5-volt supply from the ECM. One chafed wire can drag it down, and every sensor on it reports nonsense."
+        },
+        {
+          "q": "The dash shows five codes. Which one do mechanics want to find?",
+          "options": [
+            "The one that was set first",
+            "The one with the highest number",
+            "The one that was set last",
+            "The one with the lowest number"
+          ],
+          "why": "Codes fall like dominoes: one root problem causes the others. Fix the first one and the rest often vanish."
+        },
+        {
+          "q": "What is a freeze frame?",
+          "options": [
+            "A snapshot of the conditions at the moment of the fault",
+            "A sensor reading that went wrong in very cold, freezing weather",
+            "A mode that stops the engine when it gets too cold",
+            "A photo from the camera behind the windshield"
+          ],
+          "why": "The computer records how hot, how fast and how loaded the engine was when the fault set. It is a free witness statement."
+        },
+        {
+          "q": "A sensor sends a crazy reading. In what order do mechanics look?",
+          "options": [
+            "Wire first, cross-checks second, sensor last",
+            "Sensor first, cross-checks second, wiring last",
+            "ECM first, sensor second, wire last",
+            "Sensor first, wire second, ECM last"
+          ],
+          "why": "The three-step rule: the wire is the usual problem, then the reading is compared with reality, and only then is the sensor replaced."
+        },
+        {
+          "q": "A driver reports ten codes at once. What do you ask first?",
+          "options": [
+            "Did they all come on together, and how does the truck drive?",
+            "Which ten sensors should we order for you today?",
+            "Can you clear the codes and tell me if they return?",
+            "How many miles are left until the next oil change?"
+          ],
+          "why": "Codes that come all at once point to one shared cause, like a wire. That fact, and how the truck behaves, is what the repair people need."
+        }
+      ]
+    }
+  ]
+}

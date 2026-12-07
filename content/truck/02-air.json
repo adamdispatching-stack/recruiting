@@ -1,0 +1,319 @@
+{
+  "id": "air",
+  "title": "Air and the turbo",
+  "blurb": "Why an engine needs so much air, what the turbo and the charge-air cooler do, and why a weak truck is very often just an air leak.",
+  "lessons": [
+    {
+      "id": "air-1",
+      "title": "Why the engine needs so much air",
+      "simple": [
+        "Fire needs air. More air means a bigger fire and more power. The engine needs about 14 buckets of air for every bucket of fuel.",
+        "All the air comes in through the **air filter**. It catches dust. Dust in an engine is like sand in your teeth: it grinds everything away.",
+        "After the filter, the **turbo** pushes the air, a cooler chills it, and it goes into the engine. After burning, it leaves as exhaust smoke.",
+        "When a truck feels weak, the cause is very often somewhere in this air system."
+      ],
+      "phone": {
+        "says": "The air filter gauge is in the red and I've got no power on the highway.",
+        "means": "The air filter is plugged with dust. The engine cannot get enough air, so it is weak at high RPM and can blow black smoke.",
+        "do": "Ask whether he sees black smoke and when the filter was last changed. Tell the shop that the filter gauge is in the red."
+      },
+      "deeper": [
+        "The exact number is about 14.5 parts of air for every 1 part of diesel.",
+        "The air path is: air filter, turbo, charge-air cooler, intake manifold, cylinders, exhaust manifold and turbo again, exhaust cleaning, stack.",
+        "How much a filter holds the air back is measured in inches of water; healthy is under 20 to 25 at full load.",
+        "A plugged filter shows as a gauge (filter minder) locked in the red, low power at high RPM and black smoke.",
+        "A cracked intake hose or a badly seated filter lets dust into the engine; this 'dust-out' can wear out the piston rings in as little as 20,000 miles.",
+        "Signs of dust-out are rising oil use and blow-by."
+      ],
+      "img": "02-turbo",
+      "model": { "flow": "exhaust" },
+      "parts": ["aircleaner", "intakeman", "turbo"],
+      "questions": [
+        {
+          "q": "About how much air does the engine need to burn its fuel?",
+          "options": [
+            "About 14 buckets of air for 1 bucket of fuel",
+            "About 2 buckets of air for 1 bucket of fuel",
+            "About 1 bucket of air for 14 buckets of fuel",
+            "About 100 buckets of air for 1 bucket of fuel"
+          ],
+          "why": "Fuel cannot burn without air: about 14 buckets of air for every bucket of fuel. That is why the air system matters so much for power."
+        },
+        {
+          "q": "What is the job of the air filter?",
+          "options": [
+            "It catches dust before the air gets into the engine",
+            "It cools the air before the air gets into the engine",
+            "It pushes extra air into the engine at high speed",
+            "It takes the soot out of the exhaust smoke"
+          ],
+          "why": "All the air comes in through the filter, which catches dust. Dust in an engine grinds the parts away like sand in your teeth."
+        },
+        {
+          "q": "A driver says: \"The air filter gauge is in the red and I have no power on the highway.\" What is most likely going on?",
+          "options": [
+            "The air filter is plugged and the engine is short of air",
+            "The fuel tank is nearly empty and the fuel pump is sucking air",
+            "The Jake brake is stuck on and holds the truck back",
+            "The turbo has failed and must be replaced today"
+          ],
+          "why": "A plugged filter shows as a gauge locked in the red, low power at high RPM and black smoke."
+        },
+        {
+          "q": "For that same call about the red filter gauge, what do you ask the driver?",
+          "options": [
+            "If he sees black smoke, and when the filter was changed",
+            "If the load in the trailer is spread out evenly",
+            "If he filled the DEF tank at the last fuel stop",
+            "If the air conditioning in the cab still blows cold enough air"
+          ],
+          "why": "Black smoke fits a plugged filter, and the date of the last filter change helps the shop. Both are quick for the driver to answer."
+        },
+        {
+          "q": "A cracked intake hose lets dust get past the air filter. What can happen?",
+          "options": [
+            "The dust can wear out the piston rings in about 20,000 miles",
+            "The dust is caught later on by the charge-air cooler",
+            "The dust leaves through the exhaust stack and does no harm at all",
+            "The dust burns with the fuel and adds a little power"
+          ],
+          "why": "Dust that gets in after the filter grinds the piston rings away. The masterclass calls this dust-out, and it can kill the rings in as little as 20,000 miles."
+        }
+      ]
+    },
+    {
+      "id": "air-2",
+      "title": "The turbo: a windmill in the smoke",
+      "simple": [
+        "The exhaust smoke leaving the engine is fast and hot. That is wasted energy.",
+        "The **turbo** is a little windmill in the path of the smoke. The smoke spins it. On the other end of the same shaft is a fan that pushes fresh air into the engine.",
+        "So the turbo makes extra power from smoke that was leaving anyway.",
+        "The turbo spins up to 130,000 times a minute and gets very hot. It survives only because clean engine oil flows through it all the time."
+      ],
+      "phone": {
+        "says": "The turbo is making a whining noise and I see blue smoke.",
+        "means": "The bearings inside the turbo may be failing, and oil is getting where it should not be. The causes are too little oil, dirty oil, or shutting a hot engine off too fast.",
+        "do": "Ask when the noise and the smoke started and when the oil was last changed. Report both signs, the whine and the blue smoke, to the shop."
+      },
+      "deeper": [
+        "About a third of the fuel's energy leaves a non-turbo engine as hot, fast exhaust gas.",
+        "The turbine wheel sits in the exhaust and is joined by a shaft to the compressor wheel in the intake.",
+        "The turbo squeezes the air to 20 to 40 psi of boost, which heats the air to 300 to 400°F.",
+        "The shaft floats on engine oil and spins at up to 130,000 RPM, with exhaust hotter than 1,200°F.",
+        "Signs of turbo bearing failure are blue smoke, oil in the intake or exhaust housing, a whine and a loose shaft.",
+        "A hot shutdown bakes the oil inside the turbo, so a worked engine should idle 2 to 3 minutes before shutdown."
+      ],
+      "img": "02-turbo",
+      "model": { "part": "turbo" },
+      "parts": ["turbo", "exhman"],
+      "questions": [
+        {
+          "q": "What spins the turbo?",
+          "options": [
+            "Exhaust smoke on its way out of the engine",
+            "A belt driven by the front end of the engine",
+            "An electric motor fed by the batteries",
+            "Air from the tanks of the brake system"
+          ],
+          "why": "The turbo is a windmill in the exhaust smoke. The smoke spins it, and it spins a fan that pushes fresh air into the engine."
+        },
+        {
+          "q": "Why does the turbo need clean engine oil all the time?",
+          "options": [
+            "It spins extremely fast and runs very hot",
+            "It burns the oil as fuel to make more boost",
+            "It mixes the oil into the air to cool it",
+            "It has gears inside that shift with speed"
+          ],
+          "why": "The turbo spins up to 130,000 times a minute in very hot exhaust. Its shaft floats on engine oil, so it needs a constant supply of clean oil."
+        },
+        {
+          "q": "A driver reports a whining noise from the turbo and blue smoke. What is most likely going on?",
+          "options": [
+            "The turbo bearings may be failing and passing oil",
+            "The air filter is plugged and needs to be changed soon",
+            "The fuel has water in it and is burning badly",
+            "The Jake brake is working harder than normal"
+          ],
+          "why": "Blue smoke, a whine and oil in the turbo housings are the signs of turbo bearing failure."
+        },
+        {
+          "q": "A driver has just pulled a heavy load up a long hill and wants to switch the engine off the second he parks. What does the lesson say?",
+          "options": [
+            "Let the engine idle 2 to 3 minutes before shutdown",
+            "Shut it off at once so the turbo can cool faster",
+            "Rev the engine high one time and then shut it off",
+            "Let the engine idle for an hour or more, just to be safe"
+          ],
+          "why": "A hot shutdown bakes the oil inside the turbo and ruins the bearings. A worked engine should idle 2 to 3 minutes first."
+        },
+        {
+          "q": "How fast can a turbo spin?",
+          "options": [
+            "Up to 130,000 times a minute",
+            "Up to 13,000 times a minute",
+            "Up to 1,200 times a minute",
+            "Up to 1,500 times a minute"
+          ],
+          "why": "The smoke spins the turbo up to 130,000 times a minute. It is the fastest part on the truck and one of the hottest."
+        }
+      ]
+    },
+    {
+      "id": "air-3",
+      "title": "The air cooler and the smart turbo (VGT)",
+      "simple": [
+        "Squeezing air makes it hot, and hot air is thin. Less of it fits into the engine.",
+        "So the pushed air goes through the **charge-air cooler**, a radiator at the front of the truck. The air cools down and gets 'thick' again, and more of it fits inside.",
+        "Modern trucks have a smart turbo called a **VGT**. It has blinds around the windmill that can move. Nearly closed, the smoke squirts through fast and spins the turbo quickly at low speed. Wide open, a lot of smoke can pass at high speed.",
+        "A little electric motor moves the blinds. Soot loves to jam them."
+      ],
+      "phone": {
+        "says": "The truck is slow to build power, the engine brake is weak, and the check engine light is on.",
+        "means": "The moving blinds in the turbo may be stuck with soot. This comes from a lot of idling and short trips.",
+        "do": "Ask how much the truck has been idling and what kind of trips it has been doing. Give the shop all three signs together."
+      },
+      "deeper": [
+        "Cooling the air packs about 15 to 20% more oxygen into the same space.",
+        "A cooler burn also makes less NOx and is easier on the pistons.",
+        "The little motor on the VGT is called the actuator, and it has three jobs: building boost, pushing EGR gas around, and helping the exhaust brake.",
+        "The VGT actuator is one of the most replaced parts on modern trucks.",
+        "Stuck blinds show as slow build-up of boost, underboost or overboost codes, and a weak exhaust brake.",
+        "Before a shop replaces the actuator it should check that the blinds move freely, and a new actuator usually has to be calibrated with software."
+      ],
+      "img": "02-turbo",
+      "model": { "part": "cac" },
+      "parts": ["cac", "turbo"],
+      "questions": [
+        {
+          "q": "Why is the pushed air cooled before it goes into the engine?",
+          "options": [
+            "Cool air is thicker, so more of it fits in the engine",
+            "Cool air keeps the bearings of the turbo from wearing out",
+            "Cool air makes the exhaust of the truck much quieter",
+            "Cool air stops the air filter from plugging with dust"
+          ],
+          "why": "Squeezing air makes it hot and thin. Cooling it makes it thick again, so more air, and more oxygen, fits into the engine."
+        },
+        {
+          "q": "What happens when the blinds of a VGT turbo are nearly closed?",
+          "options": [
+            "The smoke squirts through fast and spins the turbo quickly",
+            "The smoke is blocked so that the turbo can rest and cool down",
+            "The smoke is sent back to the air filter to be cleaned",
+            "The smoke is held in the engine to keep it warm"
+          ],
+          "why": "Through a small opening the smoke moves fast and spins the turbo quickly. That is good at low speed."
+        },
+        {
+          "q": "What often jams the blinds of a VGT turbo?",
+          "options": [
+            "Soot from the exhaust",
+            "Water from the fuel",
+            "Dust from the air filter",
+            "Ice from cold weather"
+          ],
+          "why": "The blinds sit in the exhaust smoke, and soot loves to jam them."
+        },
+        {
+          "q": "A driver says the truck is slow to build power, the engine brake is weak and the check engine light is on. What is most likely going on?",
+          "options": [
+            "The blinds in the VGT turbo may be stuck with soot",
+            "The batteries are weak and need to be charged",
+            "The drive tires are worn and slip on the road",
+            "The fuel tanks have been filled up too full"
+          ],
+          "why": "Stuck VGT blinds give slow build-up of boost, boost codes and a weak exhaust brake. The same little motor helps with all three jobs."
+        },
+        {
+          "q": "A truck does only short trips and idles for hours every day. Which problem from this lesson does that lead to?",
+          "options": [
+            "Soot packs the VGT blinds until they stick",
+            "The charge-air cooler gets too cold to work",
+            "The air filter fills with water and tears",
+            "The turbo spins far too fast and breaks"
+          ],
+          "why": "Too much idling and short-trip work pack the VGT with soot, and the blinds seize."
+        }
+      ]
+    },
+    {
+      "id": "air-4",
+      "title": "Trouble: the weak truck and the air leak",
+      "simple": [
+        "The most common air problem is a leak. A hose or a clamp after the **turbo** lets the pushed air escape before it reaches the engine.",
+        "The computer still sprays fuel for air that never arrives. The result is black smoke, heat and no power.",
+        "The leak even paints itself. There are black soot streaks at the hose joints of the **charge-air cooler**.",
+        "A weak truck with no warning codes is an air leak until proven otherwise. Escaped air is checked before anything expensive."
+      ],
+      "phone": {
+        "says": "She won't pull the hills anymore. No lights on the dash. I bet it's the turbo.",
+        "means": "Most likely pushed air is escaping through a leaking hose or clamp. That is a cheap fix compared with a turbo.",
+        "do": "Ask if any warning lights are on, if there is black smoke, and if the turbo sounds different. Tell the shop: low power and no codes, so they check hoses and clamps first."
+      },
+      "deeper": [
+        "Leaks happen at the rubber hoses (boots), the clamps and the end tanks of the charge-air cooler.",
+        "Signs of a leak are low power, high exhaust temperature, poor fuel economy and a change in the turbo's whistle.",
+        "Healthy boost is 20 to 40 psi under full load, depending on the engine.",
+        "The shop tests the cooler with about 30 psi of shop air; it should lose less than 5 psi in 15 seconds.",
+        "In the masterclass story the cause was a $40 boot, while a $3,500 turbo was ready to be sold for the same symptom.",
+        "The shop's order for low power starts with the air filter and boost leaks, and a plugged exhaust filter (DPF) or a derate by the computer can also be the cause."
+      ],
+      "img": "02-turbo",
+      "model": { "flow": "exhaust" },
+      "parts": ["cac", "turbo", "aircleaner", "intakeman"],
+      "questions": [
+        {
+          "q": "A truck is weak, but there are no warning lights and no codes. What is the first suspect?",
+          "options": [
+            "A leak that lets the pushed air escape",
+            "Worn injectors that spray too little fuel",
+            "A clutch that slips under a heavy load",
+            "A computer that needs new software"
+          ],
+          "why": "Low power with no fault codes is an air (boost) leak until proven otherwise."
+        },
+        {
+          "q": "What do black soot streaks at a hose joint mean?",
+          "options": [
+            "Pushed air has been leaking out at that spot",
+            "The hose is old but is still working fine",
+            "The engine oil is overdue for a change",
+            "The exhaust filter is pushing its soot backwards"
+          ],
+          "why": "The leaking air carries a little soot and paints the leak black. The truck marks the spot by itself."
+        },
+        {
+          "q": "Why does an air leak after the turbo cause black smoke?",
+          "options": [
+            "The computer sprays fuel for air that never arrives",
+            "The turbo burns its own oil to make more boost",
+            "The air filter lets too much air into the engine",
+            "The cooler makes the air much too cold to burn well"
+          ],
+          "why": "The computer gives fuel for the air it expects. When that air escapes, there is too much fuel for the air: black smoke, heat and no power."
+        },
+        {
+          "q": "A driver says the truck will not pull hills. What do you ask him?",
+          "options": [
+            "Any warning lights, black smoke, or a new turbo sound?",
+            "Any new noise from the radio or from the CB set?",
+            "Any trouble with the trailer doors or the seal?",
+            "Any change in the price of fuel on this route?"
+          ],
+          "why": "No warning lights, black smoke and a changed turbo whistle all point to an air leak. That tells the shop where to look first."
+        },
+        {
+          "q": "The driver is sure the weak truck needs a new turbo. What does the lesson say?",
+          "options": [
+            "Leaking hoses and clamps are checked first; it is cheaper",
+            "The turbo is ordered at once; it is the usual cause",
+            "The injectors are replaced first; they fail most often",
+            "The engine computer is replaced first; it is quickest"
+          ],
+          "why": "The lesson of the masterclass story is never to start by replacing the turbo. That weak truck needed a $40 boot, not a $3,500 turbo."
+        }
+      ]
+    }
+  ]
+}

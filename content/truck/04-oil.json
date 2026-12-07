@@ -1,0 +1,319 @@
+{
+  "id": "oil",
+  "title": "Oil and lubrication",
+  "blurb": "Why engine parts float on oil, how the oil travels, where the truck needs grease, and what low oil pressure is telling you.",
+  "lessons": [
+    {
+      "id": "oil-1",
+      "title": "What oil does in the engine",
+      "simple": [
+        "Inside the engine, metal parts spin against each other thousands of times a minute. If metal touches metal at that speed, it dies in seconds.",
+        "**Engine oil** keeps them apart. The spinning parts float on a layer of oil thinner than a hair, like a boat gliding on water. This cushion is the oil's most important job.",
+        "Oil also cleans. It grabs soot and holds it until the **oil filter** or the oil change takes it away. That is why oil turns black. Black oil is oil doing its job.",
+        "Oil cools too: it is sprayed at the bottom of each hot **piston**."
+      ],
+      "phone": {
+        "says": "I pulled the dipstick and the oil is pitch black. Is something wrong with the engine?",
+        "means": "Black oil alone is normal. The oil is holding soot until the filter or the next oil change takes it away.",
+        "do": "Ask if the oil level on the dipstick is full and when the last oil change was. Write it down and pass it to the shop if the level is low."
+      },
+      "deeper": [
+        "The floating effect is called hydrodynamic lubrication: the spinning shaft drags oil into a wedge, and the pressure lifts the shaft.",
+        "In a healthy engine, metal touches metal only at startup and during a failure.",
+        "Oil jets under each piston spray it all the time; on many engines oil removes a third of the heat the coolant does not see.",
+        "The cleaning helpers in oil (detergents and dispersants) get used up, which is why oil is changed even when it looks fine.",
+        "Oil also seals: an oil film completes the seal between the piston rings and the cylinder wall.",
+        "Oil touches every part, so a $30 lab test of a small sample shows what is wearing before it breaks."
+      ],
+      "img": "04-oil",
+      "model": { "flow": "oil" },
+      "parts": ["engine", "oilfilter"],
+      "questions": [
+        {
+          "q": "What is the most important job of engine oil?",
+          "options": [
+            "It is a cushion that keeps spinning metal parts apart",
+            "It is a helper that makes the diesel burn much hotter",
+            "It is a liquid that carries the engine's heat to the radiator",
+            "It is a cleaner that washes soot out of the exhaust"
+          ],
+          "why": "The spinning parts float on a layer of oil thinner than a hair and never touch. Cleaning and cooling are extra jobs."
+        },
+        {
+          "q": "A driver says his oil is black on the dipstick. What does black oil mean?",
+          "options": [
+            "The oil is holding soot, which is its normal job",
+            "The engine is burning coolant and must be opened",
+            "The oil filter is plugged and the oil stopped moving",
+            "The wrong kind of oil was put in at the last change"
+          ],
+          "why": "Oil grabs soot and holds it until the filter or the oil change removes it. Black oil is oil doing its job."
+        },
+        {
+          "q": "Why is oil changed even when it still looks fine?",
+          "options": [
+            "The cleaning helpers in it get used up",
+            "It slowly turns into plain water",
+            "The pump cannot push oil that is older than a month",
+            "The oil filter melts in old oil"
+          ],
+          "why": "The detergents that hold soot and acid get used up. After that the oil cannot hold any more dirt, even if it looks the same."
+        },
+        {
+          "q": "When does metal touch metal in a healthy engine?",
+          "options": [
+            "Only at startup",
+            "On every steep hill",
+            "Whenever the oil is black",
+            "All the time, but gently"
+          ],
+          "why": "Once the engine runs, the parts float on oil. In a healthy engine metal meets metal only at startup; otherwise it means a failure."
+        },
+        {
+          "q": "A new dispatcher asks why the company pays $30 for a lab test of used oil. What do you tell her?",
+          "options": [
+            "Oil touches every part, so it shows wear before a part breaks",
+            "The lab cleans the old oil so that it can be used in the engine once more",
+            "The test proves that the driver did not add too much oil",
+            "The test shows how many miles the truck has really driven"
+          ],
+          "why": "The oil carries the evidence from every part it touches. The lab test is like a blood test for the engine."
+        }
+      ]
+    },
+    {
+      "id": "oil-2",
+      "title": "The oil's trip: pan, pump, filter",
+      "simple": [
+        "Oil goes around in a loop, again and again. It rests in the **oil pan** at the bottom of the engine.",
+        "The **oil pump** pulls it up and pushes it out. First it passes the **oil cooler**, then the **oil filter**, which takes out the dirt.",
+        "Then the clean oil runs through small tunnels to every spinning part and to the turbo. After that it simply drips back down into the pan.",
+        "The pump pushes the same amount of oil with every turn. **Oil pressure** is how hard the oil must fight to squeeze through the engine's tiny gaps."
+      ],
+      "phone": {
+        "says": "The shop wants to pull an oil sample at this oil change. Why? The truck runs fine.",
+        "means": "The shop sends a little oil to a lab. It is like a blood test: it shows wear, coolant or fuel in the oil months before anyone hears a problem.",
+        "do": "Tell the driver the sample is a normal check, not a sign of trouble. Plan the time for the oil change into the truck's schedule."
+      },
+      "deeper": [
+        "The pan typically holds 10 to 15 gallons of oil.",
+        "The pump is a gear pump driven by the crankshaft; a relief valve limits the highest pressure, and the oil cooler passes the oil's heat to the coolant.",
+        "The filter has a bypass valve: if the filter plugs, the engine still gets oil, but the oil is no longer filtered.",
+        "From the tunnels (galleries) oil goes to the main bearings, rods, cam, rockers, turbo and piston jets; gravity returns it to the pan.",
+        "15W-40 CK-4 is the standard fleet oil; thinner 10W-30 FA-4 is made for 2017 and newer engines and saves about 1 to 2% fuel, but can be wrong for older engines.",
+        "Fleets with old and new trucks often run CK-4 in everything: one drum, no costly mistakes."
+      ],
+      "img": "04-oil",
+      "model": { "flow": "oil" },
+      "parts": ["oilfilter", "oilcooler", "engine"],
+      "questions": [
+        {
+          "q": "Where does the oil's loop start and end?",
+          "options": [
+            "In the oil pan at the bottom of the engine",
+            "In the oil filter on the side of the engine",
+            "In the surge tank next to the radiator",
+            "In the turbo at the top of the engine"
+          ],
+          "why": "The pump pulls oil from the pan, and after its trip through the engine the oil drips back down into the pan."
+        },
+        {
+          "q": "What happens if the oil filter plugs completely?",
+          "options": [
+            "Oil goes past it through a bypass valve, unfiltered",
+            "The engine gets no oil and stops within seconds",
+            "The oil pressure doubles and the oil pan cracks",
+            "The pump turns itself off until a new filter has been put on"
+          ],
+          "why": "The bypass valve makes sure a plugged filter never starves the engine. The filter just stops filtering."
+        },
+        {
+          "q": "What is oil pressure?",
+          "options": [
+            "How hard the oil must fight to get through tiny gaps",
+            "How much oil is still left in the oil pan at this moment",
+            "How hot the oil is when it leaves the oil cooler",
+            "How fast the oil drips back down into the pan"
+          ],
+          "why": "The pump pushes a fixed amount of oil. Pressure is how hard it is to push that oil through the engine's small gaps."
+        },
+        {
+          "q": "A driver asks why the shop takes an oil sample when the truck runs fine. What is the best answer?",
+          "options": [
+            "It is like a blood test and shows problems months early",
+            "It is only done when the engine is already damaged",
+            "It checks if the driver bought fuel at the right place",
+            "It is a way to see if the oil filter was put on right"
+          ],
+          "why": "The lab can see wear, coolant or fuel in the oil long before anyone hears a problem. It is a routine check."
+        },
+        {
+          "q": "A fleet has old and new trucks and puts the same CK-4 oil in all of them. Why is that a sensible choice?",
+          "options": [
+            "One oil for every truck means no costly mix-ups",
+            "CK-4 oil never has to be changed or tested",
+            "CK-4 oil is the thin one that saves the most fuel",
+            "New engines are not allowed to use any other oil"
+          ],
+          "why": "The thinner FA-4 oil is made for 2017 and newer engines and can be wrong for older ones. One drum of CK-4 for all avoids that mistake."
+        }
+      ]
+    },
+    {
+      "id": "oil-3",
+      "title": "Grease for the joints under the truck",
+      "simple": [
+        "Not only the engine needs lubrication. The joints under the truck move all day too. They get **grease**, which is pushed in at the shop.",
+        "Each joint has a small fitting for this, called a **zerk**. They sit on the steering, the springs, the brakes, the driveshaft and the **fifth wheel**, the part that holds the trailer.",
+        "Greasing every joint is part of the small checkup that is done often, the **A-service**.",
+        "A joint that runs dry gets loud first. A dry spring pin squeals, then it seizes, and a seized pin breaks the part that holds it."
+      ],
+      "phone": {
+        "says": "There's a squeal from the front springs every time I hit a bump, and it's getting louder.",
+        "means": "A spring pin may be running dry. Dry pins squeal and then seize, and a seized pin breaks the hanger that holds the spring.",
+        "do": "Ask where exactly the noise comes from and when the truck was last greased. Pass it to the shop with those details."
+      },
+      "deeper": [
+        "Steering kingpins have about 4 grease points; they are greased with the axle jacked up so the grease reaches the whole bushing.",
+        "Tie rod and drag link ends (steering) have 4 to 6 points; a boot that will not take grease is a joint being condemned.",
+        "Driveshaft U-joints and slip yokes have 4 to 8 points; all four caps on every joint are purged with fresh grease at every service.",
+        "The brake S-cam tubes and slack adjusters get only a little: too much grease is pushed past the seal onto the brake linings.",
+        "On the fifth wheel the locks are lubed lightly, and the plate is greased or fitted with low-friction discs.",
+        "The A-service takes 1.5 to 2.5 shop hours and finds 80% of developing failures."
+      ],
+      "img": null,
+      "model": { "flow": "grease" },
+      "parts": ["zk_kp", "zk_spring", "zk_dl", "zk_5w"],
+      "questions": [
+        {
+          "q": "What is a zerk?",
+          "options": [
+            "A small fitting where grease is pushed into a joint",
+            "A small valve that lets old oil out of the oil pan",
+            "A small sensor that measures the engine oil pressure",
+            "A small filter that keeps the dirt out of the grease"
+          ],
+          "why": "Each greased joint has a zerk. The shop pushes fresh grease in through it."
+        },
+        {
+          "q": "When is every joint on the truck greased?",
+          "options": [
+            "In the A-service, the small checkup done often",
+            "Only in the big checkup that is done once a year",
+            "Only when a driver reports a noise from a joint",
+            "Only when a joint has seized and is replaced"
+          ],
+          "why": "Greasing every joint is part of the A-service, the quick and frequent checkup."
+        },
+        {
+          "q": "A driver reports a squeal from the front springs that gets louder. What is most likely going on?",
+          "options": [
+            "A spring pin is running dry and may seize",
+            "The engine oil is low and the pump runs dry",
+            "The oil filter is plugged and is in bypass",
+            "The fifth wheel has too much grease on it"
+          ],
+          "why": "Dry spring pins squeal and then seize, and seized pins break their hangers. The squeal is the early warning."
+        },
+        {
+          "q": "Why do the brake grease points get only a little grease?",
+          "options": [
+            "Too much is pushed past the seal onto the brake linings",
+            "Grease near the brakes makes the engine oil turn black",
+            "The brake parts get their oil from the engine instead",
+            "Grease near the brakes is used up within a single day"
+          ],
+          "why": "Over-greasing the S-cam tubes pushes grease past the seal and onto the linings, the parts that do the braking."
+        },
+        {
+          "q": "The shop tells you a steering joint on a truck 'will not take grease'. What does that tell you?",
+          "options": [
+            "The joint is bad and is being condemned",
+            "The joint is full and is good for a year",
+            "The joint is new and has factory grease",
+            "The joint is the kind that needs only oil"
+          ],
+          "why": "A tie rod or drag link boot that will not take grease is a joint being condemned, so expect it to need replacing."
+        }
+      ]
+    },
+    {
+      "id": "oil-4",
+      "title": "Trouble: low oil pressure and oil that goes missing",
+      "simple": [
+        "When parts wear, the gaps between them grow. Oil escapes through them easily, and the **oil pressure** falls.",
+        "The moment of truth is a hot engine at idle. The oil is thin and the pump turns slowly, so worn gaps show first. Low pressure at hot idle is the engine whispering: my cushions are wearing out.",
+        "Low pressure all the time points somewhere else: the pump, a valve, or oil thinned by fuel.",
+        "An engine also uses a little oil. A quart in 1,500 to 2,500 miles is normal for many engines. If it is more, the shop first looks for leaks."
+      ],
+      "phone": {
+        "says": "My oil pressure drops real low when I sit at a light after a long pull. Once I get rolling it comes back up.",
+        "means": "Low pressure at hot idle but normal at speed is the classic early sign that the engine's bearings are wearing.",
+        "do": "Ask if it happens only at hot idle or all the time, and if a warning came on. Report it to the shop with those answers; they check with a real gauge, because the dash gauge can be wrong."
+      },
+      "deeper": [
+        "Low pressure at hot idle but normal at speed means bearings wearing; low pressure everywhere means pump, relief valve, a suction problem or fuel-thinned oil.",
+        "On a low-pressure complaint the shop does not trust the dash gauge: it screws a real mechanical gauge into the port.",
+        "Oil use is measured in quarts per mile, not guessed; then the shop checks leaks, the turbo, crankcase pressure, and last the oil analysis.",
+        "Rising crankcase pressure shows as oil pushed out of the dipstick tube, weeping seals and a puffing breather; a plugged separator fakes the same signs for a fraction of the cost.",
+        "In the lab report silicon means dirt getting in, copper and lead rising together mean bearings, potassium and sodium mean coolant, and fuel above 3 to 4% thins the oil film.",
+        "The trend across samples matters more than one number: iron that doubles between samples at the same interval is a warning."
+      ],
+      "img": "04-oil",
+      "model": { "part": "s_oil" },
+      "parts": ["s_oil", "engine", "turbo"],
+      "questions": [
+        {
+          "q": "A driver says the oil pressure is low at a red light after a long pull but normal on the highway. What is most likely going on?",
+          "options": [
+            "The engine bearings are wearing",
+            "The oil pan is too full of oil",
+            "The oil is too cold to flow well",
+            "The oil filter is brand new"
+          ],
+          "why": "Hot, thin oil and a slow pump show worn gaps first. Low pressure only at hot idle is the early whisper of bearing wear."
+        },
+        {
+          "q": "The oil pressure is low all the time, at idle and at speed. What does that point to?",
+          "options": [
+            "The pump, a valve, or oil thinned by fuel",
+            "Bearings that are only starting to wear",
+            "Black oil that is full of soot",
+            "A joint that will not take grease"
+          ],
+          "why": "Low pressure everywhere is not the bearing pattern. It points to the pump, the relief valve, a suction problem or fuel-thinned oil."
+        },
+        {
+          "q": "A driver says his truck 'drinks oil'. What do you ask first?",
+          "options": [
+            "How many quarts in how many miles, measured",
+            "What color the oil is on the dipstick",
+            "Which brand of oil he likes to buy",
+            "How fast he drives on the highway"
+          ],
+          "why": "The rate has to be measured, not guessed. A quart in 1,500 to 2,500 miles is normal for many engines."
+        },
+        {
+          "q": "The lab report shows a lot of silicon in the oil. What does that mean?",
+          "options": [
+            "Dirt is getting into the engine",
+            "Coolant is leaking into the oil",
+            "Fuel is thinning the oil film",
+            "The bearings are wearing through"
+          ],
+          "why": "Silicon is the mark of dirt. Coolant shows as potassium and sodium, and bearings show as copper and lead."
+        },
+        {
+          "q": "How does the shop confirm a low oil pressure complaint?",
+          "options": [
+            "With a real mechanical gauge screwed into the engine",
+            "By reading the dash gauge three times in a row",
+            "By looking at the color of the oil on the dipstick",
+            "By listening closely to the engine at full highway speed"
+          ],
+          "why": "The dash gauge can be wrong. A mechanical gauge in the oil port shows the true pressure."
+        }
+      ]
+    }
+  ]
+}

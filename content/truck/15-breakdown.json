@@ -1,0 +1,397 @@
+{
+  "id": "breakdown",
+  "title": "When it breaks: read the clues",
+  "blurb": "How to hear the early clues, which questions to ask a driver on the phone, and what a breakdown on the road really costs.",
+  "lessons": [
+    {
+      "id": "breakdown-1",
+      "title": "A truck whispers before it screams",
+      "simple": [
+        "A truck almost never breaks without warning. It whispers before it screams.",
+        "The whispers are **clues**: a strange noise, a little leak, a funny smell, weak power, extra smoke, a warning light.",
+        "Most expensive repairs happen because a small problem was ignored. A $20 leak becomes a $20,000 engine. A loose clamp becomes a destroyed **turbo**.",
+        "The earlier the clue is caught, the cheaper the repair. So when a driver mentions something small, it matters."
+      ],
+      "phone": {
+        "says": "I've been topping off the coolant every week, but there's no puddle under the truck.",
+        "means": "Coolant never simply disappears. It is going out the overflow, into the engine oil, into the cylinders or into the heater core. This is an early clue of a bigger problem.",
+        "do": "Ask how long he has been topping off and how much he adds. Report it to maintenance now, while it is still a clue and not a breakdown."
+      },
+      "deeper": [
+        "A dying turbo: whistling, no power, oil in the pipes, black smoke; it spins at over 130,000 RPM on a thin film of engine oil.",
+        "Worn injectors: hard starting, rough idle, white smoke, poor fuel mileage; dirty fuel and water wear them out.",
+        "Batteries that keep dying: usually something is stealing power, the alternator is not charging, or a rusty cable is blocking the current.",
+        "Air leaks: a hiss, slow air build and a compressor that is always pumping; a small leak today is a worn compressor tomorrow.",
+        "Brake wear: no clue the driver will feel; the pedal feels the same while the stopping distance grows, so pushrod travel is measured, not guessed.",
+        "Overheating: usually low coolant, a plugged radiator, a weak fan, a bad thermostat or a failed water pump, not a 'bad engine'."
+      ],
+      "img": "11-read-the-clues",
+      "model": { "part": "turbo" },
+      "parts": ["turbo", "rail", "batteries", "compressor"],
+      "questions": [
+        {
+          "q": "A driver hears a new whistling, the truck feels weak and there is black smoke. In the list of common failures, these are the clues of what?",
+          "options": [
+            "A dying turbo",
+            "Dying batteries",
+            "Worn brake shoes",
+            "An air leak"
+          ],
+          "why": "Whistling, no power, oil in the pipes and black smoke are the listed clues of a turbo in trouble. They are a reason to report it early, before the turbo is destroyed."
+        },
+        {
+          "q": "A driver adds coolant every week but never sees a puddle. How do you read that?",
+          "options": [
+            "The coolant is going somewhere; it is an early clue",
+            "It is normal: engines use up coolant like fuel",
+            "The gauge is wrong; no coolant is really being lost at all",
+            "Coolant dries up in summer; wait until the fall"
+          ],
+          "why": "Coolant never simply disappears. It leaves by the overflow, into the oil, into the cylinders or into the heater core, and each of those needs a mechanic."
+        },
+        {
+          "q": "Why are worn brakes so dangerous, according to the lesson?",
+          "options": [
+            "The driver feels nothing while the stopping distance grows",
+            "The pedal gets so hard that the driver cannot push it",
+            "The warning light comes on too early and is ignored",
+            "The brakes get much louder but the truck stops much faster"
+          ],
+          "why": "The pedal feels the same while the truck needs more and more road to stop. That is why brake stroke is measured in the shop and not left to feel."
+        },
+        {
+          "q": "A truck got new batteries last month and is dead again this morning. What does the lesson say?",
+          "options": [
+            "Something else is wrong: a power drain, the alternator or a cable",
+            "New batteries are often bad; the answer is to put in another new set",
+            "The driver forgot to plug in the DEF heater last night",
+            "The engine oil is too thin for the batteries to work"
+          ],
+          "why": "Usually the batteries are not the problem. Something steals power, the alternator does not charge, or a rusty cable blocks the current, so the system is tested first."
+        },
+        {
+          "q": "What does 'a $20 leak becomes a $20,000 engine' teach?",
+          "options": [
+            "Small problems that are ignored grow into expensive ones",
+            "Engine repairs always cost a thousand times the part",
+            "Leaks are cheap, so they can wait for the next planned service",
+            "New engines are cheaper than fixing a small leak"
+          ],
+          "why": "Most expensive repairs start as a small problem that somebody ignored. The earlier the clue is caught, the cheaper the repair."
+        }
+      ]
+    },
+    {
+      "id": "breakdown-2",
+      "title": "The six things an engine needs",
+      "simple": [
+        "When a truck runs badly, the wrong question is 'which part do we replace?' The right question is 'what does the engine need that it is not getting?'",
+        "An engine needs only six things: **air**, clean **fuel**, squeeze (called **compression**), correct timing, a free exhaust, and honest **sensors**.",
+        "Low power, hard starting, rough running, smoke: each time, one of the six is missing.",
+        "A good mechanic works like a detective. He finds the missing one with cheap tests first, and only then spends money."
+      ],
+      "phone": {
+        "says": "The shop here says it's the turbo and wants to put a new one on. They haven't really tested anything.",
+        "means": "The turbo is the most-blamed and least-guilty part on the truck. It sits in the middle of the air system, so a leak or a blocked filter near it looks like a bad turbo.",
+        "do": "Ask what was tested: fault codes, the air filter, a pressure test for leaks, the fuel filters. Pass the answers to your maintenance people before an expensive part is approved."
+      },
+      "deeper": [
+        "A fault code names the circuit or condition the computer detected, not the failed part.",
+        "An active derate feels exactly like a mechanical problem, so codes and freeze frames are checked first: 5 minutes, free.",
+        "The no-power checks go from cheap to expensive: codes, air filter, boost data, charge-air pressure test, fuel filters and pressure, cylinder balance, exhaust back-pressure.",
+        "Weak fuel supply has a classic pattern: fine at cruise, dies on hills.",
+        "A loaded DPF chokes the turbo quietly.",
+        "About ninety percent of 'bad turbos' were healthy victims of a $30 leak or a loaded filter."
+      ],
+      "img": "17-diagnostic-process",
+      "model": { "flow": "sensors" },
+      "parts": ["engine", "aircleaner", "fuelfilter", "dpf"],
+      "questions": [
+        {
+          "q": "Which six things does a diesel engine need?",
+          "options": [
+            "Air, fuel, compression, timing, a free exhaust, honest sensors",
+            "Oil, coolant, DEF, grease, clean filters, good belts",
+            "Power, torque, boost, speed, a heavy load, high heat",
+            "Codes, tools, manuals, time, new parts, enough money"
+          ],
+          "why": "Every running problem is one of these six missing. Asking which one is missing is better than guessing which part to replace."
+        },
+        {
+          "q": "A road shop wants to replace the turbo but has not tested anything. What do you ask?",
+          "options": [
+            "What was tested: codes, air filter, leaks, fuel filters?",
+            "How fast can the new turbo be shipped to the shop?",
+            "Can they also replace the injectors while they are at it?",
+            "Would a bigger turbo give the truck more power?"
+          ],
+          "why": "The cheap tests come first. Most 'bad turbos' were healthy and the real cause was a small leak or a loaded filter."
+        },
+        {
+          "q": "What does a fault code tell you?",
+          "options": [
+            "The circuit or condition the computer noticed, not the bad part",
+            "The exact part that has failed and has to be replaced right away",
+            "The number of miles left before the engine stops",
+            "The name of the shop that did the last repair"
+          ],
+          "why": "A code says what the computer detected and where. It does not prove which part failed, so replacing a part from the code alone is a guess."
+        },
+        {
+          "q": "A driver says the truck is fine on the flat highway but loses power on hills. Which classic pattern is that?",
+          "options": [
+            "Weak fuel supply, such as blocked fuel filters",
+            "Frozen DEF in the tank and in the lines",
+            "Worn brake shoes on both of the two drive axles",
+            "A battery that is not being charged"
+          ],
+          "why": "Fine at cruise and dying on hills is the classic sign that the engine is not getting enough fuel when it needs the most."
+        },
+        {
+          "q": "Why is the turbo blamed so often when it is healthy?",
+          "options": [
+            "It sits in the middle of the air system, so nearby problems look like a bad turbo",
+            "It is the cheapest part on the engine, so road shops always like to change it first",
+            "It has its own warning light, and that light comes on far too easily",
+            "It wears out every year and has to be replaced on a fixed schedule"
+          ],
+          "why": "Every problem before and after the turbo shows the turbo's symptoms. That is why leaks and filters are checked before anyone says 'turbo'."
+        }
+      ]
+    },
+    {
+      "id": "breakdown-3",
+      "title": "Asking the driver the right questions",
+      "simple": [
+        "Before anyone touches a tool, a good detective collects **evidence**. The office can collect a lot of it on the phone.",
+        "First: when does it happen? Only cold, only hot, only when pulling hard, or always? Each answer rules out half of the suspects.",
+        "Second: what changed just before it started? A repair, a fuel stop, a new driver, a new route, the weather.",
+        "A new problem right after a repair is not a coincidence until proven otherwise. And a fault that comes and goes is a **wiring** problem until proven otherwise."
+      ],
+      "phone": {
+        "says": "The dash lights up with a bunch of codes, then it all goes away. It comes and goes.",
+        "means": "A fault that comes and goes is usually a wire or a connection, not a computer. Solid parts fail solidly; connections fail when the road shakes them.",
+        "do": "Ask when it happens (cold, hot, pulling hard, always), what changed recently and whether the truck was just in a shop. Write the answers down and give them to maintenance in the driver's own words."
+      },
+      "deeper": [
+        "The three evidence questions are: when does it do it, what changed recently, and what does the freeze frame say.",
+        "The freeze frame is the computer's 'photo' of the moment of the fault: boost, temperatures, load and RPM.",
+        "A cold-only problem is never a heat-soaked sensor, and a loaded-only problem is never idle hardware.",
+        "Nine out of ten electrical failures are wires, not computers: a broken wire, a loose ground, green corrosion, a pinched harness.",
+        "'Suspect the last hand that touched it': after a repair, look for unplugged connectors, pinched harnesses and boots not seated.",
+        "A master changes one thing and then retests; change two things and nobody knows which one fixed the truck."
+      ],
+      "img": "17-diagnostic-process",
+      "model": { "flow": "elec" },
+      "parts": ["ecm", "pdm"],
+      "questions": [
+        {
+          "q": "A driver calls and says the truck 'has a problem'. Which question is one of the evidence questions?",
+          "options": [
+            "When does it happen: cold, hot, pulling hard or always?",
+            "How old is the truck and where was it bought?",
+            "Which part does he think should be replaced, and by whom?",
+            "How much did the last repair bill come to?"
+          ],
+          "why": "When it happens rules out half of the suspects at once. A cold-only problem and a loaded-only problem point to very different causes."
+        },
+        {
+          "q": "A truck left the shop yesterday. Today it has a new problem. What is suspected first?",
+          "options": [
+            "Yesterday's repair: something left unplugged or pinched",
+            "Bad fuel from the last truck stop the driver used",
+            "The driver, who must be doing something different this week",
+            "Old age: the truck is simply starting to wear out"
+          ],
+          "why": "A new problem right after a repair is not a coincidence until proven otherwise. So you always ask what changed just before it started."
+        },
+        {
+          "q": "A driver says warning lights and codes come and go. What is most likely behind it?",
+          "options": [
+            "A wiring or connection problem",
+            "A failed engine computer",
+            "A worn-out turbocharger",
+            "A blocked fuel filter"
+          ],
+          "why": "An intermittent fault is a wiring problem until proven otherwise. Nine out of ten electrical failures are wires and connections, not computers."
+        },
+        {
+          "q": "What is a freeze frame?",
+          "options": [
+            "The computer's record of the moment the fault happened",
+            "A photo the driver takes of the dashboard lights",
+            "A winter check of the frame rails for ice damage",
+            "The shop's full list of every repair done on the truck"
+          ],
+          "why": "The computer stores boost, temperatures, load and RPM at the exact moment of the fault. It is like a photo of the crime scene."
+        },
+        {
+          "q": "Why does a master mechanic change only one thing and then test again?",
+          "options": [
+            "So he knows which change fixed the problem",
+            "So the shop can bill each change on its own",
+            "So the driver gets more rest between tests",
+            "So the warranty covers every single part"
+          ],
+          "why": "If two things are changed at once and the truck is fixed, nobody learns which one worked, and the next time costs double."
+        }
+      ]
+    },
+    {
+      "id": "breakdown-4",
+      "title": "Dead parts tell a story",
+      "simple": [
+        "A broken part is like a crime scene. It cannot talk, but it leaves clues about who did it.",
+        "A **bearing** worn on one edge says something is crooked. Scratches say dirt got into the oil. A burnt black color says the oil stopped coming.",
+        "So a good shop reads the old part before throwing it away. The criminal is still on the truck, waiting to kill the new part too.",
+        "Replace the broken part without fixing what killed it, and you buy the same repair twice."
+      ],
+      "phone": {
+        "says": "They put a new one on two weeks ago and the same part just failed again.",
+        "means": "The shop replaced the part but not the thing that killed it. The real cause is still on the truck.",
+        "do": "Ask what failed, what the old part looked like and whether anyone found out why it failed. Tell maintenance it is a repeat failure, so they look for the cause and not only the part."
+      },
+      "deeper": [
+        "The three detective questions are: what failed, why did it fail, and how do we stop it from happening again.",
+        "On bearings, even gray is honest old age; shiny stripes with copper showing mean the oil got thin, usually from fuel leaking into it.",
+        "On brake drums, blue patches mean that brake was dragging; a web of tiny cracks is normal heat aging; deep cracks that catch a fingernail mean replace.",
+        "Shiny, glassy brake linings overheated once and stay slippery, so they are replaced even if they 'measure fine'.",
+        "Rust powder 'bleeding' from a U-joint cap means the joint is running dry and dying.",
+        "An oil filter cut open with a $40 tool shows sparkles if metal is wearing somewhere, and a magnet tells steel from other metals."
+      ],
+      "img": "11-read-the-clues",
+      "model": { "flow": "brake" },
+      "parts": ["bk_drum", "bk_shoes", "oilfilter", "driveshaft"],
+      "questions": [
+        {
+          "q": "The same part fails twice in two weeks. What is most likely going on?",
+          "options": [
+            "The cause that killed the first part was never fixed",
+            "The second part was simply a case of bad luck from the factory",
+            "The truck was loaded too light on the way back",
+            "Parts often fail twice before they settle in"
+          ],
+          "why": "Replace the part without fixing what killed it and you buy the same repair twice. The cause is still on the truck."
+        },
+        {
+          "q": "What does a bearing that is worn on one edge only say?",
+          "options": [
+            "Something is bent or crooked",
+            "Dirt got into the oil",
+            "The oil stopped coming",
+            "It is normal old age"
+          ],
+          "why": "Wear on one edge means the parts did not sit straight. Scratches would mean dirt, and burnt black would mean no oil."
+        },
+        {
+          "q": "The shop says the brake drum from your truck has blue patches. What does that mean?",
+          "options": [
+            "That brake was dragging and getting very hot",
+            "That brake was hardly used on the whole trip",
+            "The drum got wet and then dried in the sun",
+            "Water froze inside the drum during the winter"
+          ],
+          "why": "Blue patches are heat marks from a brake that was dragging. The drum is the witness; the reason for the dragging still has to be found."
+        },
+        {
+          "q": "The shop cut open the old oil filter and found sparkles in it. What does that mean?",
+          "options": [
+            "Metal is wearing off somewhere in the engine",
+            "The oil is new and still has all its additives",
+            "The filter was the wrong size for the engine",
+            "The fuel has started to gel in the cold"
+          ],
+          "why": "Sparkles in the filter are metal on the move. It is an early warning that something inside is wearing, found for free at an oil change."
+        },
+        {
+          "q": "What are the three detective questions after a failure?",
+          "options": [
+            "What failed, why, and how do we stop it happening again?",
+            "Who drove it, where was it, and how fast was he going that day?",
+            "What does it cost, who pays, and when is it due?",
+            "Which shop, which brand, and which warranty?"
+          ],
+          "why": "Naming the part is only the start. Finding why it failed and changing the practice is what keeps the same failure from coming back."
+        }
+      ]
+    },
+    {
+      "id": "breakdown-5",
+      "title": "What a breakdown really costs",
+      "simple": [
+        "A truck is a worker. It earns money when it drives and costs money when it does not.",
+        "A breakdown on the road charges you three times: the **repair**, the **tow**, and the load that did not arrive, with the driver sitting.",
+        "The repair costs the same in your own garage. The tow and the lost load are the price of not finding the problem early.",
+        "A stopped truck can cost several hundred to over a thousand dollars a day before the first part is paid for. That is why every small clue a driver reports is worth money."
+      ],
+      "phone": {
+        "says": "I'm on the shoulder, the truck is dead, and this load delivers in the morning.",
+        "means": "Three bills have started: the repair, the tow and the late load. Every day the truck stands adds lost income on top.",
+        "do": "Ask exactly where he is, what happened just before it died and what the dash shows. Tell maintenance and the customer right away, and start planning how the load gets delivered."
+      },
+      "deeper": [
+        "Downtime is lost revenue per day, plus a driver being paid or lost, plus any rental truck; for most highway fleets that is several hundred to over a thousand dollars a day.",
+        "The 50% rule: when one repair costs more than about half of the truck's market value, stop and compare repair against replace on paper.",
+        "Sunk cost: money already spent is gone, and the only question is which path costs less per mile from today.",
+        "A young truck has high payments and cheap repairs; an old truck has no payments but expensive repairs and surprise breakdowns; the middle years are the cheapest.",
+        "Two scores show if maintenance works: the share of problems found in the garage (aim for 8 of 10) and repairs that come back within 30 days (aim for zero).",
+        "An engine overhaul commonly costs $20,000 to $35,000, and a planned one beats an emergency one by one tow, one lost load and one month of unplanned downtime."
+      ],
+      "img": "12-fleet-economics",
+      "model": { "part": "engine" },
+      "parts": [],
+      "questions": [
+        {
+          "q": "A breakdown on the road charges you three times. For what?",
+          "options": [
+            "The repair, the tow and the load that did not arrive",
+            "The parts, the labor and the shop's test fee",
+            "The fuel, the road tolls and the driver's overtime pay",
+            "The repair, the taxes and the insurance"
+          ],
+          "why": "The repair is the same anywhere. The tow and the lost load, with the driver sitting, are what make a road breakdown so expensive."
+        },
+        {
+          "q": "Someone says: 'We already spent $8,000 on this truck, so we have to fix it again.' What does the lesson say?",
+          "options": [
+            "Spent money is gone; compare only the costs from today on",
+            "Correct: past repairs make the truck worth much more today",
+            "Correct: a repair path must always be finished",
+            "Wrong: a truck should never be repaired twice"
+          ],
+          "why": "Money already spent is gone. The only question that counts is which path costs less per mile from today forward."
+        },
+        {
+          "q": "A repair quote comes in at more than half of what the truck is worth. What is the sensible next step?",
+          "options": [
+            "Stop and compare repairing with replacing, on paper",
+            "Approve it quickly, before the price goes up",
+            "Refuse it: such trucks are always scrapped",
+            "Wait and see if the truck still runs well enough as it is"
+          ],
+          "why": "At that size you are no longer repairing the truck, you are buying it again. Sometimes that is still right, but it is decided on paper, not in a panic."
+        },
+        {
+          "q": "Which cost is the same on the road and in your own garage?",
+          "options": [
+            "The repair itself",
+            "The tow truck",
+            "The late load",
+            "The idle driver"
+          ],
+          "why": "The parts and the repair cost the same either way. The downtime, the tow and the late load are what the road adds."
+        },
+        {
+          "q": "A driver reports a small leak while the truck is still at the yard. Why is that report worth money?",
+          "options": [
+            "Fixing it now avoids the tow and the lost load later",
+            "Small leaks make the truck burn a little less fuel",
+            "The shop charges more for repairs that are found early",
+            "A leak found at the yard does not have to be fixed"
+          ],
+          "why": "Every problem found in the garage is a highway breakdown that never has to be paid for three times."
+        }
+      ]
+    }
+  ]
+}

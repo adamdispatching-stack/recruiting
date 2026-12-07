@@ -13,7 +13,7 @@ async function sessionUser(req) {
 }
 // A dispatcher works with the trucks and the active drivers: the recruiting screens are not theirs.
 const DISPATCH_OK = [/^\/api\/(cases|playbooks|orientation|places|hometime)(\/|$)/, /^\/api\/(me|logout|beat|track)(\/|$)/, /^\/api\/notices/, /^\/api\/trucks(\/|$)/, /^\/api\/truck-events\//, /^\/api\/docs(\/|$)/, /^\/api\/fleet\//,
-  /^\/api\/drivers\/\d+\/profile/, /^\/api\/team\/(\d+|me)(\/month)?$/, /^\/api\/tg\/(chats|alerts|me-code|status)(\/|$)/, /^\/api\/train(\/|$)/];
+  /^\/api\/drivers\/\d+\/profile/, /^\/api\/team\/(\d+|me)(\/month)?$/, /^\/api\/tg\/(chats|alerts|me-code|status)(\/|$)/, /^\/api\/train(\/|$)/, /^\/api\/truck(\/|$)/]; // (truck: Truck school, open to everyone)
 const DISPATCH_GET = [/^\/api\/companies(\/\d+)?$/, /^\/api\/active(\/\d+)?$/, /^\/api\/kb(\/search)?$/];
 // A recruiter works with leads, onboarding and the trucks (not the fleet's settings, removing a truck or deleting its
 // history). The other dispatching screens (active drivers, road cases, shops, the shift desk, the dispatchers'

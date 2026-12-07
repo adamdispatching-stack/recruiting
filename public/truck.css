@@ -1,0 +1,220 @@
+/* Truck school: the path of lessons, one lesson, the questions that come back. Made for a phone first. */
+.ts{max-width:860px;margin:0 auto;display:grid;gap:16px}
+.ts h1{margin:0 0 12px;font-size:26px;line-height:1.2}
+.ts-go{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border:0;border-radius:14px;background:var(--green);color:#fff;font:inherit;font-size:15.5px;font-weight:700;text-decoration:none;cursor:pointer;text-align:center}
+.ts-go:hover{filter:brightness(1.06)}
+.ts-go[disabled]{opacity:.45;cursor:default;filter:none}
+.ts-go.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #C5CEC9}
+.ts-hint{margin:0;color:var(--mut);font-size:13.5px;line-height:1.45}.ts-hint.center{text-align:center}
+.ts-note{display:block;padding:12px 16px;border-radius:12px;background:var(--yellow-t);color:var(--yellow-ink);font-weight:600;text-decoration:none}
+
+/* the path */
+.ts-hero{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;padding:22px;border-radius:20px;background:#0E1F1A;color:#fff}
+.ts-hero h2{margin:0 0 6px;font-size:22px;line-height:1.25}.ts-hero p{margin:0 0 14px;color:rgba(255,255,255,.78);font-size:14.5px;line-height:1.5}
+.ts-hero .ts-go{background:#F4B400;color:#201A00}
+.ts-score{display:grid;justify-items:center;gap:6px;font-size:12.5px;color:rgba(255,255,255,.75)}
+.ts-big{position:relative;width:92px;height:92px}.ts-big b{position:absolute;inset:0;display:grid;place-items:center;font-size:20px}
+.ts-ring{width:100%;height:100%}.ts-ring circle{fill:none;stroke-width:4}.ts-ring .t{stroke:rgba(255,255,255,.16)}.ts-ring .f{stroke:#F4B400;stroke-linecap:round}
+@keyframes tsPulse{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.07);opacity:.2}}
+@keyframes tsBob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,-5px)}}
+@keyframes tsIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ts-node.now::before,.ts-node em,.ts-pop{animation:none}}
+
+/* a lesson */
+.ts-lesson{max-width:680px}
+.ts-top{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+.ts-top span{grid-column:1/-1;color:var(--mut);font-size:12.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.ts-x{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);text-decoration:none;font-size:16px}
+.ts-bar{height:10px;border-radius:6px;background:rgba(14,31,26,.1);overflow:hidden}.ts-bar i{display:block;height:100%;border-radius:6px;background:var(--green);transition:width .25s ease}
+.ts-steps{display:flex;gap:6px;margin:0;padding:0;list-style:none;flex-wrap:wrap}
+.ts-steps li{padding:5px 11px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1px var(--line);color:var(--mut);font-size:12.5px;font-weight:700}
+.ts-steps li.on{background:var(--ink);box-shadow:none;color:#fff}.ts-steps li.was{color:var(--green-d);box-shadow:inset 0 0 0 1px var(--green)}
+.ts-card{padding:22px 20px;border:1px solid var(--line);border-radius:20px;background:#fff}
+.ts-read p{margin:0 0 14px;font-size:18px;line-height:1.6}.ts-read p:last-child{margin-bottom:0}.ts-read b{background:linear-gradient(transparent 62%,#FFE9A6 62%)}
+.ts-deep{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}.ts-deep summary{cursor:pointer;color:var(--green-d);font-weight:700;font-size:14.5px}
+.ts-deep ul{margin:10px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14.5px;line-height:1.5}
+.ts-phone{display:grid;gap:12px}.ts-phone>div{padding:14px 16px;border-radius:16px}.ts-phone small{display:block;margin-bottom:4px;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+.ts-phone p{margin:0;font-size:16.5px;line-height:1.5}
+.ts-says{background:#0E1F1A;color:#fff;border-bottom-left-radius:4px!important;max-width:92%}.ts-means{background:var(--page)}.ts-do{background:var(--green-t);color:var(--green-d)}.ts-do p{font-weight:600}
+.ts-seg{margin:0 0 10px}
+.ts-img{display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;cursor:zoom-in}.ts-img img{display:block;width:100%;height:auto}
+.ts-card>.ts-go.ghost{width:100%;margin-top:12px}
+.ts-h2{margin:22px 0 4px;font-size:16px}
+.ts-parts{display:grid;gap:12px;margin:12px 0 0;padding:0;list-style:none}.ts-parts b{display:block;margin-bottom:6px;font-size:14.5px}
+.ts-thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.ts-thumb{position:relative;width:84px;height:84px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--page);cursor:zoom-in}.ts-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ts-thumb.wait img{opacity:.55}.ts-thumb i{position:absolute;left:0;right:0;bottom:0;padding:2px;background:rgba(14,31,26,.75);color:#fff;font-size:10.5px;font-style:normal;font-weight:700;text-align:center}
+.ts-thumb.big{width:132px;height:132px;flex:none}
+.ts-add{min-width:84px;height:84px;padding:0 12px;border:1.5px dashed #9AA8A1;border-radius:12px;background:#fff;color:var(--green-d);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ts-count{margin:0 0 6px;color:var(--mut);font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.ts-q{margin:0 0 10px;font-size:15.5px;font-weight:700;line-height:1.4}.ts-q.big{font-size:20px;margin-bottom:16px}
+.ts-opts{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ts-opt{display:block;width:100%;padding:13px 15px;border:1.5px solid #C5CEC9;border-radius:14px;background:#fff;color:var(--ink);font:inherit;font-size:15.5px;font-weight:500;line-height:1.4;text-align:left;cursor:pointer}
+.ts-opt:hover{border-color:var(--ink)}.ts-opt.on{border-color:var(--green);background:#F3F8F5;box-shadow:inset 0 0 0 1px var(--green)}
+.ts-opt[disabled]{cursor:default}.ts-opt[disabled]:hover{border-color:#C5CEC9}.ts-opt.good{border-color:var(--green);background:var(--green-t);color:var(--green-d);font-weight:700}.ts-opt.bad{border-color:#C0392B;background:#FBE3E0;color:#9B2C1F}
+.ts-nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.ts-nav .ts-go{flex:1 1 160px}
+.ts-lesson>.ts-nav{margin-top:0}
+.ts-result{padding:18px;border-radius:16px;text-align:center}.ts-result.ok{background:var(--green-t);color:var(--green-d)}.ts-result.no{background:var(--yellow-t);color:var(--yellow-ink)}
+.ts-result h1{margin:4px 0 6px}.ts-result p{margin:0;font-size:15px;line-height:1.5}.ts-num{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.ts-marks{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none}
+.ts-marks li{padding:12px 14px;border-radius:14px;border:1px solid var(--line);border-left:4px solid var(--green)}.ts-marks li.no{border-left-color:#C0392B}
+.ts-marks p{margin:0 0 4px;font-size:14.5px;line-height:1.45}.ts-yours{color:#9B2C1F;text-decoration:line-through}.ts-right{color:var(--green-d);font-weight:700}.ts-marks .ts-why{color:var(--mut);margin:0}
+
+/* the questions that come back */
+.ts-rev{padding:18px;border:1px solid var(--line);border-radius:18px;background:#fff;display:grid;gap:14px}
+.ts-revh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.ts-revh h2{margin:0;font-size:18px}.ts-revh span{color:var(--mut);font-size:13px;font-weight:600}
+.ts-rev.done .ts-revh span{color:var(--green-d);font-weight:800}
+.ts-revq small{display:block;margin-bottom:3px;color:var(--mut);font-size:12px;font-weight:700}
+.ts-revq .ts-why{margin:10px 0 0;font-size:14px;line-height:1.45}.ts-why.ok b{color:var(--green-d)}.ts-why.no b{color:#9B2C1F}
+.ts-rev>.ts-go{justify-self:start;min-width:160px}
+
+/* the 3D truck over the page, and a picture large */
+.ts-over{position:fixed;inset:0;z-index:300;display:grid;grid-template-rows:auto 1fr;background:#0B1512}
+.ts-overh{display:flex;align-items:center;gap:12px;padding:10px 14px;color:#fff}.ts-overh span{flex:1;color:rgba(255,255,255,.65);font-size:13px}
+.ts-overh .btn{background:#F5B301;border:0;color:#12201A;font-weight:700;min-height:40px;padding:0 18px}
+.ts-pan{overflow:auto;-webkit-overflow-scrolling:touch;display:grid;place-items:start center;padding:0 10px 16px}.ts-pan img{display:block;width:100%;max-width:1600px;height:auto;border-radius:10px}
+@media (max-width:700px){.ts-pan{place-items:start}.ts-pan img{width:260%;max-width:none}}
+.ts-over iframe{width:100%;height:100%;border:0;background:#0B1512}
+.ts-noscroll{overflow:hidden}
+.ts-zoom img{display:block;max-width:100%;max-height:74vh;margin:0 auto 12px;border-radius:10px}
+.ts-wait{display:grid;gap:12px;margin:0;padding:0;list-style:none}.ts-wait li{display:flex;gap:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.ts-wait small{display:block;color:var(--mut);margin:2px 0 8px}.ts-wait p{margin:0 0 8px;font-size:14px}
+
+/* who is where, on the admin's Training page */
+.ts-team .bar{display:inline-block;width:90px;height:8px;border-radius:5px;background:rgba(14,31,26,.1);overflow:hidden;vertical-align:middle;margin-right:8px}.ts-team .bar i{display:block;height:100%;background:var(--green)}
+
+@media (max-width:640px){
+  .ts-hero{grid-template-columns:1fr;padding:18px}.ts-score{grid-template-columns:auto 1fr;justify-items:start;align-items:center}.ts-big{width:64px;height:64px}.ts-big b{font-size:15px}
+  .ts-card{padding:18px 16px}.ts-read p{font-size:17px}.ts-overh span{display:none}
+  .ts-wait li{flex-direction:column}
+}
+@media (prefers-reduced-motion:reduce){.ts-bar i{transition:none}}
+
+/* movement (only for people who have not asked their device for less of it) */
+.ts-result{position:relative}
+.ts-conf{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none}
+.ts-conf i{position:absolute;top:-14px;width:8px;height:13px;border-radius:2px;animation:tsFall var(--t) var(--d) cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes tsFall{to{transform:translate(var(--x),280px) rotate(var(--r));opacity:0}}
+@keyframes tsUp{from{opacity:0;transform:translateY(14px)}}
+@keyframes tsPopIn{from{opacity:0;transform:scale(.4)}60%{opacity:1}}
+@keyframes tsRing{from{stroke-dasharray:0 97.4}}
+@keyframes tsDraw{from{stroke-dashoffset:1}}
+@keyframes tsFwd{from{opacity:0;transform:translateX(28px)}}
+@keyframes tsBack{from{opacity:0;transform:translateX(-28px)}}
+@keyframes tsBubble{from{opacity:0;transform:translateY(10px) scale(.94)}}
+@keyframes tsPick{0%{transform:scale(1)}45%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes tsShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes tsShine{from{background-position:-160% 0}to{background-position:260% 0}}
+@media (prefers-reduced-motion:no-preference){
+  .ts-go,.ts-opt{transition:transform .1s ease,filter .15s ease,background-color .15s ease,box-shadow .15s ease}
+  .ts-go:not([disabled]):active{transform:translateY(2px) scale(.99)}.ts-opt:not([disabled]):active{transform:scale(.985)}
+  .ts-node:hover{transform:translateY(-2px)}.ts-node:active{transform:translateY(5px)}
+  .fx-enter .ts-hero{animation:tsUp .45s ease-out backwards}
+  .fx-enter .ts-ring .f{animation:tsRing 1.1s .3s ease-out backwards}
+  .fx-enter .ts-rev,.fx-enter .ts-note{animation:tsUp .45s .1s ease-out backwards}
+  .fx-enter .ts-uh{animation:tsUp .45s .15s ease-out backwards}
+  .fx-enter .ts-node{animation:tsPopIn .45s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(.25s + var(--i)*.08s)}
+  .fx-enter .ts-path>svg path.f{stroke-dasharray:1;animation:tsDraw .55s ease-out backwards;animation-delay:calc(.45s + var(--i)*.08s)}
+  .ts-unit.full .ts-uh{background-image:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);background-size:60% 100%;background-repeat:no-repeat;animation:tsShine 3.2s 1s ease-in-out infinite}
+  .fx-fwd .ts-card{animation:tsFwd .28s ease-out}.fx-back .ts-card{animation:tsBack .28s ease-out}
+  .fx-fwd .ts-steps li.on,.fx-back .ts-steps li.on{animation:tsPick .32s ease-out}
+  .fx-fwd .ts-phone>div{animation:tsBubble .38s ease-out backwards}.fx-fwd .ts-phone>div:nth-child(2){animation-delay:.4s}.fx-fwd .ts-phone>div:nth-child(3){animation-delay:.8s}
+  .fx-fwd .ts-opts li,.fx-back .ts-opts li{animation:tsUp .3s ease-out backwards}
+  .ts-opts li:nth-child(1){animation-delay:.08s}.ts-opts li:nth-child(2){animation-delay:.14s}.ts-opts li:nth-child(3){animation-delay:.2s}.ts-opts li:nth-child(4){animation-delay:.26s}
+  .ts-opt.just{animation:tsPick .28s cubic-bezier(.3,1.6,.5,1)}
+  .fx-fwd .ts-img img{animation:tsUp .4s .1s ease-out backwards}
+  .fx-result .ts-result{animation:tsPopIn .5s cubic-bezier(.3,1.5,.5,1) backwards}
+  .fx-result .ts-result.no .ts-num{display:inline-block;animation:tsShake .5s .35s}
+  .fx-result .ts-marks li{animation:tsUp .35s ease-out backwards}
+  .fx-result .ts-marks li:nth-child(1){animation-delay:.5s}.fx-result .ts-marks li:nth-child(2){animation-delay:.62s}.fx-result .ts-marks li:nth-child(3){animation-delay:.74s}.fx-result .ts-marks li:nth-child(4){animation-delay:.86s}.fx-result .ts-marks li:nth-child(5){animation-delay:.98s}
+  .fx-result .ts-nav{animation:tsUp .35s 1.15s ease-out backwards}
+  .fx-rev .ts-opt.good{animation:tsPick .4s cubic-bezier(.3,1.6,.5,1)}.fx-rev .ts-opt.bad{animation:tsShake .45s}
+  .fx-rev .ts-why{animation:tsUp .32s .2s ease-out backwards}
+  .ts-over{animation:tsUp .22s ease-out}
+}
+
+@media (prefers-reduced-motion:no-preference){.fx-result .ts-cup.big{animation:tsPopIn .6s .15s cubic-bezier(.3,1.6,.5,1) backwards}.fx-enter .ts-un img{animation:tsPopIn .5s .3s cubic-bezier(.3,1.5,.5,1) backwards}}
+@media (max-width:640px){.ts-un{width:58px;height:58px;border-radius:16px}.ts-un img{width:48px;height:48px}}
+
+/* pictures */
+.ts-ic{display:inline-block;vertical-align:middle;margin:-4px 8px -2px 0}
+.ts-heroc{border-radius:20px;overflow:hidden;background:#0E1F1A}.ts-heroc .ts-hero{border-radius:0}
+.ts-scene{position:relative;height:300px}.ts-scene>img:first-child{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.ts-dog{position:absolute;right:22px;bottom:-26px;width:104px;height:104px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}
+.ts-hero{position:relative}
+.ts-score span .ts-ic{margin:-3px 5px 0 0}
+.ts-revh h2 .ts-ic{margin-right:8px}
+.ts-note{display:flex;align-items:center}
+.ts-h{display:flex;align-items:center;gap:10px}.ts-h img{flex:none}
+.ts-steps li{display:inline-flex;align-items:center;gap:6px}.ts-steps li img{width:20px;height:20px;margin:-2px 0 -2px -3px}
+.ts-count{display:flex;align-items:center}
+.ts-go .ts-ic{margin:-6px 8px -6px 0}
+.ts-add{display:grid;justify-items:center;align-content:center;gap:4px}.ts-add img{width:38px;height:38px}
+.ts-pop{padding-right:16px}.ts-medal{position:absolute;right:12px;top:10px;width:46px;height:46px}
+.ts-pop.done b,.ts-pop.done small{padding-right:52px}
+.ts-cup.big{width:112px;height:112px}
+@media (max-width:640px){.ts-scene{height:150px}.ts-dog{right:14px;bottom:-22px;width:88px;height:88px}}
+@media (prefers-reduced-motion:no-preference){
+  .fx-enter .ts-heroc{animation:tsUp .45s ease-out backwards}.fx-enter .ts-heroc .ts-hero{animation:none}
+  .fx-enter .ts-dog{animation:tsPopIn .55s .45s cubic-bezier(.3,1.6,.5,1) backwards}
+  @keyframes tsWave{0%,100%{transform:rotate(0)}50%{transform:rotate(-5deg) translateY(-3px)}}
+  .ts-dog{transform-origin:50% 90%;animation:tsWave 2.6s 1.2s ease-in-out infinite}
+  .fx-enter .ts-dog{animation:tsPopIn .55s .45s cubic-bezier(.3,1.6,.5,1) backwards,tsWave 2.6s 1.2s ease-in-out infinite}
+  .ts-result .ts-cup.big{animation:tsBob2 2.2s ease-in-out infinite}
+  .fx-result .ts-cup.big{animation:tsPopIn .6s .15s cubic-bezier(.3,1.6,.5,1) backwards,tsBob2 2.2s .8s ease-in-out infinite}
+  @keyframes tsBob2{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+}
+/* the path page: a quiet pattern of small truck parts behind everything */
+main.ts-bg{background-image:url(/truck/icons/pattern.webp);background-size:440px 440px;background-position:50% 0}
+@media (max-width:640px){main.ts-bg{background-size:340px 340px}}
+
+/* the path: a summary, then the units. One unit is open and shows its lessons on a line; the rest are closed cards. */
+.tu-sum{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.tu-sum .ts-big{width:56px;height:56px}.tu-sum .ts-big b{font-size:13.5px}
+.tu-sum .ts-ring .t{stroke:var(--hair)}.tu-sum .ts-ring .f{stroke:var(--green)}
+.tu-sum>div:nth-child(2) b{display:block;font-size:16px;line-height:1.3}.tu-sum>div:nth-child(2) span{display:block;margin-top:2px;color:var(--mut);font-size:13px;line-height:1.4}
+.tu-sum .ts-go{min-height:44px;padding:10px 18px}
+.tu-units{display:grid;gap:12px}
+.tu-unit.on{padding:8px 2px 14px}
+.tu-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center}
+.tu-head small,.tu-shut small{display:block;color:var(--green);font-size:13px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+.tu-head h2{margin:6px 0 8px;font-size:30px;line-height:1.12;letter-spacing:-.01em}
+.tu-head p{margin:0;color:#3D4A50;font-size:16px;line-height:1.45}
+.tu-head img{display:block;width:104px;height:104px}
+.tu-bar{height:12px;margin-top:20px;border:1px solid #BFCAC4;border-radius:8px;background:#fff;overflow:hidden}.tu-bar i{display:block;height:100%;border-radius:8px;background:var(--green)}
+.tu-count{margin:10px 0 0;color:#3D4A50;font-size:15px}
+.tu-line{position:relative;display:grid;gap:6px;margin:22px 0 0;padding:0;list-style:none}
+.tu-line::before{content:"";position:absolute;left:21px;top:30px;bottom:30px;width:2px;background:#C9D2CD}
+.tu-line li{position:relative}
+.tu-line li>a,.tu-line li.locked{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:center;padding:14px 14px 14px 0;color:var(--ink);text-decoration:none;opacity:1}
+.tu-dot{position:relative;display:grid;place-items:center;width:44px;height:44px;border:2px solid #9AA8A1;border-radius:50%;background:var(--page);color:#5B686F}
+.tu-dot svg{width:19px;height:19px}
+.tu-line li.done .tu-dot{border-color:var(--green);background:var(--green-t);color:var(--green-d)}
+.tu-line li.now .tu-dot{border-color:var(--green);background:var(--green);color:#fff}
+.tu-line li.open:not(.now) .tu-dot{border-color:var(--green);background:#fff;color:var(--green)}
+.tu-text small{display:block;color:#4A575D;font-size:14.5px;letter-spacing:.02em}
+.tu-text b{display:block;margin-top:2px;font-size:19px;line-height:1.25}
+.tu-text i{display:block;margin-top:3px;color:var(--green-d);font-size:13.5px;font-style:normal;font-weight:600}
+.tu-line li.locked .tu-text b{color:#2B363B}
+.tu-line li.now>a{gap:0;padding:0}
+.tu-line li.now .tu-text{margin-left:16px;padding:16px 18px;border:1.5px solid #9CC2AD;border-radius:16px;background:var(--green-t);transition:box-shadow .15s ease,transform .1s ease}
+.tu-line li.now>a:hover .tu-text{box-shadow:0 6px 16px -10px rgba(10,104,71,.6)}.tu-line li.now>a:active .tu-text{transform:scale(.99)}
+.tu-start{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--green);font-size:16px;font-weight:800}
+.tu-line li.done>a:hover b,.tu-line li.open:not(.now)>a:hover b{text-decoration:underline}
+.tu-shut{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;width:100%;padding:18px 18px 18px 20px;border:1.5px solid #BFCAC4;border-radius:16px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
+.tu-shut:hover{background:#fff;border-color:var(--green)}
+.tu-shut b{display:block;margin-top:4px;font-size:19px;line-height:1.25}
+.tu-shut em{color:var(--mut);font-size:13.5px;font-style:normal;font-weight:700}
+.tu-unit.full .tu-shut em{color:var(--green-d)}
+.tu-shut svg{color:#2B363B}
+@media (max-width:640px){.tu-sum{grid-template-columns:auto 1fr}.tu-sum .ts-go{grid-column:1/-1}.tu-head h2{font-size:26px}.tu-head img{width:88px;height:88px}.tu-text b{font-size:18px}}
+@keyframes tuGrow{from{width:0}}
+@media (prefers-reduced-motion:no-preference){
+  .fx-enter .tu-sum{animation:tsUp .4s ease-out backwards}
+  .fx-enter .tu-unit{animation:tsUp .4s .1s ease-out backwards}
+  .fx-enter .tu-bar i,.fx-unit .tu-bar i{animation:tuGrow .7s .3s ease-out backwards}
+  .fx-enter .tu-line li,.fx-unit .tu-line li{animation:tsUp .35s ease-out backwards;animation-delay:calc(.2s + var(--i)*.07s)}
+  .fx-unit .tu-unit.on .tu-head{animation:tsUp .3s ease-out backwards}
+  .fx-enter .tu-head img,.fx-unit .tu-head img{animation:tsPopIn .5s .2s cubic-bezier(.3,1.5,.5,1) backwards}
+  .tu-start svg{transition:transform .15s ease}.tu-line li.now>a:hover .tu-start svg{transform:translateX(4px)}
+}

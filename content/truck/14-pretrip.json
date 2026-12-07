@@ -1,0 +1,395 @@
+{
+  "id": "pretrip",
+  "title": "Pre-trip, maintenance and DOT",
+  "blurb": "Why trucks get planned checkups, what the driver's daily report is for, and what hours of service, roadside inspections and CSA scores mean for a load.",
+  "lessons": [
+    {
+      "id": "pretrip-1",
+      "title": "The dentist plan for trucks",
+      "simple": [
+        "**Preventive maintenance**, or **PM**, is the dentist plan for trucks. Small checkups often, medium checkups sometimes, and one big checkup every year.",
+        "Why? A small cavity is cheap. A root canal is not. Every problem found in the garage is a breakdown that never happens on the highway.",
+        "A breakdown costs much more than the same repair in the shop. There is the tow, the late load, and the driver sitting and waiting.",
+        "A healthy fleet finds at least 8 of every 10 problems in the shop, not on the road."
+      ],
+      "phone": {
+        "says": "They want the truck in the shop for PM tomorrow. Can't it wait? I've got a good load.",
+        "means": "The truck is due for its planned checkup. Skipping it saves a day now, but a problem the shop would have found can become a breakdown on the road.",
+        "do": "Ask maintenance when the PM is due and how long the truck will be in the shop. Then plan the load around the shop visit and tell the driver the plan."
+      },
+      "deeper": [
+        "Every dollar of scheduled work replaces 3 to 10 dollars of breakdown cost, once the tow, the late load and the waiting driver are counted.",
+        "A healthy program finds 80% or more of its repairs in the bay instead of on the road.",
+        "The usual intervals are starting points for highway trucks; severe duty (city work, heavy haul, a lot of idling) shortens them by a third or more.",
+        "Oil analysis and inspection findings are used to tune the intervals: the schedule serves the fleet, not the other way around.",
+        "The PM sheet is a finding tool, not a checkbox tool."
+      ],
+      "img": "13-pretrip-checklist",
+      "model": { "flow": "grease" },
+      "parts": ["zk_kp", "zk_5w", "zk_dl"],
+      "questions": [
+        {
+          "q": "What does one dollar of scheduled maintenance typically replace?",
+          "options": [
+            "3 to 10 dollars of breakdown cost",
+            "About 50 cents after all shop costs",
+            "Nothing that can be measured",
+            "1 dollar, so it breaks even"
+          ],
+          "why": "A road breakdown adds the tow, the late load and the waiting driver to the repair. That is why each PM dollar replaces 3 to 10 dollars of breakdown."
+        },
+        {
+          "q": "Why is PM called the dentist plan?",
+          "options": [
+            "A small problem found early is cheap; found late it is not",
+            "A truck needs its filters cleaned twice every single day",
+            "The government pays for one full checkup of each truck a year",
+            "A shop visit always takes one full week, like a root canal"
+          ],
+          "why": "A cavity filled today is a root canal that never happens. In the same way, a problem found in the garage is a breakdown that never happens on the highway."
+        },
+        {
+          "q": "A driver wants to skip tomorrow's PM because he has a good load. What risk does the lesson describe?",
+          "options": [
+            "A problem the shop would have found becomes a road breakdown",
+            "The truck loses its license plates on that very same day",
+            "The driver's medical card stops being valid at midnight",
+            "The fuel in the tanks goes bad before the load can be delivered"
+          ],
+          "why": "PM exists to find problems in the garage. A problem that is not found there can show up on the highway, with a tow and a late load on top."
+        },
+        {
+          "q": "Besides the repair itself, what does a breakdown on the road cost?",
+          "options": [
+            "The tow, the late load and the driver sitting",
+            "The fuel, the tolls and the truck wash",
+            "The oil, the grease and the new filters",
+            "The plates, the permits and the scale house fee"
+          ],
+          "why": "The repair costs about the same anywhere. The tow, the late load and the waiting driver are the extra price of a breakdown on the road."
+        },
+        {
+          "q": "A fleet finds only 4 of every 10 problems in the shop; the other 6 show up on the road. How do you read that?",
+          "options": [
+            "It is far below a healthy program, which finds 8 of 10 or more",
+            "It is a good result, because most problems only show on the road",
+            "It is the best result possible, since shops cannot find problems",
+            "It means the fleet does too many checkups and should do fewer"
+          ],
+          "why": "A healthy maintenance program finds 80% or more of its repairs in the bay. Finding less than half there means many breakdowns that could have been avoided."
+        }
+      ]
+    },
+    {
+      "id": "pretrip-2",
+      "title": "A, B, C and D services",
+      "simple": [
+        "PM comes in four sizes. Each bigger one includes the smaller ones.",
+        "The **A-service** is the quick checkup: grease the joints, look at everything, check air, tires, brakes and lights. The **B-service** adds fresh oil and filters, and an oil sample is sent for a test.",
+        "The **C-service** is the full exam once a year. It includes the inspection that the government requires every year.",
+        "The **D-service** is the big planned jobs. They are done in slow weeks, so the truck never picks its own time to stop."
+      ],
+      "phone": {
+        "says": "The shop says my truck is in for a B-service and they are pulling an oil sample.",
+        "means": "It is the medium checkup: everything in the quick check plus new oil and filters. The oil sample is like a blood test for the engine.",
+        "do": "Ask the shop how long the truck will be down and whether they found anything. Plan the next load for after the shop gives the truck back."
+      },
+      "deeper": [
+        "PM-A is done every 10,000 to 15,000 miles or monthly, takes 1.5 to 2.5 shop hours and finds 80% of developing failures.",
+        "PM-B is done every 25,000 to 50,000 miles: oil and filter with an oil sample every time, fuel filters, coolant test, batteries load-tested, brake linings measured, fault codes read even with no lamp on.",
+        "PM-C is yearly or at about 100,000 to 120,000 miles: the FMCSA annual inspection, the air dryer cartridge, wheel-end and fifth-wheel checks.",
+        "PM-D covers by-mileage jobs such as the valve adjustment, DPF cleaning and coolant change, grouped into planned downtime.",
+        "The oil sample costs about $30, and its value is the trend from sample to sample, where an engine shows trouble early."
+      ],
+      "img": "13-pretrip-checklist",
+      "model": { "flow": "oil" },
+      "parts": ["oilfilter", "fuelfilter", "airdryer"],
+      "questions": [
+        {
+          "q": "The shop says a truck will be in for about two hours for greasing and a look at air, tires, brakes and lights. Which service is that?",
+          "options": [
+            "The A-service",
+            "The B-service",
+            "The C-service",
+            "The D-service"
+          ],
+          "why": "The A-service is the quick checkup: grease, look, check. It takes 1.5 to 2.5 shop hours and still finds most developing problems."
+        },
+        {
+          "q": "What does the B-service add to the A-service?",
+          "options": [
+            "Fresh oil and filters, with an oil sample",
+            "The yearly government inspection and its form",
+            "A full engine rebuild with new parts",
+            "New tires and a new set of batteries"
+          ],
+          "why": "The B-service is everything in the A-service plus an oil and filter change, and an oil sample is taken every time."
+        },
+        {
+          "q": "Maintenance tells you a truck is due for its C-service. What does that include?",
+          "options": [
+            "The inspection the government requires every year",
+            "Only greasing the joints and a quick look around",
+            "Only an oil change and a new engine oil filter",
+            "A new engine, put in during a slow week of the year"
+          ],
+          "why": "The C-service is the yearly full exam. It includes the FMCSA annual inspection, so it cannot simply be skipped."
+        },
+        {
+          "q": "Why are D-service jobs put into slow weeks?",
+          "options": [
+            "So big jobs happen at a planned time, not as a breakdown",
+            "So the driver can do the work himself on his days off",
+            "So the government inspector has enough time to watch it all",
+            "So the oil sample has time to come back from the test"
+          ],
+          "why": "The big jobs can be seen coming from far away. Planning them for slow weeks means the truck never picks its own time to stop."
+        },
+        {
+          "q": "An oil sample is taken at every B-service. What makes it useful?",
+          "options": [
+            "The trend from sample to sample shows trouble early",
+            "One sample gives the exact day the engine will fail",
+            "It proves to the government that the oil was changed",
+            "It shows how many miles the driver drove that month"
+          ],
+          "why": "One sample is a snapshot. The trend across many samples is where an engine shows a growing problem early, like a blood test repeated over time."
+        }
+      ]
+    },
+    {
+      "id": "pretrip-3",
+      "title": "The driver's daily report and the annual inspection",
+      "simple": [
+        "Every day the driver writes down what is wrong with the truck. That defect report is called the **DVIR**.",
+        "It is a free early-warning system. The driver rides in the truck every day and feels when something is not right.",
+        "It only works if the reports get fixed fast. When drivers see repairs happen, they keep telling you early. When nothing happens, they stop.",
+        "Once a year every truck must also pass the federal **annual inspection**. Each item is marked OK, needs repair, or does not apply. The truck passes only when every 'needs repair' is fixed."
+      ],
+      "phone": {
+        "says": "I wrote up that marker light three days ago and nobody fixed it. Why do I even bother?",
+        "means": "A reported defect was not repaired. Drivers who see no result stop reporting, and the free warning system is lost. One dead marker light is also a classic reason to fail an inspection.",
+        "do": "Thank him, write down exactly what he reported and when, and pass it to maintenance today. Tell him what you hear back."
+      },
+      "deeper": [
+        "DVIR is the driver's daily defect report: the driver reports, the shop fixes, and the signed record proves it.",
+        "That record satisfies FMCSA, protects the CSA score and builds the maintenance history that wins warranty claims and resale value.",
+        "The annual inspection follows 49 CFR Part 396, Appendix A, and must be done by a qualified inspector.",
+        "Every signed annual report is kept in the truck's file as legal proof.",
+        "Trucks often fail on cheap things: a cracked windshield in the wiper sweep, one dead marker light, a missing wheel fastener, a bent rear impact guard.",
+        "The pre-trip poster has four zones, a 'Big 7' that is never skipped, and red flags that mean stop and fix."
+      ],
+      "img": "13-pretrip-checklist",
+      "model": { "part": "lights" },
+      "parts": ["lights", "hubs", "wipers", "steertires"],
+      "questions": [
+        {
+          "q": "What is the DVIR?",
+          "options": [
+            "The driver's daily report of defects on the truck",
+            "The device that records the driver's hours",
+            "The yearly form that the inspector fills in",
+            "The safety score that the government gives a carrier"
+          ],
+          "why": "The DVIR is the driver's daily defect report. The driver reports, the shop fixes, and the signed record proves the work was done."
+        },
+        {
+          "q": "A driver says his defect reports never get fixed. What is the danger?",
+          "options": [
+            "Drivers stop reporting, and small problems get missed",
+            "Drivers report too much, and the shop runs out of forms",
+            "The oil sample results for his truck become wrong",
+            "The annual inspection is moved to a later date"
+          ],
+          "why": "Drivers keep reporting early only when they see reports get fixed. If nothing happens they stop, and the cheapest warning system a fleet has is gone."
+        },
+        {
+          "q": "When does a truck pass the annual inspection?",
+          "options": [
+            "When every item marked 'needs repair' has been fixed",
+            "When more than half of the items are marked OK",
+            "When the driver signs that the truck feels fine",
+            "When the truck has had an oil change in that same month"
+          ],
+          "why": "The inspector marks each item OK, needs repair, or does not apply. The truck passes only when every 'needs repair' item is fixed."
+        },
+        {
+          "q": "A truck's annual inspection is due next week. What kind of thing often fails a truck?",
+          "options": [
+            "Cheap things, like one dead marker light",
+            "Only big things, like a worn-out engine",
+            "Only paperwork, like a lost fuel receipt",
+            "Nothing, if the truck was greased on time"
+          ],
+          "why": "Trucks fail on the cheap stuff: a dead marker light, a cracked windshield, a missing wheel fastener. Walking the truck a week before catches these."
+        },
+        {
+          "q": "Why is the driver's report called a free early-warning system?",
+          "options": [
+            "The driver is in the truck every day and feels changes early",
+            "The report is sent to the government without any cost for postage",
+            "The truck's computer writes the report all by itself",
+            "The shop is paid by the insurance for every report"
+          ],
+          "why": "A driver rides in the truck every day and notices when something feels wrong. If reports get fixed fast, drivers keep sharing those early clues."
+        }
+      ]
+    },
+    {
+      "id": "pretrip-4",
+      "title": "Hours of service: the driver's clock",
+      "simple": [
+        "The government checks two things: is the truck safe, and is the driver safe. A tired driver is not safe, so the law limits working hours. These rules are called **Hours of Service**.",
+        "After 10 hours off, a driver may drive up to 11 hours. And once he starts his day, a 14-hour clock runs. When it ends he cannot drive, even if he took breaks.",
+        "The **ELD** is a device plugged into the truck. It records driving time by itself, so the hours are hard to fake.",
+        "A driver who knows his clock plans the load around it."
+      ],
+      "phone": {
+        "says": "I've got 40 minutes left on my 14 and the receiver is 30 miles out, with traffic.",
+        "means": "His legal 14-hour window is almost over. If it runs out before he arrives, he has to stop, even that close to the delivery.",
+        "do": "Ask exactly how much driving time and how much of the 14-hour window he has left. If it will not fit, tell the customer early and plan the delivery for when he has legal hours again."
+      },
+      "deeper": [
+        "11-hour rule: after 10 hours off, a driver may drive up to 11 hours.",
+        "14-hour window: 14 hours in a row from the start of the day, and breaks do not stop this clock.",
+        "30-minute break: a break is required before driving past 8 hours of total driving.",
+        "60/70-hour limit: total on-duty time in 7 or 8 days is capped, and a 34-hour reset restarts it.",
+        "The ELD (Electronic Logging Device) plugs into the truck's datalink and records driving time automatically.",
+        "On the driver side an inspection looks at hours, logs, and a current license and medical card."
+      ],
+      "img": "13-pretrip-checklist",
+      "model": null,
+      "parts": [],
+      "questions": [
+        {
+          "q": "After 10 hours off, how long may a driver drive at most?",
+          "options": [
+            "11 hours",
+            "14 hours",
+            "8 hours",
+            "10 hours"
+          ],
+          "why": "The 11-hour rule: after 10 hours off, up to 11 hours of driving. The 14 hours are the window in which that driving has to happen."
+        },
+        {
+          "q": "A driver starts his day at 6 a.m. and takes a two-hour lunch. When does his 14-hour window end?",
+          "options": [
+            "At 8 p.m.: breaks do not stop the clock",
+            "At 10 p.m.: the lunch break is added on top",
+            "At 5 p.m.: only 11 hours are allowed",
+            "At midnight: lunch restarts the clock"
+          ],
+          "why": "The 14-hour window runs without stopping from the moment the day starts. Breaks do not pause it, so 6 a.m. plus 14 hours is 8 p.m."
+        },
+        {
+          "q": "What does the ELD record?",
+          "options": [
+            "The driver's driving time, automatically",
+            "The truck's tire pressure, every hour",
+            "The weight of the load, at each stop",
+            "The engine oil level, once every working day"
+          ],
+          "why": "The ELD plugs into the truck and logs driving time by itself. That makes the hours limits hard to fake, which is the point."
+        },
+        {
+          "q": "A driver has used up his 60 or 70 hours for the week. What restarts that limit?",
+          "options": [
+            "A 34-hour reset",
+            "A 30-minute break",
+            "A 10-hour rest",
+            "A new ELD device"
+          ],
+          "why": "Total on-duty time is capped at 60 hours in 7 days or 70 hours in 8 days. A 34-hour reset restarts that count."
+        },
+        {
+          "q": "A driver is 30 miles from the delivery and has no legal hours left. What happens?",
+          "options": [
+            "He has to stop; he cannot legally drive the last miles",
+            "He may finish, because the trip is under 50 miles",
+            "He may finish, if the customer agrees to it on the phone",
+            "He may finish, if he takes a 30-minute break first"
+          ],
+          "why": "When the hours are gone, the driver cannot drive, no matter how close the delivery is. That is why the load must be planned around the clock."
+        }
+      ]
+    },
+    {
+      "id": "pretrip-5",
+      "title": "Roadside inspections, out of service and CSA",
+      "simple": [
+        "Officers can stop a truck for a **roadside inspection**. They check the driver's papers, the truck, or both.",
+        "If they find something serious, the truck or the driver is put **out of service**. That means it does not move until the problem is fixed.",
+        "For the truck that can be brakes out of adjustment, bad lights, bald tires or leaking fuel. For the driver it can be no valid license or an hours violation.",
+        "Every violation also goes into the company's **CSA score**, its safety report card. A bad score brings more inspections, higher insurance, and brokers who will not book you."
+      ],
+      "phone": {
+        "says": "DOT pulled me in for a Level 1 and put the truck out of service for brakes.",
+        "means": "A full inspection found a brake defect that is serious enough that the truck may not move until it is fixed. The violation also counts against the company's CSA score.",
+        "do": "Ask where he is, exactly what the inspector wrote down, and whether the driver himself is still allowed to drive. Tell maintenance at once and tell the customer that the load is stopped until the repair is done."
+      },
+      "deeper": [
+        "Level 1 is the full inspection: driver documents and a complete check, including under the truck.",
+        "Level 2 is a walk-around (documents plus what can be seen without going under the truck), and Level 3 is the driver only: license, medical card, logs.",
+        "Level 4 is a one-time special check, Level 5 is the vehicle without the driver, and Level 6 is for certain radioactive loads.",
+        "CSA (Compliance, Safety, Accountability) is how the FMCSA scores carriers from inspection and crash data, in groups such as Vehicle Maintenance, Unsafe Driving, Hours-of-Service and Driver Fitness.",
+        "Violation points are weighted by how serious and how recent they are.",
+        "The fix is upstream: clean pre-trips, fast defect repair and on-time PM keep violations from being written."
+      ],
+      "img": "13-pretrip-checklist",
+      "model": { "flow": "brake" },
+      "parts": ["slacks", "lights", "steertires", "steergear"],
+      "questions": [
+        {
+          "q": "What does 'out of service' mean for a truck?",
+          "options": [
+            "It does not move until the problem is fixed",
+            "It may finish the load and then be repaired",
+            "It may drive on, but only during daylight hours",
+            "It pays a fine and then goes on as before"
+          ],
+          "why": "Out of service means the truck (or the driver) does not move until the problem is fixed. The load waits with it."
+        },
+        {
+          "q": "A driver says he just had a Level 3 inspection. What was checked?",
+          "options": [
+            "Only the driver: license, medical card, logs",
+            "Only the truck, with the driver not there",
+            "Everything, including under the truck",
+            "Only the load, for radioactive material"
+          ],
+          "why": "Level 3 is the driver-only inspection: license, medical card, logs and paperwork. The truck itself is not inspected."
+        },
+        {
+          "q": "A broker refuses to book your company. Which reason fits this lesson?",
+          "options": [
+            "A poor CSA safety score",
+            "Too many PM shop visits",
+            "A new ELD in every truck",
+            "A clean annual inspection"
+          ],
+          "why": "Brokers and shippers read CSA scores, and some will not book a carrier with poor safety scores. Insurers read them too."
+        },
+        {
+          "q": "An inspector is checking the truck. Which finding can put the vehicle out of service?",
+          "options": [
+            "Brakes out of adjustment",
+            "An oil sample not yet back",
+            "A DEF tank that is full",
+            "A PM done one week early"
+          ],
+          "why": "Brakes out of adjustment, steering play, bald tires, bad lights and leaking fuel are vehicle out-of-service items."
+        },
+        {
+          "q": "What keeps violations from being written in the first place?",
+          "options": [
+            "Clean pre-trips, fast repairs and on-time PM",
+            "Driving at night, when fewer officers are working",
+            "Newer trucks, which are never inspected",
+            "Higher insurance, which covers the points"
+          ],
+          "why": "The fix is upstream. A truck whose defects are found and repaired before the trip gives the inspector nothing to write."
+        }
+      ]
+    }
+  ]
+}
