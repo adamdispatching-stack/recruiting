@@ -334,23 +334,25 @@ window.App = (() => {
   function header(active, extra = '') {
     const admin = S.me.role === 'admin';
     const disp = S.me.role === 'dispatcher';
-    // the menu in groups: what a person uses most first; the rarely used admin pages under More
+    // the menu in groups, by the job each page does; the rarely used admin pages are in System, folded until opened
     const groups = disp ? [
       ['', [['#/me', 'My profile', 'me', 'badges'], ['#/daily', 'Daily training', 'daily', 'ai'], ['#/know', 'Build knowledge', 'know', 'kb'], ['#/duel', 'Weekly duel', 'duel'], ['#/shop', 'Reward shop', 'shop']]],
       ['Dispatch', [['#/trucks', 'Trucks', 'trucks'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/active', 'Active drivers', 'active'], ['#/cases', 'Road cases', 'cases'], ['#/telegram', 'Telegram', 'telegram']]],
       ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
     ] : [
       ['', [['#/', admin ? 'Dashboard' : 'My day', 'home']]],
-      ['Recruiting', [['#/leads', 'Leads', 'leads'], ['#/onboarding', 'Onboarding', 'onboarding'], ...(admin ? [] : [['#/trucks', 'Trucks', 'trucks']]), ['#/facebook', 'Facebook', 'facebook'], ['#/badges', 'Badges', 'badges']]],
+      [admin ? 'Driver recruiting' : 'Recruiting', [['#/leads', 'Leads', 'leads'], ['#/onboarding', 'Onboarding', 'onboarding'], ...(admin ? [] : [['#/trucks', 'Trucks', 'trucks']]), ['#/facebook', 'Facebook', 'facebook'], ['#/badges', admin ? 'Recruiter badges' : 'Badges', 'badges']]],
       // a recruiter: his onboarding groups in Telegram, the answers for drivers; the dispatching pages are not his
-      ...(admin ? [['Dispatch', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/shifts', 'Shift desk', 'shifts'], ['#/training', 'Dispatcher training', 'training', 'badges'], ['#/telegram', 'Telegram', 'telegram']]],
-        ['Know-how', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
-        ['Company', [['#/companies', 'Companies', 'companies'], ['#/team', 'Team', 'team'], ['#/hiring', 'Dispatcher hiring', 'hiring']]]]
+      ...(admin ? [['Fleet', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/shifts', 'Shift desk', 'shifts'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/telegram', 'Telegram', 'telegram']]],
+        ['Dispatch team', [['#/training', 'Training', 'training', 'ai'], ['#/hiring', 'Hiring', 'hiring']]],
+        ['Knowledge', [['#/kb', 'Knowledge base', 'kb'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
+        ['Company', [['#/companies', 'Companies', 'companies'], ['#/team', 'Team', 'team']]],
+        ['System', [['#/settings', 'Settings', 'settings'], ['#/ai', 'AI usage', 'ai'], ['#/map', 'Product map', 'map'], ['/api/export.csv', 'Export leads', 'export']]]]
         : [['Drivers', [['#/telegram', 'Telegram', 'telegram'], ['#/kb', 'Answers for drivers', 'kb'], ['#/journey', 'Driver journey', 'journey', 'map'], ['#/companies', 'Companies', 'companies']]]]),
     ];
-    let shut = []; try { shut = JSON.parse(localStorage.getItem('railShut') || '[]'); } catch (e) { /* storage off */ }
+    let shut = admin ? ['System'] : []; try { const had = localStorage.getItem('railShut2'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
     const section = ([label, list]) => { const here = list.some(([, , k]) => k === active); const closed = label && shut.includes(label) && !here;
-      return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${esc(label)}<span aria-hidden="true">${closed ? '+' : '–'}</span></button><div class="ritems">${list.map(link).join('')}</div></div>` : list.map(link).join(''); };
+      return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${esc(label)}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map(link).join('')}</div></div>` : list.map(link).join(''); };
     const link = ([href, label, key, ic]) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${icon(ic || key)}<span>${label}</span>${key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : ''}</a>`;
     return `<aside class="rail" id="rail"><div class="o"><div class="plate">
         <div class="brand"><a href="#/" aria-label="FleetHire Recruiting, home"><svg class="logo" viewBox="0 0 40 28" width="38" height="27" aria-hidden="true"><path d="M2 5.5h21v15H2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 10h8.5l5.5 5.6v4.9H23z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="9" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><circle cx="30" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><path d="M6 10.5h9M6 14.5h6" stroke="#F4B400" stroke-width="2.4" stroke-linecap="round"/></svg><span><b>FleetHire</b><small>Recruiting</small></span></a><button class="navbtn" data-act="navToggle" aria-expanded="false" aria-controls="railnav">${icon('menu')}<span>Menu</span></button></div>
@@ -360,8 +362,7 @@ window.App = (() => {
           <span class="grow"></span>
           ${goalRing()}
           <div class="acct"><div class="who"><b>${esc(S.me.name)}</b><span>${admin ? 'Admin' : disp ? 'Dispatcher' : 'Recruiter'}${S.me.version ? ` · v${esc(S.me.version)}` : ''}</span></div>
-            <nav aria-label="Account">${admin ? link(['#/settings', 'Settings', 'settings']) + `<details class="rmore"${['ai', 'map'].includes(active) ? ' open' : ''}><summary>${icon('menu')}<span>More</span></summary>${link(['#/ai', 'AI usage', 'ai'])}${link(['#/map', 'Product map', 'map'])}<a href="/api/export.csv">${icon('export')}<span>Export leads</span></a></details>`
-              : link(['#/team/me', 'My activity', 'team']) + link(['#/settings', 'Password', 'settings', 'password'])}
+            <nav aria-label="Account">${admin ? '' : link(['#/team/me', 'My activity', 'team']) + link(['#/settings', 'Password', 'settings', 'password'])}
               <button data-act="logout">${icon('out')}<span>Sign out</span></button></nav></div>
         </div></div></div></aside>${extra ? `<header class="sign"><div class="o"><div class="plate">${extra}</div></div></header>` : ''}`;
   }
@@ -409,8 +410,9 @@ window.App = (() => {
     if (onOpen) onOpen(d);
     return d;
   }
-  on('railGroup', (b) => { const g = b.dataset.g; const el = b.closest('.rgroup'); const shutNow = !el.classList.contains('shut'); el.classList.toggle('shut', shutNow); b.setAttribute('aria-expanded', String(!shutNow)); b.lastElementChild.textContent = shutNow ? '+' : '–';
-    try { const list = JSON.parse(localStorage.getItem('railShut') || '[]').filter((x) => x !== g); if (shutNow) list.push(g); localStorage.setItem('railShut', JSON.stringify(list)); } catch (e) { /* storage off */ } });
+  on('railGroup', (b) => { const g = b.dataset.g; const el = b.closest('.rgroup'); const shutNow = !el.classList.contains('shut'); el.classList.toggle('shut', shutNow); b.setAttribute('aria-expanded', String(!shutNow));
+    // the folds as they are on screen now (a group holding the open page stays open whatever was saved)
+    try { localStorage.setItem('railShut2', JSON.stringify($$('#rail .rgroup.shut .rhead').map((x) => x.dataset.g))); } catch (e) { /* storage off */ } });
   on('closeDialog', () => { const d = $('#dlg'); if (d) d.close(); });
   const dropNotice = (b) => { const el = b.closest('.notice'); const id = +el.dataset.n; el.remove(); seen([id]); const box = $('#notices'); if (box && !box.querySelector('.notice')) box.remove(); };
   on('noticeSeen', (b) => dropNotice(b));

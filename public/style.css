@@ -2175,3 +2175,23 @@ td.hisumc{min-width:220px}
 .hiunread{color:var(--green-d,#1E6B45)}
 
 .hitell{border-left:4px solid var(--blue);border-radius:10px;padding:12px 14px;margin:0 0 12px;background:var(--blue-t);color:var(--ink)}.hitell p{margin:0 0 8px}
+
+/* the side menu, tidied: quiet group labels, a hairline between groups, one marker on the page that is open */
+.railnav{margin-top:18px}
+.railnav nav a,.railnav nav button{height:36px;padding:0 12px;gap:12px;border-radius:8px;color:rgba(233,240,235,.86);font-size:14.5px;font-weight:500}
+.railnav nav svg{width:18px;height:18px;opacity:.72}
+.railnav nav a:hover,.railnav nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.railnav nav a:hover svg{opacity:1}
+.railnav nav a.on,.railnav nav a.on:hover{position:relative;background:rgba(255,255,255,.11);color:#fff;font-weight:700}
+.railnav nav a.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#F4B400}
+.railnav nav a.on svg{opacity:1}
+.rgroup{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);gap:1px}
+.railnav nav .rhead{height:26px;margin-bottom:2px;padding:0 12px;color:rgba(233,240,235,.48);font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.railnav nav .rhead:hover{background:none;color:rgba(233,240,235,.9)}
+.rhead .chev{width:6px;height:6px;margin-right:3px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .15s ease;font-size:0}
+.rgroup.shut .chev{transform:rotate(-45deg)}
+.rail .bell{margin:0 0 4px;padding:8px 12px;border-radius:8px;font-size:14.5px;font-weight:500;color:rgba(233,240,235,.86)}
+.rail .bell svg{width:18px;height:18px;opacity:.72}
+.acct{margin-top:14px;padding-top:12px}
+.acct .who b{font-size:14.5px}.acct .who span{font-size:12px;opacity:.6}
+@media (prefers-reduced-motion:reduce){.rhead .chev{transition:none}}
