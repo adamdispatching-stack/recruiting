@@ -114,6 +114,27 @@
       const got = list.reduce((a, b) => a + b.level, 0);
       return `<section class="gm-bg"><header role="button" tabindex="0" aria-expanded="false" data-act="gmGrp"><div><b>${esc(g.name)}</b><span>${esc(g.what)}</span></div><small>${got} of ${list.length * 5} levels</small><i aria-hidden="true"></i></header><ul class="gm-badges">${list.map(badgeCard).join('')}</ul></section>`; }).join('');
   }
+  // ---------- the feedback box: what is new on top, with "I read it", and what was read before folded away ----------
+  const FB_NAME = { coach: 'Coach feedback', grow: 'The coach\'s answer to what you want to improve', review: 'From your manager\'s review' };
+  function fbItem(it, self) {
+    const body = it.kind === 'coach' ? fbHtml(it.feedback)
+      : it.kind === 'grow' ? `${it.said ? `<div class="gm-mine"><b>${self ? 'You said' : 'What was said'}</b>${esc(it.said)}</div>` : ''}<div class="gm-fb"><div class="t"><span><b>The coach's answer</b>${esc(it.coach.advice)}</span></div>${(it.coach.steps || []).map((x) => `<div class="n"><span><b>Try this</b>${esc(x)}</span></div>`).join('')}</div>`
+      : `<div class="gm-fb">${it.review.strengths.map((x) => `<div class="g"><span><b>You do well</b>${esc(x)}</span></div>`).join('')}${it.review.improve.map((x) => `<div class="f"><span><b>Work on</b>${esc(x)}</span></div>`).join('')}${it.review.goal ? `<div class="n"><span><b>Goal</b>${esc(it.review.goal)}</span></div>` : ''}${it.review.tip ? `<div class="t"><span><b>Tip</b>${esc(it.review.tip)}</span></div>` : ''}</div>`;
+    const when = `${esc(dayText(it.day))}${it.kind === 'coach' && it.score !== null && it.score !== undefined ? ` · ${it.score} of 100` : ''}`;
+    const mark = it.readAt ? `<span class="gm-pill ok">Read ${esc(new Date(it.readAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>` : it.fresh ? '<span class="gm-pill new">New</span>' : '<span class="gm-pill">Not marked as read</span>';
+    return `<article class="gm-fbi${it.fresh ? ' fresh' : ''}" data-fb="${esc(it.kind)}|${esc(it.ref)}"><header><b>${FB_NAME[it.kind]}</b><small>${when}</small>${mark}</header>${body}
+      ${self && !it.readAt ? `<button type="button" class="btn ${it.fresh ? 'primary' : 'plain'} sm" data-act="gmFbRead" data-kind="${esc(it.kind)}" data-ref="${esc(it.ref)}">I read it and understand</button>` : ''}</article>`;
+  }
+  function fbBox(r) {
+    const fb = r.feedback; if (!fb || !fb.items.length) return '';
+    const fresh = fb.items.filter((x) => x.fresh), old = fb.items.filter((x) => !x.fresh);
+    return `<section class="gm-fbbox" id="gmFb"><h2>${r.self ? 'Your feedback' : 'Feedback'} <small>${fresh.length ? `${fresh.length} new` : r.self ? 'nothing new' : 'all read or older'}</small>${r.self && fresh.length > 1 ? '<button type="button" class="linkbtn" data-act="gmFbAll">Mark all as read</button>' : ''}</h2>
+      ${fresh.map((x) => fbItem(x, r.self)).join('')}
+      ${old.length ? `<details class="gm-past"${fresh.length ? '' : ''}><summary>${fresh.length ? 'Earlier feedback' : 'Earlier feedback'} <small>${old.length}</small></summary>${old.map((x) => fbItem(x, r.self)).join('')}</details>` : ''}</section>`;
+  }
+  App.on('gmFbRead', async (b) => { b.disabled = true; try { await api('/api/train/feedback/read', { method: 'POST', body: { kind: b.dataset.kind, ref: b.dataset.ref } }); toast('Marked as read'); nudgeAt = 0; App.render(); } catch (e) { b.disabled = false; App.fail(e); } });
+  App.on('gmFbAll', async (b) => { b.disabled = true; try { await api('/api/train/feedback/read', { method: 'POST', body: { all: true } }); toast('All marked as read'); nudgeAt = 0; App.render(); } catch (e) { b.disabled = false; App.fail(e); } });
+
   async function viewMe(params) {
     const live = App.drawing(); const who = params.get('user');
     const r = await api('/api/train/me' + (who ? '?user=' + encodeURIComponent(who) : '')); if (!live()) return;
@@ -123,7 +144,7 @@
     P = r; const L = r.level, st = r.streak, d = r.day; const admin = S.me.role === 'admin';
     document.title = (r.self ? 'My profile' : r.person.name) + ' · FleetHire';
     const partsDone = PARTS.filter(([k]) => d.parts[k]).length; const pu = photoUrl(r.person);
-    const lastFb = r.history.find((h) => h.feedback);
+
     const badges = [...r.badges].sort((a, b) => b.level - a.level);
     const nextPart = PARTS.find(([k]) => !d.parts[k]) || [];
     const today = d.done
@@ -156,6 +177,7 @@
       ${r.self && !r.xp.total && !d.done ? `<section class="gm-card gm-welcome">${pic('moment-welcome', 92)}<div><b>Welcome, ${esc(firstName(r.person.name))}</b><p>Your first training takes about 25 minutes: seven short parts, up to 100 XP. Do it every working day and your level, badges and rewards grow from there.</p></div></section>` : ''}
       ${r.story ? `<a class="gm-duel gm-storyc art" href="#/story"><i>${pic('moment-month', 46)}</i><span><b>Your ${esc(monthName(r.story.month))} is ready</b><small>Your month in a few screens</small></span></a>` : ''}
       ${today}
+      ${fbBox(r)}
       ${duel && duel.duel ? `<a class="gm-duel${duel.duel.mine ? '' : ' todo'}" href="#/duel"><i class="sw">VS</i><span><b>This week's duel with ${esc(firstName(duel.duel.with.name))}</b><small>${duelLine(duel)}</small></span></a>` : ''}
       ${r.skillWeek ? `<section class="gm-focusw"><div class="tt"><b>This week's focus: ${esc(r.skillWeek.name)}</b><span>+${r.skillWeek.xp} XP</span></div>
         <div class="gm-fbars"><div><span>Last 30 days</span><i><u data-w="${r.skillWeek.before}"></u></i><b>${r.skillWeek.before}%</b></div><div><span>This week</span><i><u class="now" data-w="${r.skillWeek.now ?? 0}"></u></i><b>${r.skillWeek.now === null ? '–' : r.skillWeek.now + '%'}</b></div></div>
@@ -178,9 +200,6 @@
       ${badgeGroups(r)}
       </div>
       <div class="gm-pane" data-pane="progress">
-      ${lastFb ? `<h2>Coach feedback <small>${esc(dayText(lastFb.day))}</small></h2>${fbHtml(lastFb.feedback)}` : ''}
-      ${r.focus && (r.focus.goal || r.focus.tip || r.focus.improve.length) ? `<h2>Your focus <small>from your manager's review</small></h2><div class="gm-fb">
-        ${r.focus.goal ? `<div class="n"><span><b>Goal</b>${esc(r.focus.goal)}</span></div>` : ''}${r.focus.improve.map((x) => `<div class="n"><span><b>Work on</b>${esc(x)}</span></div>`).join('')}${r.focus.tip ? `<div class="n"><span><b>Tip</b>${esc(r.focus.tip)}</span></div>` : ''}</div>` : ''}
       </div>
       <div class="gm-pane" data-pane="more">
       ${!(r.kudos && r.kudos.recent.length) && !(r.voices && r.voices.length) && !r.notes.length ? `<div class="gm-card gm-nothing">${pic('empty-no-activity', 120)}<b>Nothing here yet</b><p>Thanks from teammates, your recordings and your notebook pages show up here.</p></div>` : ''}
@@ -195,6 +214,7 @@
       <div class="gm-trio"><a href="#/tickets"><b>${r.tickets.opened7}</b><span>opened</span></a><a href="#/tickets"><b>${r.tickets.closed7}</b><span>closed</span></a><a href="#/tickets"><b>${r.tickets.open}</b><span>still open</span></a></div>
       </div>
       <div class="gm-pane" data-pane="progress">
+      ${r.skills ? `<h2>Game levels <small>they go up as you get them right</small></h2><div class="gm-skl">${[['eye', 'Attention'], ['mem', 'Memory']].map(([k, n]) => { const x = r.skills[k]; return `<div><b>${n}</b><span class="gm-dots" aria-label="Level ${x.level} of 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= x.level ? 'on' : ''}"></i>`).join('')}</span><small>Level ${x.level} of 5${x.toNext ? ` · ${x.toNext} more right at the first try for level ${x.level + 1}` : ' · the top level'}</small></div>`; }).join('')}</div>` : ''}
       <h2>Numbers</h2>
       <div class="gm-trio"><div><b>${r.stats.sessions}</b><span>trainings done</span></div><div><b>${r.stats.avg7 ?? '–'}</b><span>average, last 7</span></div><div><b>${r.stats.perfect}</b><span>scores of 90+</span></div></div>
       </div>
@@ -394,7 +414,7 @@
   const reload = async () => { D = await api('/api/train/today'); };
   async function viewDaily() {
     const live = App.drawing(); clearTimeout(memT); await reload(); if (!live()) return;
-    U = { part: D.done ? 'end' : nextPart(), sel: new Set(), quiz: [], n: '' };
+    U = { part: D.done ? 'end' : nextPart(), sel: new Set(), quiz: [], txt: [], n: '' };
     document.title = 'Daily training · FleetHire'; drawDaily();
   }
   function bar() {
@@ -413,46 +433,66 @@
   App.on('gmJump', (b) => { clearTimeout(memT); recStop(); if (R.url) URL.revokeObjectURL(R.url); R.url = ''; R.blob = null; R.msg = ''; U.part = b.dataset.p; U.hold = null; U.reading = false; drawDaily(); });
   App.on('gmNext', () => { clearTimeout(memT); U.hold = null; U.part = nextPart(); U.sel = new Set(); drawDaily(); });
 
-  // ---------- part 1: attention ----------
+  // ---------- parts 1 and 2: attention and memory. The games rotate, and each has five levels. ----------
   function eyeRows(e, s) {
     const ans = s.done ? new Set((Array.isArray(s.answer) ? s.answer : []).map(String)) : null; const given = Array.isArray(s.given) ? s.given.map(String) : [];
     const mark = (key) => (ans ? (ans.has(String(key)) ? ' hit' : given.includes(String(key)) ? ' err' : '') : U.sel.has(String(key)) ? ' on' : '');
     const tag = s.done ? 'div' : 'button'; const attr = (key) => (s.done ? '' : ` type="button" data-act="gmPick" data-k="${esc(key)}" aria-pressed="${U.sel.has(String(key))}"`);
     if (e.kind === 'scope') return `<ul class="gm-rows">${e.rows.map((r) => `<li><div class="gm-row"><span class="l1">${esc(r.ref)}<span>Truck ${esc(r.truck)} · ${esc(r.company)}</span><span class="st${/cancel/i.test(r.status) ? ' x' : ''}">${esc(r.status)}</span></span><span class="l2">Pickup ${esc(r.pickup)} → Delivery ${esc(r.delivery)}</span></div></li>`).join('')}</ul>`;
     if (e.kind === 'mismatch') return `<div class="gm-cmphead"><span>Rate confirmation</span><span>Our load sheet</span></div><ul class="gm-rows">${e.rows.map((r) => `<li><${tag} class="gm-row${mark(r.key)}"${attr(r.key)}><span class="gm-cmp"><small>${esc(r.label)}</small><b>${esc(r.a)}</b><b>${esc(r.b)}</b></span></${tag}></li>`).join('')}</ul>`;
+    if (e.kind === 'zones') return `<ul class="gm-rows">${e.rows.map((r) => `<li><${tag} class="gm-row${mark(r.key)}"${attr(r.key)}><span class="l1">Truck ${esc(r.truck)}<span>to ${esc(r.to)}</span></span><span class="gm-two"><span><small>Driver's ETA</small><b>${esc(r.eta)}</b></span><span><small>Appointment</small><b>${esc(r.appt)}</b></span></span></${tag}></li>`).join('')}</ul>`;
+    if (e.kind === 'wrongdriver') return `<h2 class="gm-sub">The board</h2><ul class="gm-rows gm-asg">${e.assignments.map((r) => `<li><div class="gm-row"><span class="l1">${esc(r.driver)}<span>Truck ${esc(r.truck)}</span><span class="st">${esc(r.time)}</span></span><span class="l2">${esc(r.load)} · pick up at ${esc(r.site)} · trailer ${esc(r.trailer)}</span></div></li>`).join('')}</ul>
+      <h2 class="gm-sub">Messages ready to send</h2><ul class="gm-rows">${e.messages.map((m) => `<li><${tag} class="gm-row${mark(m.key)}"${attr(m.key)}><span class="gm-msg">${esc(m.text)}</span></${tag}></li>`).join('')}</ul>`;
     return `<ul class="gm-rows">${e.rows.map((r) => `<li><${tag} class="gm-row${mark(r.key)}"${attr(r.key)}><span class="l1">Truck ${esc(r.unit)}<span>in ${esc(r.state)}</span><span class="st">${esc(r.status)}</span></span><span class="l2">${esc(r.hours)} of driving left</span></${tag}></li>`).join('')}</ul>`;
   }
+  // the load board of "What changed": first to study, then to tap
+  const boardHtml = (list, s, pick) => { const ans = s.done ? new Set((s.answer || []).map(String)) : null; const given = Array.isArray(s.given) ? s.given.map(String) : [];
+    return `<ul class="gm-rows">${list.map((r) => { const cls = !pick ? '' : ans ? (ans.has(r.key) ? ' hit' : given.includes(r.key) ? ' err' : '') : U.sel.has(r.key) ? ' on' : ''; const btn = pick && !s.done;
+      return `<li><${btn ? 'button' : 'div'} class="gm-row${cls}"${btn ? ` type="button" data-act="gmPick" data-k="${esc(r.key)}" aria-pressed="${U.sel.has(r.key)}"` : ''}><span class="l1">Truck ${esc(r.truck)}<span>${esc(r.driver)}</span><span class="st">${esc(r.status)}</span></span><span class="l2">to ${esc(r.to)} · ETA ${esc(r.eta)}</span></${btn ? 'button' : 'div'}></li>`; }).join('')}</ul>`; };
+  const lvlChip = (s) => (s.lvl ? `<span class="gm-lvl" title="Three right at the first try in a row: one level up. Two misses in a row: one level down.">Level ${s.lvl} of 5</span>` : '');
   function eyeHtml() {
     const slot = U.part === 'mem' ? 'mem' : 'eye'; const e = D[slot], s = e.state; const full = D.points[slot]; let mid = '';
-    const res = s.done ? `<div class="gm-res ${s.right ? 'ok' : 'no'}"><b>${s.right ? (s.tries === 1 ? `Sharp. +${s.pts} XP` : `Got it on the second try. +${s.pts} XP`) : 'Not this time.'}</b>${esc(s.explain || '')}</div><button type="button" class="gm-next" data-act="gmNext">Continue</button>`
+    const moved = U.lvlNote && U.lvlNote.slot === slot ? U.lvlNote : null;
+    const lvlLine = !s.done || !s.lvl ? '' : moved && moved.now > moved.was ? `<div class="gm-res ok gm-lvlup"><b>Level up: ${slot === 'mem' ? 'Memory' : 'Attention'} is now level ${moved.now} of 5.</b>The next games are harder, and worth a little more.</div>`
+      : moved && moved.now < moved.was ? `<div class="gm-res info"><b>${slot === 'mem' ? 'Memory' : 'Attention'} goes back to level ${moved.now}.</b>Two misses in a row. Three right at the first try bring the level back.</div>` : '';
+    const res = s.done ? `<div class="gm-res ${s.right ? 'ok' : 'no'}"><b>${s.right ? (s.tries === 1 ? `Sharp. +${s.pts} XP${moved && moved.bonus ? ` and +${moved.bonus} for level ${s.lvl}` : ''}` : `Got it on the second try. +${s.pts} XP`) : 'Not this time.'}</b>${esc(s.explain || '')}</div>${lvlLine}<button type="button" class="gm-next" data-act="gmNext">Continue</button>`
       : (s.tries === 1 ? `<div class="gm-res mid"><b>Not quite. One more try, for ${Math.round(full / 2)} XP.</b>${esc(e.hint)}</div>` : '');
-    if (e.kind === 'memory') {
-      if (!s.asked && !U.reading) mid = `<p class="gm-tip">${esc(e.hint)}</p><button type="button" class="gm-next" data-act="gmMemGo">Show the update (${e.seconds} seconds)</button>`;
-      else if (!s.asked) mid = `<div class="gm-mem">${esc(e.text)}</div><div class="gm-clock"><i style="animation:gmdrain ${e.seconds}s linear forwards"></i></div><button type="button" class="gm-next ghost" data-act="gmMemAsk">I have it. Ask me</button>`;
-      else mid = (e.questions || []).map((x, i) => `<p class="gm-q">${i + 1}. ${esc(x.q)}</p><ul class="gm-opts">${x.options.map((o, j) => { const given = s.done ? +(s.given || [])[i] : U.quiz[i]; const good = s.done && s.answer[i] === j;
+    if (e.timed && !s.asked) {
+      // first what there is to remember, with the clock
+      const shown = e.kind === 'changed' ? boardHtml(e.board || [], s, false) : e.kind === 'number' ? `<div class="gm-held">${(e.items || []).map((x) => `<div><small>${esc(x.label)}</small><b>${esc(x.value)}</b></div>`).join('')}</div>` : `<div class="gm-mem">${esc(e.text)}</div>`;
+      mid = !U.reading ? `<p class="gm-tip">${esc(e.hint)}</p><button type="button" class="gm-next" data-act="gmMemGo">${esc(e.go || 'Show it')} (${e.seconds} seconds)</button>`
+        : `${shown}<div class="gm-clock"><i style="animation:gmdrain ${e.seconds}s linear forwards"></i></div><button type="button" class="gm-next ghost" data-act="gmMemAsk">I have it. Ask me</button>`;
+    } else if (e.kind === 'memory') {
+      mid = (e.questions || []).map((x, i) => `<p class="gm-q">${i + 1}. ${esc(x.q)}</p><ul class="gm-opts">${x.options.map((o, j) => { const given = s.done ? +(s.given || [])[i] : U.quiz[i]; const good = s.done && s.answer[i] === j;
           return `<li><button type="button" class="gm-opt${good ? ' good' : s.done && given === j ? ' bad' : !s.done && given === j ? ' on' : ''}" data-act="gmQuiz" data-q="${i}" data-o="${j}" ${s.done ? 'disabled' : ''}>${esc(o)}</button></li>`; }).join('')}</ul>`).join('')
           + (s.done ? '' : `${res}<button type="button" class="gm-next" data-act="gmEye" ${(e.questions || []).every((_, i) => U.quiz[i] !== undefined) ? '' : 'disabled'}>Check</button>`);
+    } else if (e.kind === 'number') {
+      mid = (e.fields || []).map((l, i) => `<label class="gm-typed">${esc(l)}<input type="text" class="gm-txt" data-i="${i}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="${esc(s.done ? (s.given || [])[i] || '' : U.txt[i] || '')}" ${s.done ? 'disabled' : ''}></label>`).join('')
+        + (s.done ? '' : `${res}<button type="button" class="gm-next" data-act="gmEye">Check</button>`);
     } else {
-      mid = eyeRows(e, s);
+      mid = e.kind === 'changed' ? boardHtml(e.boardAfter || [], s, true) : eyeRows(e, s);
       if (!s.done) mid += (e.input === 'number' ? `<div class="gm-count"><button type="button" data-act="gmCount" data-d="-1" aria-label="One less">−</button><input id="gmn" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${esc(U.n)}" placeholder="?" aria-label="Your count"><button type="button" data-act="gmCount" data-d="1" aria-label="One more">+</button></div>` : '')
         + `${res}<button type="button" class="gm-next" data-act="gmEye">Check${e.input === 'multi' ? ` (${U.sel.size} picked)` : ''}</button>`;
     }
-    return `<section class="gm-part">${kick(slot, slot === 'mem' ? 'Memory' : 'Attention to detail', s.done ? `+${s.pts} XP` : `up to ${full} XP`)}<h1>${esc(e.title)}</h1><p class="gm-ask">${esc(e.instruction)}</p>${s.tries === 0 && e.kind !== 'memory' ? `<p class="gm-tip">You get two tries. The first one is worth double.</p>` : ''}${mid}${s.done ? res : ''}</section>`;
+    return `<section class="gm-part">${kick(slot, (slot === 'mem' ? 'Memory' : 'Attention to detail') + (e.game ? ' · ' + e.game : ''), s.done ? `+${s.pts} XP` : `up to ${full} XP`)}<h1>${esc(e.title)} ${lvlChip(s)}</h1><p class="gm-ask">${esc(e.instruction)}</p>${s.tries === 0 && !e.timed ? `<p class="gm-tip">You get two tries. The first one is worth double.</p>` : ''}${mid}${s.done ? res : ''}</section>`;
   }
   App.on('gmPick', (b) => { const k = b.dataset.k; if (U.sel.has(k)) U.sel.delete(k); else U.sel.add(k); drawDaily(true); });
   App.on('gmCount', (b) => { const el = document.getElementById('gmn'); const v = Math.max(0, Math.min(99, (parseInt(el.value, 10) || 0) + +b.dataset.d)); el.value = v; U.n = String(v); });
-  document.addEventListener('input', (e) => { if (e.target.id === 'gmn') U.n = e.target.value.replace(/\D/g, ''); });
+  document.addEventListener('input', (e) => { if (e.target.id === 'gmn') U.n = e.target.value.replace(/\D/g, ''); else if (e.target.classList && e.target.classList.contains('gm-txt')) U.txt[+e.target.dataset.i] = e.target.value; });
   App.on('gmQuiz', (b) => { U.quiz[+b.dataset.q] = +b.dataset.o; drawDaily(true); });
   App.on('gmMemGo', () => { U.reading = true; drawDaily(); memT = setTimeout(memAsk, D.mem.seconds * 1000); });
-  async function memAsk() { clearTimeout(memT); if (!D || U.part !== 'mem' || D.mem.state.asked) return; try { await api('/api/train/eye/ask', { method: 'POST', body: { slot: 'mem' } }); await reload(); U.reading = false; if (location.hash === '#/daily') drawDaily(); } catch (e) { App.fail(e); } }
+  async function memAsk() { clearTimeout(memT); if (!D || U.part !== 'mem' || D.mem.state.asked) return; try { await api('/api/train/eye/ask', { method: 'POST', body: { slot: 'mem' } }); await reload(); U.reading = false; U.sel = new Set(); if (location.hash === '#/daily') { drawDaily(); const i = document.querySelector('.gm-txt'); if (i) i.focus(); } } catch (e) { App.fail(e); } }
   App.on('gmMemAsk', memAsk);
   App.on('gmEye', async () => {
     const slot = U.part === 'mem' ? 'mem' : 'eye'; const e = D[slot]; let answer;
     if (e.input === 'number') { if (U.n === '') return toast('Enter your count first', true); answer = +U.n; }
     else if (e.input === 'multi') { if (!U.sel.size) return toast('Tap the lines first', true); answer = [...U.sel]; }
+    else if (e.input === 'text') { answer = (e.fields || []).map((_, i) => String(U.txt[i] || '').trim()); if (answer.some((x) => !x)) return toast('Type it first', true); }
     else answer = U.quiz.slice(0, e.questions.length);
     const r = await api('/api/train/eye', { method: 'POST', body: { slot, answer } }); await reload();
-    if (r.done && r.right) toast(`+${r.pts} XP`);
+    if (r.done) U.lvlNote = r.level ? { slot, was: r.level.was, now: r.level.now, bonus: r.bonus || 0 } : null;
+    if (r.done && r.right) toast(`+${r.pts + (r.bonus || 0)} XP`);
+    if (r.done && r.level && r.level.now > r.level.was) confetti(40);
     drawDaily(!r.done);
   });
 
@@ -524,6 +564,7 @@
     return `<div class="gm-sum">${heldHtml(v)}${v.english === false ? `<span class="gm-pill warn">Not in English${v.lang && !/^en/i.test(v.lang) ? ': ' + esc(v.lang.charAt(0).toUpperCase() + v.lang.slice(1)) : ''}</span>` : ''}${v.empty ? '<span class="gm-pill warn">Almost nothing was said</span>' : ''}
       ${v.summary ? `<p>${esc(v.summary)}</p>` : ''}${v.points && v.points.length ? `<ul>${v.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
       ${v.attention ? `<p class="att"><b>Needs attention</b>${esc(v.attention)}</p>` : ''}
+      ${v.coach ? `<div class="gm-coach"><b>The coach's answer</b><p>${esc(v.coach.advice)}</p>${(v.coach.steps || []).length ? `<ul>${v.coach.steps.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}</div>` : ''}
       ${v.transcript ? `<details><summary>Full text</summary><p>${esc(v.transcript)}</p></details>` : ''}</div>`;
   };
   App.on('gmVoiceText', async (b) => { await api('/api/train/voice/' + b.dataset.id + '/text', { method: 'POST' }); toast('Started. Open this page again in a minute.'); });
@@ -841,7 +882,7 @@
   // =====================================================================================================
   // The app shell for dispatchers on a phone: a bottom bar, the home-screen install, small animations
   // =====================================================================================================
-  const TABS = [['#/me', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', ''], ['#/daily', 'Training', 'M13 2L4 14h7l-1 8 9-12h-7z', 'training'], ['#/know', 'Knowledge', 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM19 19v2H6', 'know'], ['#/duel', 'Duel', 'M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1', 'duel']];
+  const TABS = [['#/me', 'Home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', 'feedback'], ['#/daily', 'Training', 'M13 2L4 14h7l-1 8 9-12h-7z', 'training'], ['#/know', 'Knowledge', 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM19 19v2H6', 'know'], ['#/duel', 'Duel', 'M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1', 'duel']];
   let nudgeAt = 0, nudge = {};
   const inApp = () => !!(S.me && S.me.role === 'dispatcher');
   function tabs() {

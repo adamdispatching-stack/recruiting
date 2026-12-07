@@ -56,7 +56,34 @@ const caseDone = (k) => !!(k && k.selfTicks !== undefined);
 const parts = (t) => ({ eye: eyeDone(t.eye), mem: eyeDone(t.mem), case: caseDone(t.case), reflect: !!(t.reflect && t.reflect.done), voice: !!(t.voice && t.voice.id), grow: !!(t.grow && t.grow.id), note: !!(t.note && t.note.id) });
 // the two checks share their routes: "eye" is attention to detail, "mem" is memory
 const slotOf = (req) => ((req.body || {}).slot === 'mem' ? 'mem' : 'eye');
-const checkFor = (slot, userId, day, kind) => (slot === 'mem' ? T.memFor(userId, day) : T.eyeFor(userId, day, kind));
+const checkFor = (slot, userId, day, s = {}) => (slot === 'mem' ? T.memFor(userId, day, s.kind, s.lvl) : T.eyeFor(userId, day, s.kind, s.lvl));
+// ---------- the level of each game: three right at once in a row is one level up, two misses in a row one level down ----------
+const SKILL_UP = 3, SKILL_DOWN = 2, SKILL_MAX = 5;
+async function skillOf(userId) {
+  const o = { eye: { level: 1, run: 0 }, mem: { level: 1, run: 0 } };
+  for (const r of (await q(`SELECT skill, level, run FROM train_skill WHERE user_id = $1`, [userId])).rows) if (o[r.skill]) o[r.skill] = { level: r.level, run: r.run };
+  for (const k of ['eye', 'mem']) o[k].toNext = o[k].level >= SKILL_MAX ? null : SKILL_UP - Math.max(0, o[k].run);
+  return o;
+}
+async function skillStep(userId, slot, right, tries) {
+  const cur = (await q(`INSERT INTO train_skill (user_id, skill) VALUES ($1, $2) ON CONFLICT (user_id, skill) DO UPDATE SET skill = EXCLUDED.skill RETURNING level, run`, [userId, slot])).rows[0];
+  let level = cur.level, run = cur.run; const was = level;
+  if (right && tries === 1) { run = Math.max(run, 0) + 1; if (run >= SKILL_UP && level < SKILL_MAX) { level++; run = 0; } }
+  else if (!right) { run = Math.min(run, 0) - 1; if (run <= -SKILL_DOWN && level > 1) { level--; run = 0; } }
+  else run = 0; // right on the second try: neither up nor down
+  run = Math.max(-SKILL_DOWN, Math.min(SKILL_UP, run));
+  await q(`UPDATE train_skill SET level = $3, run = $4 WHERE user_id = $1 AND skill = $2`, [userId, slot, level, run]);
+  return { was, now: level, toNext: level >= SKILL_MAX ? null : SKILL_UP - Math.max(0, run) };
+}
+// a day that starts now gets its two games and their levels once; they stay the same for that day
+async function stamp(userId, day, row) {
+  if (row.done_at) return row; let sk = null;
+  for (const slot of ['eye', 'mem']) {
+    const s = row.tasks[slot]; if (s && (s.kind || s.tries || s.asked)) continue;
+    sk = sk || await skillOf(userId); row.tasks[slot] = { ...(s || {}), kind: T.kindFor(slot, userId, day), lvl: sk[slot].level }; await setTask(userId, day, slot, row.tasks[slot]);
+  }
+  return row;
+}
 const teamOf = async (userId) => (await q(`SELECT id, name FROM users WHERE active AND role = 'dispatcher' AND id <> $1 ORDER BY lower(name)`, [userId])).rows;
 
 // ---------- XP ----------
@@ -138,6 +165,27 @@ async function focusOf(userId) {
   const p = (await q(`SELECT profile FROM tg_people WHERE user_id = $1 AND profile IS NOT NULL ORDER BY profile_at DESC NULLS LAST LIMIT 1`, [userId])).rows[0];
   const x = (p && p.profile) || null; if (!x) return null;
   return { goal: (x.feedback || {}).goal || '', improve: (x.improve || []).slice(0, 3), tip: x.tip || '' };
+}
+
+// ---------- the feedback a dispatcher got, newest first, each with whether he marked it as read ----------
+// coach: the AI coach's words after a day's training. grow: the coach's answer to what he said he wants to improve.
+// review: the manager's review of how he writes to drivers. New = not marked as read, and at most FB_NEW_DAYS old
+// (the review: until it is read), so the box does not fill with old days the first time it is opened.
+const FB_NEW_DAYS = 7;
+async function feedbackOf(userId, day) {
+  const items = [];
+  for (const d of (await q(`SELECT day::text d, score, feedback FROM train_days WHERE user_id = $1 AND feedback IS NOT NULL ORDER BY day DESC LIMIT 14`, [userId])).rows)
+    items.push({ kind: 'coach', ref: d.d, day: d.d, score: d.score, feedback: d.feedback });
+  for (const v of (await q(`SELECT id, day::text d, floor(extract(epoch FROM at))::bigint::text t, summary FROM train_voice WHERE user_id = $1 AND kind = 'improve' AND summary->'coach' IS NOT NULL ORDER BY day DESC LIMIT 10`, [userId])).rows)
+    items.push({ kind: 'grow', ref: `${v.id}:${v.t}`, day: v.d, said: v.summary.summary || '', coach: v.summary.coach });
+  const p = (await q(`SELECT profile, profile_at, (profile_at AT TIME ZONE $2)::date::text d FROM tg_people WHERE user_id = $1 AND profile IS NOT NULL AND profile_at IS NOT NULL ORDER BY profile_at DESC LIMIT 1`, [userId, db.settings.tz])).rows[0];
+  if (p) { const x = p.profile || {}; const rv = { strengths: (x.strengths || []).slice(0, 3), improve: (x.improve || []).slice(0, 3), goal: (x.feedback || {}).goal || '', tip: x.tip || '' };
+    if (rv.strengths.length || rv.improve.length || rv.goal || rv.tip) items.push({ kind: 'review', ref: new Date(p.profile_at).toISOString(), day: p.d, review: rv }); }
+  const read = {}; for (const r of (await q(`SELECT kind, ref, at FROM train_fb_read WHERE user_id = $1`, [userId])).rows) read[r.kind + '|' + r.ref] = r.at;
+  const since = T.addDays(day, -FB_NEW_DAYS);
+  for (const it of items) { it.readAt = read[it.kind + '|' + it.ref] || null; it.fresh = !it.readAt && (it.kind === 'review' || it.day >= since); }
+  items.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  return { items, fresh: items.filter((x) => x.fresh).length };
 }
 
 // ---------- today, as the phone may see it ----------
@@ -453,7 +501,7 @@ const isEnglish = (l) => !l || /^(en|english)$/i.test(l);
 const VCOLS = `id, day::text d, seconds, kind, transcript, lang, summary, ai_state, ai_error, held, purged_at`;
 const vOut = (v) => { const s = v.summary || null; const ready = v.ai_state === 'done';
   return { id: v.id, day: v.d, seconds: v.seconds, kind: v.kind, state: ready ? 'done' : v.ai_state === 'fail' ? 'fail' : stt.on() ? 'wait' : 'off', error: v.ai_state === 'fail' ? v.ai_error : null,
-    english: ready ? isEnglish(v.lang) && (!s || s.english !== false) : null, lang: v.lang || null, empty: !!(s && s.empty), summary: s ? s.summary : null, points: s ? s.points || [] : [], attention: s ? s.attention || '' : '', transcript: v.transcript || null, held: v.held || null, audio: !v.purged_at }; };
+    english: ready ? isEnglish(v.lang) && (!s || s.english !== false) : null, lang: v.lang || null, empty: !!(s && s.empty), summary: s ? s.summary : null, points: s ? s.points || [] : [], attention: s ? s.attention || '' : '', transcript: v.transcript || null, held: v.held || null, audio: !v.purged_at, coach: (s && s.coach) || null }; };
 // a recording with almost nothing said: its points wait until an admin gives them (or not)
 const slotOfKind = (kind) => (kind === 'improve' ? 'grow' : 'voice');
 async function holdPoints(v) {
@@ -517,13 +565,13 @@ async function voiceCatchUp() {
   for (const r of rows) await voiceText(r.id);
 }
 const rec = (v, slot) => ({ done: !!(v && v.id), id: (v || {}).id || null, seconds: (v || {}).seconds || 0, pts: (v || {}).pts || 0, min: VOICE[slot].min, max: VOICE[slot].max });
-const pub = (e, s) => ({ ...T.eyePublic(e, s), state: { done: eyeDone(s), right: !!s.right, tries: s.tries || 0, pts: s.pts || 0, asked: !!s.asked, given: eyeDone(s) ? s.given : undefined, answer: eyeDone(s) ? e.answer : undefined, explain: eyeDone(s) ? e.explain : undefined } });
+const pub = (e, s) => ({ ...T.eyePublic(e, s), state: { lvl: s.lvl ?? null, done: eyeDone(s), right: !!s.right, tries: s.tries || 0, pts: s.pts || 0, asked: !!s.asked, given: eyeDone(s) ? s.given : undefined, answer: eyeDone(s) ? e.answer : undefined, explain: eyeDone(s) ? e.explain : undefined } });
 async function todayOf(u) {
-  const day = await lib.today(); const row = await dayRow(u.id, day); const t = row.tasks;
-  const e = T.eyeFor(u.id, day, (t.eye || {}).kind); const m = T.memFor(u.id, day); const c = await caseOf(u, day, row); const ord = T.optionOrder(u.id, day, c);
+  const day = await lib.today(); const row = await stamp(u.id, day, await dayRow(u.id, day)); const t = row.tasks;
+  const e = checkFor('eye', u.id, day, t.eye); const m = checkFor('mem', u.id, day, t.mem); const c = await caseOf(u, day, row); const ord = T.optionOrder(u.id, day, c);
   const es = t.eye || {}, k = t.case || {}, f = t.reflect || {};
   const best = c.first.options.find((o) => o.pts === 10);
-  return { day, done: !!row.done_at, score: row.score, points: T.POINTS, ai: claude.on(), stt: stt.on(), parts: parts(t), feedback: row.feedback || null,
+  return { day, done: !!row.done_at, score: row.score, skills: await skillOf(u.id), points: T.POINTS, ai: claude.on(), stt: stt.on(), parts: parts(t), feedback: row.feedback || null,
     eye: pub(e, es), mem: pub(m, t.mem || {}),
     case: { id: c.id, title: c.title, situation: c.situation, replay: k.replay || 0, pts: k.pts || 0, done: caseDone(k),
       first: { q: c.first.q, options: ord.first.map((i) => ({ i, t: c.first.options[i].t })), chosen: k.first ?? null, pts: k.firstPts ?? null, note: k.first !== undefined ? c.first.options[k.first].note : null, best: k.first !== undefined ? best.t : null },
@@ -597,7 +645,7 @@ module.exports = (app) => {
     const since = (await q(`SELECT (created_at AT TIME ZONE $2)::date::text d FROM users WHERE id = $1`, [u.id, tz])).rows[0].d;
     res.json({ self: u.id === req.user.id, today: day,
       person: { id: u.id, name: u.name, role: u.role, since, photo: photo ? new Date(photo.at).getTime() : null },
-      level: T.levelOf(xp), levels: T.LEVELS.map(([at, name], i) => ({ n: i + 1, at, name })), xp: { total: xp, today: x.today, week: x.week },
+      feedback: await feedbackOf(u.id, day), skills: await skillOf(u.id), level: T.levelOf(xp), levels: T.LEVELS.map(([at, name], i) => ({ n: i + 1, at, name })), xp: { total: xp, today: x.today, week: x.week },
       streak, coins: (await coinsOf(u.id)).balance, secrets: await secretsOf(u, u.id === req.user.id), lookBack: await lookBack(u, day), story: u.id === req.user.id ? await storyReady(u, day) : null, skillWeek: await weekFocusOut(u, day), replay: await replayWaiting(u.id), day: { done: !!row.done_at, score: row.score, parts: parts(row.tasks), max: 100 },
       badges: b.list, badgeGroups: T.BADGE_GROUPS.map((g) => ({ id: g.id, name: g.name, what: g.what })), earned: b.earned, total: b.total, tiers: T.TIERS,
       stats: { sessions: b.counts.sessions, avg: b.counts.avg, avg7, perfect: b.counts.perfect, eye: b.counts.eye, bestMoves: b.counts.ask },
@@ -620,27 +668,38 @@ module.exports = (app) => {
     res.set({ 'Content-Type': p.mime, 'Cache-Control': 'private, max-age=86400' }).send(p.data);
   }));
 
+  // a dispatcher marks a piece of feedback as read and understood: his own only
+  app.post('/api/train/feedback/read', needUser, wrap(async (req, res) => {
+    const b = req.body || {}; const day = await lib.today(); const fb = await feedbackOf(req.user.id, day);
+    const list = b.all ? fb.items.filter((x) => x.fresh) : fb.items.filter((x) => x.kind === String(b.kind) && x.ref === String(b.ref));
+    if (!list.length) return res.status(b.all ? 200 : 404).json(b.all ? { ok: true, marked: 0, fresh: fb.fresh } : { error: 'This feedback is not here any more' });
+    for (const it of list) await q(`INSERT INTO train_fb_read (user_id, kind, ref) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [req.user.id, it.kind, it.ref]);
+    res.json({ ok: true, marked: list.length, fresh: (await feedbackOf(req.user.id, day)).fresh });
+  }));
   // ---------- today's training ----------
   app.get('/api/train/today', needUser, wrap(async (req, res) => res.json(await todayOf(req.user))));
   // the memory check: the update is read, now the questions (the update is not shown again)
   app.post('/api/train/eye/ask', needUser, wrap(async (req, res) => {
-    const u = req.user; const day = await lib.today(); const row = await dayRow(u.id, day); const slot = slotOf(req);
-    const s = row.tasks[slot] || {}; const e = checkFor(slot, u.id, day, s.kind);
-    if (e.kind !== 'memory') return res.status(400).json({ error: 'Not today' });
+    const u = req.user; const day = await lib.today(); const row = await stamp(u.id, day, await dayRow(u.id, day)); const slot = slotOf(req);
+    const s = row.tasks[slot] || {}; const e = checkFor(slot, u.id, day, s);
+    if (!e.before) return res.status(400).json({ error: 'Not today' });
     if (!s.asked) await setTask(u.id, day, slot, { ...s, asked: true });
-    res.json({ questions: T.eyePublic(e, { asked: true }).questions });
+    res.json({ ok: true });
   }));
   app.post('/api/train/eye', needUser, wrap(async (req, res) => {
     const u = req.user; const day = await lib.today(); const row = await dayRow(u.id, day); if (row.done_at) return res.status(400).json({ error: 'Today\'s training is finished' });
-    const slot = slotOf(req); const s = row.tasks[slot] || {}; const e = checkFor(slot, u.id, day, s.kind);
+    await stamp(u.id, day, row); const slot = slotOf(req); const s = row.tasks[slot] || {}; const e = checkFor(slot, u.id, day, s);
     if (eyeDone(s)) return res.status(400).json({ error: 'Already answered' });
-    if (e.kind === 'memory' && !s.asked) return res.status(400).json({ error: 'Read the update first' });
-    const given = (req.body || {}).answer; if (given === undefined || given === null || given === '' || (Array.isArray(given) && e.input === 'quiz' && given.length !== e.answer.length)) return res.status(400).json({ error: 'Give your answer first' });
+    if (e.before && !s.asked) return res.status(400).json({ error: 'Look at it first' });
+    const given = (req.body || {}).answer; if (given === undefined || given === null || given === '' || (['quiz', 'text'].includes(e.input) && (!Array.isArray(given) || given.length !== e.answer.length))) return res.status(400).json({ error: 'Give your answer first' });
     const right = T.eyeRight(e, given); const tries = (s.tries || 0) + 1; const done = right || tries >= 2;
     const pts = right ? (tries === 1 ? T.POINTS[slot] : Math.round(T.POINTS[slot] / 2)) : 0;
-    await setTask(u.id, day, slot, { ...s, kind: e.kind, tries, right, pts, given: Array.isArray(given) ? given.slice(0, 12).map(String) : String(given).slice(0, 12), at: new Date().toISOString() });
+    await setTask(u.id, day, slot, { ...s, kind: e.kind, tries, right, pts, given: Array.isArray(given) ? given.slice(0, 12).map((x) => String(x).slice(0, 24)) : String(given).slice(0, 12), at: new Date().toISOString() });
     if (done) await addXp(u.id, day, 'task', `${day}:${slot}`, pts);
-    res.json({ right, done, tries, pts, left: done ? 0 : 2 - tries, answer: done ? e.answer : undefined, explain: done ? e.explain : undefined });
+    // a game with a level: the level moves, and a harder level pays a little more when it is right at once
+    let level = null, bonus = 0;
+    if (done && s.lvl !== undefined) { level = await skillStep(u.id, slot, right, tries); if (right && tries === 1 && s.lvl > 1) { bonus = s.lvl - 1; await addXp(u.id, day, 'level', `${day}:${slot}:lvl`, bonus); } }
+    res.json({ level, bonus, right, done, tries, pts, left: done ? 0 : 2 - tries, answer: done ? e.answer : undefined, explain: done ? e.explain : undefined });
   }));
   // the case, one step at a time: first -> why -> reply -> self (each once, in this order)
   app.post('/api/train/case', needUser, wrap(async (req, res) => {
@@ -789,7 +848,7 @@ module.exports = (app) => {
     const row = (await q(`SELECT tasks, score, done_at, feedback FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
     if (!row || (!row.done_at && req.user.role !== 'admin')) return res.status(404).json({ error: 'No finished training that day' });
     const vs = {}; for (const v of (await q(`SELECT ${VCOLS} FROM train_voice WHERE user_id = $1 AND day = $2`, [u.id, day])).rows) vs[v.kind] = vOut(v);
-    const t = row.tasks; const e = T.eyeFor(u.id, day, (t.eye || {}).kind); const m = t.mem ? T.memFor(u.id, day) : null; const c = t.case && T.CASE_BY_ID[t.case.id]; const k = t.case || {}, f = t.reflect || {};
+    const t = row.tasks; const e = checkFor('eye', u.id, day, t.eye); const m = t.mem ? checkFor('mem', u.id, day, t.mem) : null; const c = t.case && T.CASE_BY_ID[t.case.id]; const k = t.case || {}, f = t.reflect || {};
     res.json({ day, score: row.score, done: !!row.done_at, feedback: row.feedback || null,
       eye: { title: e.title, instruction: e.instruction, right: !!(t.eye || {}).right, tries: (t.eye || {}).tries || 0, pts: (t.eye || {}).pts || 0, explain: e.explain },
       case: c ? { title: c.title, situation: c.situation, first: k.first !== undefined ? c.first.options[k.first].t : null, firstPts: k.firstPts ?? null, best: c.first.options.find((o) => o.pts === 10).t,
@@ -885,7 +944,7 @@ module.exports = (app) => {
     const row = (await q(`SELECT done_at FROM train_days WHERE user_id = $1 AND day = $2`, [u.id, day])).rows[0];
     const d = (await q(`SELECT a_id, a_text, b_text FROM train_duels WHERE week = $2 AND $1 IN (a_id, b_id)`, [u.id, weekOf(day)])).rows[0];
     const know = +(await q(`SELECT count(*)::int n FROM tg_knowledge k WHERE NOT k.active AND k.review AND k.added_by_id IS NOT NULL AND k.added_by_id <> $1 AND NOT EXISTS (SELECT 1 FROM kb_votes v WHERE v.entry_id = k.id AND v.user_id = $1)`, [u.id])).rows[0].n;
-    res.json({ training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
+    res.json({ feedback: (await feedbackOf(u.id, day)).fresh, training: !(row && row.done_at) && (await worksOn(u, day)), duel: !!d && !(d.a_id === u.id ? d.a_text : d.b_text), know });
   }));
   // ---------- the month as a story ----------
   app.get('/api/train/story', needUser, wrap(async (req, res) => {

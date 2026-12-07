@@ -844,3 +844,37 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-tlist .who a{white-space:nowrap}
 .gm-tbody .gm-today{background:none;border:0;padding:0;box-shadow:none}
 .gm-tlist th,.gm-tlist td{padding-left:8px;padding-right:8px}
+
+/* the games with levels */
+.gm-lvl{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 9px;border-radius:999px;background:var(--green-t);color:var(--green-d);font-size:12px;font-weight:700;white-space:nowrap}
+.gm-sub{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#6B7A75;margin:14px 0 6px}
+.gm-asg .gm-row{background:#F6F3EC}
+.gm-msg{display:block;text-align:left;line-height:1.45}
+.gm-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;text-align:left}
+.gm-two small{display:block;color:#6B7A75;font-size:12px}.gm-two b{font-variant-numeric:tabular-nums}
+.gm-held{display:grid;gap:10px;margin:8px 0}
+.gm-held div{background:#fff;border:1px solid #E5E1D8;border-radius:14px;padding:14px 16px;text-align:center}
+.gm-held small{display:block;color:#6B7A75;font-size:13px;margin-bottom:4px}
+.gm-held b{font:700 30px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;word-break:break-all}
+.gm-typed{display:block;font-weight:600;margin:10px 0}
+.gm-txt{display:block;width:100%;margin-top:6px;padding:12px 14px;border:1px solid #CFCABD;border-radius:12px;font:600 22px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;background:#fff}
+.gm-txt:focus{outline:3px solid var(--green-t);border-color:var(--green)}
+.gm-lvlup{margin-top:8px}
+.gm-skl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 6px}
+.gm-skl>div{background:#fff;border:1px solid #E5E1D8;border-radius:14px;padding:12px 14px}
+.gm-skl b{display:block}.gm-skl small{display:block;color:#6B7A75;font-size:12px;margin-top:4px}
+.gm-dots{display:flex;gap:5px;margin-top:6px}.gm-dots i{width:22px;height:8px;border-radius:4px;background:#E5E1D8}.gm-dots i.on{background:var(--green)}
+@media (max-width:520px){.gm-skl{grid-template-columns:1fr}.gm-held b{font-size:24px}}
+
+/* the feedback box on the profile */
+.gm-fbbox h2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gm-fbbox h2 .linkbtn{margin-left:auto;font-size:13px}
+.gm-fbi{margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.gm-fbi.fresh{border-color:var(--green);box-shadow:inset 4px 0 0 var(--green)}
+.gm-fbi header{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-bottom:8px}
+.gm-fbi header small{color:var(--mut)}.gm-fbi header .gm-pill{margin-left:auto}
+.gm-fbi .gm-fb{margin-bottom:8px}.gm-fbi .gm-mine{margin:0 0 8px}
+.gm-fbi .btn{margin-top:2px}
+.gm-pill.new{background:var(--green);color:#fff}
+.gm-fbbox .gm-past .gm-fbi{margin-top:10px;margin-bottom:0}
+.gm-coach{margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--blue-t);color:#173B73}
+.gm-coach b{display:block;margin-bottom:2px}.gm-coach p{margin:0}.gm-coach ul{margin:6px 0 0;padding-left:18px}

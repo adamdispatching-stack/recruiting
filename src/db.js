@@ -735,6 +735,11 @@ async function migrate() {
     CREATE TABLE IF NOT EXISTS train_xp (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, xp INT NOT NULL,
       at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, kind, ref));
     CREATE INDEX IF NOT EXISTS train_xp_user ON train_xp(user_id, day);
+    -- how hard the attention and the memory games are for each person: 1 (easy) to 5. run counts the days in a row
+    -- he got it right at once (above zero) or missed it (below zero)
+    CREATE TABLE IF NOT EXISTS train_skill (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, skill TEXT NOT NULL, level INT NOT NULL DEFAULT 1, run INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, skill));
+    -- the feedback a dispatcher marked as read and understood (the coach's, the manager's review, the coach's answer to a recording)
+    CREATE TABLE IF NOT EXISTS train_fb_read (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, ref TEXT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, kind, ref));
     CREATE TABLE IF NOT EXISTS train_notes (id SERIAL PRIMARY KEY, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, day DATE NOT NULL, mime TEXT NOT NULL, size INT NOT NULL, data BYTEA NOT NULL,
       at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE (user_id, day));
     -- the daily voice update (one a day), the teammate each dispatcher named for good work that day, and the

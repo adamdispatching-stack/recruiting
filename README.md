@@ -117,6 +117,22 @@ page (5; a black or empty photo is refused: the page measures how light it is an
 server checks the same limits; a photo that still is not a notebook page is removed by an admin with **Not a notebook page** on the dispatcher's profile, which takes its points back and tells the dispatcher), and 5 for finishing. Nothing asks for single loads or load numbers. Content and marking are in `src/train.js`, the routes in `src/api-train.js`, the pages in
 `public/train.js` and `public/train.css`.
 
+**The feedback box.** A dispatcher's profile opens with **Your feedback**: the coach's feedback after each training, the
+coach's answer to what he said he wants to improve, and the manager's review. Each piece is **New** until he presses
+**I read it and understand** (`train_fb_read`); read pieces fold under Earlier feedback, and a new piece comes in as new.
+A training older than 7 days is not shown as new. An admin sees on the dispatcher's profile what was read and when, and
+cannot mark it for him; a teammate never sees it. With `ANTHROPIC_API_KEY` and speech to text set, the recording about
+what he wants to improve gets the AI coach's answer: two or three sentences and up to three things to try, on general
+dispatch craft only (no company rules). It shows under the recording and in the box.
+
+**Games with levels.** The attention part rotates five games (Wrong driver, Rate confirmation check, Time zones, Count what
+was asked, Follow the instruction) and the memory part three (What changed, Driver call, Number hold). Each of the two
+parts has its own level per dispatcher, 1 to 5 (`train_skill`): three right at the first try in a row is one level up, two
+misses in a row one level down, right on the second try neither. A harder level means more lines, less time and smaller
+differences, and pays level minus 1 XP more when it is right at once (outside the 100 points of the day). The game and
+its level are fixed when the day is first opened; days from before the levels read as they did. The levels show on the
+dispatcher's profile under Progress. Count what was asked and Follow the instruction have one difficulty only.
+
 - The streak counts working days only; an approved day off does not break it, and one missed working day a week is forgiven.
 - With `ANTHROPIC_API_KEY` set, the AI reads the written answers at the end and writes the feedback
   (`TRAIN_AI_MODEL`, default `claude-sonnet-5-5`). Without it the site marks by the answers and the message is self-checked.
