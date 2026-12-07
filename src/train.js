@@ -31,6 +31,72 @@ const NAMES = ['Marcus', 'Dee', 'Ali', 'Ray', 'Joe', 'Sardor', 'Tony', 'Luis', '
 const loadRef = (r) => '11' + int(r, 2, 9) + pick(r, 'ABCDFGHJKLMNPRTVWX'.split('')) + pick(r, 'BCDFGHJKLMNPRTVWX'.split('')) + int(r, 1000, 9999);
 const units = (r, n) => { const s = new Set(); while (s.size < n) s.add(String(int(r, 101, 489))); return [...s]; };
 
+// ---------- the messages for "Fix the message" ----------
+// best: the one to send. easy: plainly rude or empty. hard: polite or factual, but one thing a good message has is missing.
+const FIX_MSGS = [
+  { sit: 'Driver {n} is not at {s} yet. The pickup was at {t}.', draft: 'why are you not at {s} yet??? pickup was {t}',
+    best: 'Hi {n}, the pickup at {s} was at {t}. Where are you now, and what time will you get there? I need to update the broker.',
+    easy: ['{n}, you are late AGAIN. Get to {s} now.', 'Hello, where are you'],
+    hard: ['Hi {n}, hope the day is going well. Just checking how the pickup is going, let me know when you can.', 'Hi {n}, you missed the {t} pickup at {s}, as usual. Send me your ETA.'],
+    why: 'The right one names the pickup and its time, asks where he is and when he arrives, and says why you ask, without blaming him.' },
+  { sit: 'The broker asks where truck {u} is. It is stopped by an accident on I-81 and will reach {s} at {t2}, not {t}.', draft: 'driver is stuck idk when he gets there',
+    best: 'Truck {u} is stopped by an accident on I-81. The new ETA at {s} is {t2} instead of {t}. I will update you if it changes.',
+    easy: ['He is late. Traffic.', 'Not our fault, the road is closed. He gets there when he gets there.'],
+    hard: ['We are sorry for the delay. Truck {u} is doing everything possible and will arrive as soon as it can.', 'Truck {u} is delayed by an accident on I-81. I will send a new ETA later.'],
+    why: 'A broker needs the reason and the new time. The right one gives both and says when the next update comes.' },
+  { sit: 'Driver {n} is loaded at {s}. You need the signed BOL for load {ref} before he leaves.', draft: 'send bol',
+    best: 'Hi {n}, please send a clear photo of the signed BOL for load {ref} before you leave {s}. The broker needs it to pay us.',
+    easy: ['BOL NOW!!!', 'Where is the paperwork? I asked already.'],
+    hard: ['Hi {n}, when you get a chance, could you send the documents? Thanks!', 'Hi {n}, I still do not have the BOL for load {ref}, same story as last time.'],
+    why: 'The right one says which document, for which load, by when and why. "The documents, when you get a chance" leaves him guessing.' },
+  { sit: 'The receiver at {s} moved today\'s delivery from {t} to {t2}. Driver {n} must know.', draft: 'appt changed',
+    best: '{n}, the delivery at {s} moved from {t} to {t2} today. Same address. Please reply OK so I know you saw it.',
+    easy: ['Delivery time changed, check the app.', 'New time. Do not be late.'],
+    hard: ['{n}, the receiver at {s} changed the appointment, please plan for it.', '{n}, there is a change for {s} today, call me when you are free.'],
+    why: 'The right one gives the old time and the new time, and asks him to confirm. A change without the new time is not a message.' },
+  { sit: 'Truck {u} checked in at {s} at {t} for load {ref} and was loaded only at {t3}. You ask the broker for detention.', draft: 'your shipper kept my driver all day pay detention',
+    best: 'Truck {u} checked in at {s} at {t} for load {ref} and was loaded at {t3}. That is over the 2 free hours. Please confirm detention; the in and out times are on the BOL.',
+    easy: ['Your shipper wasted our whole day. You owe us.', 'We want detention.'],
+    hard: ['We would kindly like to ask if there is any possibility of detention for load {ref}, since it took quite a long time.', 'Truck {u} waited at {s} from {t} to {t3} for load {ref}.'],
+    why: 'The right one gives the in and out times, asks for one thing, and points to the proof. Polite words without the times do not get paid.' },
+  { sit: 'Driver {n} writes that he had too few miles this week and is angry. You have a load from {s} tomorrow at {t}.', draft: 'everyone gets what they get, stop complaining',
+    best: '{n}, I hear you, this week was light. I am holding a load from {s} tomorrow at {t} for you. Can you take it?',
+    easy: ['Stop complaining, others have it worse.', 'Ok.'],
+    hard: ['{n}, I understand how you feel and I am really sorry about this week. I promise it will get better soon.', '{n}, there is a load from {s} tomorrow at {t}. Take it or I give it to someone else.'],
+    why: 'The right one shows you heard him and offers something real with a place and a time. A promise without a load is empty, and a threat makes it worse.' },
+  { sit: 'Truck {u} cannot make today\'s {t} pickup at {s}: the driver is out of hours. He can be there tomorrow at {t2}. You tell the broker.', draft: 'cant do it today sorry',
+    best: 'Truck {u} cannot make the {t} pickup at {s} today: the driver is out of hours. He can be there tomorrow at {t2}. Does that work for you?',
+    easy: ['Can\'t make it today. Sorry.', 'Driver has no hours, nothing I can do.'],
+    hard: ['Unfortunately truck {u} is out of hours and will not make the {t} pickup at {s}. Apologies for the inconvenience.', 'Truck {u} will pick up at {s} tomorrow at {t2} instead.'],
+    why: 'Bad news needs the reason, what you can do instead, and a question. The right one has all three.' },
+  { sit: 'Driver {n} has not answered two calls since {t}. The broker for load {ref} wants his location.', draft: 'ANSWER YOUR PHONE',
+    best: '{n}, I called twice since {t} and got no answer. Are you OK? Please send your location, the broker for load {ref} is asking.',
+    easy: ['Pick up or you are off the load.', '???'],
+    hard: ['{n}, please be more responsible with your phone, we talked about this.', '{n}, call me.'],
+    why: 'The right one says what happened, checks that he is safe, asks for one thing and says why. He may be driving or asleep, not ignoring you.' },
+  { sit: 'End of the night shift. Truck {u} had a reefer alarm at {t} near {s}; driver {n} waits for a mobile mechanic due at {t2}; the broker knows. You write the note for the day dispatcher.', draft: 'truck {u} has a problem, check',
+    best: 'Truck {u}: reefer alarm at {t} near {s}. Driver {n} waits for the mobile mechanic, due at {t2}. The broker knows. Next: call {n} at {t2} and update the broker.',
+    easy: ['{u} problem. Check it.', 'Had a bad night with truck {u}, good luck.'],
+    hard: ['Truck {u} had a reefer alarm in the night near {s}. The driver and the broker know about it.', 'Call {n} from truck {u} at {t2}.'],
+    why: 'A handover says what happened, where it stands, who already knows, and the next step with a time. The right one has all four.' },
+  { sit: 'A broker offers load {ref}, pickup at {t}, at a rate that does not cover the miles. You can do it for {m}.', draft: 'lol no',
+    best: 'Thanks for the offer on load {ref}. At that rate it does not cover the miles. We can do it for {m} all in, pickup at {t} as posted. Can you get there?',
+    easy: ['That rate is a joke.', 'No.'],
+    hard: ['Thank you, but we were hoping for a bit more on this one, if at all possible.', 'We need {m}.'],
+    why: 'The right one says no to the rate, not to the broker: it gives the reason, a number, and asks a question. "A bit more" gives him nothing to answer.' }
+];
+// ---------- the calls for "Say it in one line" ----------
+const LINE_WHY = [
+  { say: 'I blew a tire on the trailer, the road service guy just finished.', short: 'a flat tire', rx: 'tire|tyre|flat|blow' },
+  { say: 'The shipper had me sitting at the dock for hours, they loaded me late.', short: 'late loading at the shipper', rx: 'shipper|load(ed|ing) late|late load|dock|held' },
+  { say: 'There was a bad accident and they closed the highway, we did not move for an hour.', short: 'an accident that closed the highway', rx: 'accident|crash|clos|traffic|highway' },
+  { say: 'The truck was overheating, a mechanic changed a coolant hose.', short: 'a coolant repair', rx: 'overheat|coolant|mechanic|repair|breakdown|broke|hose' },
+  { say: 'It is snowing hard here and everyone is crawling.', short: 'heavy snow', rx: 'snow|weather|storm' },
+  { say: 'DOT pulled me in for an inspection at the scale, everything was fine but it took forever.', short: 'a DOT inspection', rx: 'dot|inspect|scale' }
+];
+const LINE_CITIES = ['Dayton', 'Harrisburg', 'Toledo', 'Knoxville', 'Scranton', 'Richmond', 'Columbus', 'Roanoke'];
+const LINE_NOISE = ['Man, what a day.', 'Diesel was crazy expensive at the last stop.', 'I saw truck {u2} from our company going the other way.', 'I have been up since {t9}.', 'The coffee here is terrible.', 'My phone is almost dead.', 'The lot at the truck stop was full again.'];
+
 // ---------- the attention checks ----------
 // Each returns { kind, title, instruction, ...what the phone shows, answer (never sent), explain (shown after) }.
 const EYE = {
@@ -189,13 +255,115 @@ const EYE = {
       instruction: `Each driver gave an ETA, and each delivery has an appointment in the receiver's local time. Tap every truck that will arrive LATE. ${zoneText}`,
       hint: 'Change every ETA into the appointment\'s time zone before you compare. Arriving exactly at the appointment time is on time.',
       rows: shuffle(r, rows), answer: rows.slice(0, lateN).map((x) => x.key).sort(), explain: `Late: ${notes.filter((x) => !/on time$/.test(x)).join('; ')}.${notes.some((x) => /on time$/.test(x)) ? ' Also, ' + notes.find((x) => /on time$/.test(x)) + '.' : ''}` };
+  },
+  // ----- decisions -----
+  // an Amazon load next to a truck: book it, pass, or verify the one fact that decides it.
+  // The company's rules of thumb: 50 mph, 20 minutes spare before a pickup and before the next commitment,
+  // $3.00 a loaded mile at least (any rate when the driver's need is urgent), a truck at the shop is checked first.
+  bookit(r, day, L = 1) {
+    const nq = [1, 2, 2, 3, 3][L - 1], tight = L >= 4;
+    // book, pass and verify come up about equally, so no answer is the safe guess
+    const CATS = [L >= 3 ? ['book', 'urgent', 'book'] : ['book'], L === 1 ? ['rate', 'late'] : L === 2 ? ['rate', 'late', 'hours'] : L === 3 ? ['rate', 'late', 'hours', 'conflict'] : ['rate', 'late', 'hours', 'conflict', 'shoprate', 'nohourslate'],
+      L === 1 ? ['shop'] : L === 2 ? ['shop', 'nohours'] : ['shop', 'nohours', 'noloc']];
+    const OPTS = L <= 2 ? ['Book it', 'Pass', 'Verify one fact first'] : ['Book it', 'Pass', 'Verify: the driver\'s hours', 'Verify: where the truck is', 'Verify: is the truck out of the shop'];
+    const VER = { hours: 2, loc: L <= 2 ? 2 : 3, shop: L <= 2 ? 2 : 4 }; const dur = (m) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+    const types = []; for (let k = 0; k < nq; k++) { const x = r(), cat = CATS[x < 0.36 ? 0 : x < 0.7 ? 1 : 2], free = cat.filter((t) => !types.includes(t)); types.push(pick(r, free.length ? free : cat)); }
+    const questions = [], answer = [], why = [];
+    types.forEach((type, i) => {
+      const has = (...t) => t.includes(type); const sites = shuffle(r, SITES); const unit = units(r, 1)[0], name = pick(r, NAMES);
+      const now = int(r, 14, 28) * 30, d1 = 25 * int(r, 1, 4), d2 = tight ? 100 * int(r, 1, 3) : 50 * int(r, 2, 6), t1 = d1 * 1.2, t2 = d2 * 1.2;
+      const late = has('late', 'nohourslate'); const s1 = late ? (tight ? pick(r, [0, 10, 15]) : -pick(r, [30, 60])) : tight ? pick(r, [20, 25, 30]) : pick(r, [60, 90, 120]);
+      const pickup = now + t1 + s1, deliver = pickup + t2;
+      const low = has('rate', 'urgent', 'shoprate'); const rate = low ? (tight ? pick(r, [2.9, 2.95]) : pick(r, [2, 2.2, 2.4, 2.5])) : tight ? pick(r, [3, 3.05, 3.1]) : pick(r, [3.4, 3.6, 3.8, 4.2]); const pay = Math.round(d2 * rate);
+      const needH = (d1 + d2) / 50; const short = has('hours'); const hours = short ? Math.max(0.5, needH - (tight ? 0.5 : pick(r, [2, 3]))) : needH + (tight ? pick(r, [0, 0.5]) : pick(r, [1.5, 2, 3]));
+      const withNext = has('conflict') || (L >= 3 && r() < 0.5); const d3 = 25 * int(r, 1, 3), t3 = d3 * 1.2;
+      const s3 = has('conflict') ? (tight ? pick(r, [0, 10, 15]) : -pick(r, [30, 60])) : tight ? pick(r, [20, 30]) : pick(r, [60, 120]); const next = deliver + t3 + s3;
+      const shop = has('shop', 'shoprate'), noHours = has('nohours', 'nohourslate'), noLoc = has('noloc'), urgent = has('urgent');
+      const card = { now: hm(now), unit,
+        load: [['Pickup', `${sites[0]} at ${hm(pickup)}`], ['Delivery', `${sites[1]}, ${d2} loaded miles`], ['Pays', money(pay)]],
+        truck: [['Truck', `${unit}, driver ${name}`], ['To the pickup', noLoc ? 'not known: the last location is 4 hours old' : `${d1} miles`], ['Drive hours left', noHours ? 'not known: his clock was not updated today' : `${hours} h`],
+          ['Status', shop ? 'At the shop since the morning, no word that it is done' : urgent ? 'Empty, ready. He must be home tonight and this load goes his way' : 'Empty, ready'],
+          ['Next commitment', withNext ? `pickup at ${sites[2]} at ${hm(next)}, ${d3} miles from this delivery` : 'none']] };
+      const perMile = `${money(pay)} for ${d2} miles is $${rate.toFixed(2)} a mile`;
+      let a, w;
+      if (low && !urgent) { a = 1; w = `Pass. ${perMile}, under $3.00, and nothing is urgent.${shop ? ' The rate already rules it out, so there is no need to check the shop.' : ''}`; }
+      else if (late) { a = 1; w = `Pass. ${d1} miles at 50 mph is ${dur(t1)}, so he is at the pickup at ${hm(now + t1)}; the pickup is at ${hm(pickup)}, which ${s1 < 0 ? 'is too late' : `leaves ${s1} minutes, less than the 20 needed`}.${noHours ? ' That already rules it out, so there is no need to check his hours.' : ''}`; }
+      else if (short) { a = 1; w = `Pass. ${d1} + ${d2} miles is ${d1 + d2} miles, ${needH} hours of driving at 50 mph, and he has ${hours}.`; }
+      else if (has('conflict')) { a = 1; w = `Pass. He delivers at ${hm(deliver)} (${dur(t2)} after the pickup), then ${d3} miles more is ${dur(t3)}: he reaches the next pickup at ${hm(deliver + t3)}, and it is at ${hm(next)}, which ${s3 < 0 ? 'is too late' : `leaves ${s3} minutes, less than the 20 needed`}.`; }
+      else if (shop) { a = VER.shop; w = 'Verify. The truck is at the shop and nobody said it is done: ask before you book. Everything else fits.'; }
+      else if (noHours) { a = VER.hours; w = `Verify. The trip needs ${needH} hours of driving and his hours are not known: ask for his clock. Everything else fits.`; }
+      else if (noLoc) { a = VER.loc; w = `Verify. Without his location you cannot tell if he reaches the pickup by ${hm(pickup - 20)}. Everything else fits.`; }
+      else { a = 0; w = `Book it. He is at the pickup at ${hm(now + t1)} for ${hm(pickup)} (${s1} minutes spare), the trip needs ${needH} of his ${hours} hours, and ${urgent ? `${perMile}, under $3.00, but he must be home tonight, so the rate rule does not apply` : `${perMile}`}${withNext ? `. He reaches the next pickup at ${hm(deliver + t3)} for ${hm(next)}` : ''}.`; }
+      questions.push({ q: `${nq > 1 ? `Load ${i + 1} of ${nq}. ` : ''}It is ${hm(now)}. Book, pass or verify?`, card, options: OPTS }); answer.push(a); why.push(`${nq > 1 ? `${i + 1}. ` : ''}${w}`);
+    });
+    return { kind: 'bookit', area: 'Decisions', input: 'quiz', level: L, title: 'Book, pass or verify?',
+      instruction: `${nq === 1 ? 'A load is' : `${['', '', 'Two loads are', 'Three loads are'][nq]}`} on the Amazon board next to a truck. Count 50 mph (25 miles is 30 minutes). Keep 20 minutes spare before a pickup and before the next commitment. Under $3.00 a loaded mile: pass, unless the driver's need is urgent. A truck at the shop: verify first.`,
+      hint: 'Check four things in order: the rate, the time to the pickup, the hours for the whole trip, the next commitment. If a fact you know already rules the load out, pass: there is nothing to verify.',
+      questions, answer, explain: why.join(' ') };
+  },
+  // ----- communication -----
+  // a rough draft and three or four versions: which one should go out. The right one is polite, names the facts
+  // (who, where, when), asks for one clear thing and says why or what happens next.
+  fixmsg(r, day, L = 1) {
+    const nq = [1, 2, 2, 2, 3][L - 1]; const picked = shuffle(r, FIX_MSGS).slice(0, nq); const why = [];
+    const questions = [], answer = [];
+    picked.forEach((m, i) => {
+      const t = int(r, 14, 30) * 30, ref = loadRef(r);
+      const v = { n: pick(r, NAMES), u: units(r, 1)[0], s: pick(r, SITES), t: hm(t), t2: hm(t + pick(r, [60, 90, 120])), t3: hm(t + 270), ref, m: money(int(r, 14, 26) * 50) };
+      const fill = (x) => x.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+      const wrong = L <= 2 ? m.easy : L === 3 ? [pick(r, m.easy), pick(r, m.hard)] : L === 4 ? m.hard : [...m.hard, pick(r, m.easy)];
+      const best = fill(m.best); const options = shuffle(r, [best, ...wrong.map(fill)]);
+      questions.push({ q: `${fill(m.sit)} The draft says: "${fill(m.draft)}" Which message should go out?`, options }); answer.push(options.indexOf(best));
+      why.push(`${nq > 1 ? `${i + 1}. ` : ''}${m.why}`);
+    });
+    return { kind: 'fixmsg', area: 'Communication', input: 'quiz', level: L, title: 'Fix the message', instruction: `${nq === 1 ? 'A message is' : `${['', '', 'Two', 'Three'][nq]} messages are`} about to go out as a rough draft. For each one, pick the version a professional dispatcher would send.`,
+      hint: 'The best one is calm, names the facts (who, where, what time), asks for one clear thing, and says why or what happens next.', questions, answer, explain: why.join(' ') };
+  },
+  // a long, messy call from a driver: the update for the broker in one sentence
+  oneline(r, day, L = 1) {
+    const R = pick(r, LINE_WHY), city = pick(r, LINE_CITIES), name = pick(r, NAMES), unit = units(r, 1)[0], site = pick(r, SITES), ref = loadRef(r);
+    const old = int(r, 20, 34) * 30, eta = old + pick(r, [60, 90, 120, 150, 180]), now = old - pick(r, [90, 120, 150]); const max = [30, 26, 24, 22, 20][L - 1]; const withRef = L >= 3;
+    const noise = shuffle(r, LINE_NOISE).slice(0, [1, 2, 3, 4, 5][L - 1]).map((x) => x.replace('{u2}', String(+unit + 7)).replace('{t9}', hm(now - 45)));
+    const parts = [R.say, `I'm near ${city} right now.`, L >= 4 ? `Dispatch told me ${hm(old)} at ${site} this morning, forget that. GPS now says ${hm(eta)}.` : `GPS says I get to ${site} at ${hm(eta)} now, not ${hm(old)}.`];
+    const body = L >= 2 ? shuffle(r, [...parts, ...noise]) : [...parts, ...noise];
+    const text = `${name}, truck ${unit}, calls at ${hm(now)}: "${body.join(' ')}" The broker for load ${ref} is waiting for your update.`;
+    const h = Math.floor(eta / 60), mm = String(eta % 60).padStart(2, '0'), h12 = ((h + 11) % 12) + 1;
+    const times = [`${h}:${mm}`, `${String(h).padStart(2, '0')}${mm}`, `${h12}:${mm}`, `${h}\\.${mm}`, `${h12}\\.${mm}`].concat(eta % 60 ? [] : [`${h12} ?[ap]\\.?m`, `${h} ?h`]);
+    const need = [{ label: 'what happened', rx: R.rx }, { label: 'where the truck is', rx: city.toLowerCase() }, { label: 'the new ETA', rx: `(?:^|[^0-9:.])(?:${times.join('|')})(?![0-9])` }];
+    if (withRef) need.push({ label: 'the load ID', rx: ref.toLowerCase() });
+    const model = `${withRef ? `Load ${ref}: truck` : 'Truck'} ${unit} is delayed by ${R.short} near ${city}, new ETA ${site} ${hm(eta)}.`;
+    return { kind: 'oneline', area: 'Communication', input: 'line', level: L, title: 'Say it in one line', words: max, text,
+      instruction: `Write the update for the broker in ONE sentence of at most ${max} words. It must say what happened, where the truck is and the new ETA${withRef ? ', with the load ID' : ''}. Leave out everything else.`,
+      hint: 'A broker needs three things: the reason, the place and the new time. Write the time as on the clock, for example 16:30.',
+      answer: { need, words: max }, explain: `One way to say it: "${model}"` };
+  },
+  // ----- memory under load -----
+  // keep each truck's pallet count in your head while quick yes/no questions come, one step at a time
+  twoat(r, day, L = 1) {
+    const nt = [1, 2, 2, 3, 3][L - 1], n = [5, 6, 7, 8, 9][L - 1], secs = [10, 9, 8, 7, 6][L - 1];
+    const u = units(r, nt); const start = u.map(() => int(r, 4, 9)); const total = [...start]; const steps = [], yes = [], log = u.map((x, i) => [String(start[i])]);
+    const quick = () => {
+      if (r() < 0.5) { const a = int(r, 6, 19), b = int(r, 3, 9), ok = r() < 0.5, sum = a + b + (ok ? 0 : pick(r, [-2, -1, 1, 2])); return [`Is ${a} + ${b} = ${sum}?`, ok]; }
+      const h = int(r, 14, 22), m = pick(r, [0, 15, 30, 45]), d = pick(r, [-45, -30, -15, 15, 30, 45]), o = h * 60 + m + d, oh = Math.floor(o / 60), om = String(o % 60).padStart(2, '0');
+      return [`Is ${hm(h * 60 + m)} later than ${oh - 12}:${om} PM?`, d < 0];
+    };
+    for (let i = 0; i < n; i++) {
+      const ti = i < nt ? i : int(r, 0, nt - 1); let d = pick(r, L >= 3 ? [1, 2, 3, 4, -1, -2, -3] : [1, 2, 3, -1, -2]); if (total[ti] + d < 0) d = -d;
+      total[ti] += d; log[ti].push((d > 0 ? '+' : '−') + Math.abs(d)); const [q, ok] = quick();
+      steps.push({ event: `Truck ${u[ti]} ${d > 0 ? 'loads' : 'drops'} ${Math.abs(d)} pallet${Math.abs(d) === 1 ? '' : 's'}`, q }); yes.push(ok);
+    }
+    return { kind: 'twoat', input: 'dual', level: L, title: 'Two things at once', seconds: secs, go: 'Start',
+      instruction: `Keep the pallet count of ${nt === 1 ? 'one truck' : `${['', '', 'two', 'three'][nt]} trucks`} in your head while you answer quick yes or no questions. There are ${n} steps, each on screen for ${secs} seconds. At the end you type ${nt === 1 ? 'the count' : 'each count'}. You may miss one quick question, not two.`,
+      hint: 'Update the count first, say it to yourself, then answer the question.',
+      start: u.map((x, i) => ({ truck: x, n: start[i] })), steps, fields: u.map((x) => `Truck ${x}: pallets at the end`), before: ['start', 'steps'], after: ['fields'],
+      answer: { yes, totals: total }, explain: `The counts: ${u.map((x, i) => `truck ${x}: ${log[i].join(' ')} = ${total[i]}`).join('; ')}.` };
   }
 };
 const normText = (v) => String(v === undefined || v === null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 const EYE_KINDS = ['scope', 'mismatch', 'filter'];
 // the games that rotate, day by day, for a day that starts now (an older day keeps the kind and the level it was started with)
-const EYE_SET = ['wrongdriver', 'mismatch', 'zones', 'scope', 'filter'], MEM_SET = ['changed', 'memory', 'number'];
-const GAME_NAME = { scope: 'Count what was asked', mismatch: 'Rate confirmation check', filter: 'Follow the instruction', wrongdriver: 'Wrong driver', zones: 'Time zones', memory: 'Driver call', changed: 'What changed', number: 'Number hold' };
+const EYE_SET = ['wrongdriver', 'fixmsg', 'bookit', 'mismatch', 'zones', 'oneline', 'scope', 'filter'], MEM_SET = ['changed', 'memory', 'twoat', 'number'];
+const GAME_NAME = { scope: 'Count what was asked', mismatch: 'Rate confirmation check', filter: 'Follow the instruction', wrongdriver: 'Wrong driver', zones: 'Time zones', memory: 'Driver call', changed: 'What changed', number: 'Number hold', fixmsg: 'Fix the message', oneline: 'One line', twoat: 'Two things at once', bookit: 'Book, pass or verify' };
 const lvl = (L) => (L === undefined || L === null ? undefined : Math.max(1, Math.min(5, Math.round(+L) || 1)));
 function kindFor(slot, userId, day) { const set = slot === 'mem' ? MEM_SET : EYE_SET; const n = Math.round(new Date(day + 'T12:00:00Z') / 864e5) + userId; return set[((n % set.length) + set.length) % set.length]; }
 // the attention check of the day: the three kinds rotate, starting at a different one for each person
@@ -215,8 +383,26 @@ function eyePublic(e, state = {}) {
   pub.timed = !!before; pub.game = GAME_NAME[e.kind] || '';
   return pub;
 }
+// "Say it in one line": every needed fact is there, it is one sentence, and it is short enough
+function lineCheck(e, given) {
+  const text = String(given === undefined || given === null ? '' : given).trim(); const n = text.split(/\s+/).filter(Boolean).length;
+  const missing = e.answer.need.filter((x) => !new RegExp(x.rx, 'i').test(text)).map((x) => x.label);
+  const many = /[.!?]+\s+\S/.test(text.replace(/\b([ap])\.m\./gi, '$1m')); const long = n > e.answer.words;
+  const note = [missing.length ? `Missing: ${missing.join(', ')}.` : '', many ? 'That is more than one sentence.' : '', long ? `Too long: ${n} words, the limit is ${e.answer.words}.` : ''].filter(Boolean).join(' ');
+  return { right: !!text && !missing.length && !many && !long, note };
+}
+// "Two things at once": how many quick questions were missed (no answer in time is a miss), and whether the counts are right
+const dualMiss = (e, quick) => e.answer.yes.filter((y, i) => !Array.isArray(quick) || quick[i] === null || quick[i] === undefined || !!quick[i] !== y).length;
+function dualCheck(e, given) {
+  const g = given && typeof given === 'object' ? given : {}; const miss = dualMiss(e, g.quick);
+  const totals = Array.isArray(g.totals) && g.totals.length === e.answer.totals.length && g.totals.every((x, i) => String(x).trim() !== '' && +x === e.answer.totals[i]);
+  const note = miss > 1 ? `You missed ${miss} quick questions. One miss is allowed.` : totals ? '' : `The quick answers were fine. ${e.answer.totals.length === 1 ? 'The count is' : 'A count is'} off.`;
+  return { right: totals && miss <= 1, final: miss > 1, note };
+}
 const sameSet = (a, b) => a.length === b.length && [...a].sort().every((x, i) => x === [...b].sort()[i]);
 function eyeRight(e, given) {
+  if (e.input === 'line') return lineCheck(e, given).right;
+  if (e.input === 'dual') return dualCheck(e, given).right;
   if (e.input === 'number') return Number.isInteger(+given) && String(given).trim() !== '' && +given === e.answer;
   if (e.input === 'text') return Array.isArray(given) && given.length === e.answer.length && given.every((x, i) => normText(x) === e.answer[i]);
   if (e.input === 'multi') return Array.isArray(given) && sameSet(given.map(String), e.answer.map(String));
@@ -727,4 +913,4 @@ function voiceClean(x) {
   return out;
 }
 
-module.exports = { kindFor, EYE_SET, MEM_SET, GAME_NAME, duelBody, duelClean, BADGE_GROUPS, voiceSumBody, voiceClean, KB_SEED, kbAskBody, kbDupBody, rng, eyeFor, memFor, eyePublic, eyeRight, EYE, EYE_KINDS, CASES, CASE_BY_ID, caseFor, optionOrder, REFLECT, POINTS, LEVELS, levelOf, TIERS, BADGES, ruleFeedback, aiBody, aiClean, AI_TOOL, addDays };
+module.exports = { lineCheck, dualCheck, FIX_MSGS, kindFor, EYE_SET, MEM_SET, GAME_NAME, duelBody, duelClean, BADGE_GROUPS, voiceSumBody, voiceClean, KB_SEED, kbAskBody, kbDupBody, rng, eyeFor, memFor, eyePublic, eyeRight, EYE, EYE_KINDS, CASES, CASE_BY_ID, caseFor, optionOrder, REFLECT, POINTS, LEVELS, levelOf, TIERS, BADGES, ruleFeedback, aiBody, aiClean, AI_TOOL, addDays };

@@ -565,7 +565,7 @@ async function voiceCatchUp() {
   for (const r of rows) await voiceText(r.id);
 }
 const rec = (v, slot) => ({ done: !!(v && v.id), id: (v || {}).id || null, seconds: (v || {}).seconds || 0, pts: (v || {}).pts || 0, min: VOICE[slot].min, max: VOICE[slot].max });
-const pub = (e, s) => ({ ...T.eyePublic(e, s), state: { lvl: s.lvl ?? null, done: eyeDone(s), right: !!s.right, tries: s.tries || 0, pts: s.pts || 0, asked: !!s.asked, given: eyeDone(s) ? s.given : undefined, answer: eyeDone(s) ? e.answer : undefined, explain: eyeDone(s) ? e.explain : undefined } });
+const pub = (e, s) => ({ ...T.eyePublic(e, s), state: { lvl: s.lvl ?? null, done: eyeDone(s), right: !!s.right, tries: s.tries || 0, pts: s.pts || 0, asked: !!s.asked, note: s.note || '', given: eyeDone(s) ? s.given : undefined, answer: eyeDone(s) ? e.answer : undefined, explain: eyeDone(s) ? e.explain : undefined } });
 async function todayOf(u) {
   const day = await lib.today(); const row = await stamp(u.id, day, await dayRow(u.id, day)); const t = row.tasks;
   const e = checkFor('eye', u.id, day, t.eye); const m = checkFor('mem', u.id, day, t.mem); const c = await caseOf(u, day, row); const ord = T.optionOrder(u.id, day, c);
@@ -691,15 +691,21 @@ module.exports = (app) => {
     await stamp(u.id, day, row); const slot = slotOf(req); const s = row.tasks[slot] || {}; const e = checkFor(slot, u.id, day, s);
     if (eyeDone(s)) return res.status(400).json({ error: 'Already answered' });
     if (e.before && !s.asked) return res.status(400).json({ error: 'Look at it first' });
-    const given = (req.body || {}).answer; if (given === undefined || given === null || given === '' || (['quiz', 'text'].includes(e.input) && (!Array.isArray(given) || given.length !== e.answer.length))) return res.status(400).json({ error: 'Give your answer first' });
-    const right = T.eyeRight(e, given); const tries = (s.tries || 0) + 1; const done = right || tries >= 2;
+    let given = (req.body || {}).answer;
+    // two things at once: the quick answers are given once, during the run; a second try is for the counts only
+    if (e.input === 'dual') { const g = given && typeof given === 'object' && !Array.isArray(given) ? given : null; if (!g || !Array.isArray(g.totals) || g.totals.length !== e.answer.totals.length || g.totals.some((x) => String(x).trim() === '')) return res.status(400).json({ error: 'Give your answer first' });
+      given = { quick: Array.isArray(s.quick) ? s.quick : (Array.isArray(g.quick) ? g.quick : []).slice(0, e.answer.yes.length).map((x) => (x === null || x === undefined ? null : x ? 1 : 0)), totals: g.totals.map((x) => String(x).slice(0, 4)) }; }
+    if (e.input === 'line' && (typeof given !== 'string' || !given.trim())) return res.status(400).json({ error: 'Write your sentence first' });
+    if (given === undefined || given === null || given === '' || (['quiz', 'text'].includes(e.input) && (!Array.isArray(given) || given.length !== e.answer.length))) return res.status(400).json({ error: 'Give your answer first' });
+    const chk = e.input === 'line' ? T.lineCheck(e, given) : e.input === 'dual' ? T.dualCheck(e, given) : null;
+    const right = T.eyeRight(e, given); const tries = chk && chk.final ? 2 : (s.tries || 0) + 1; const done = right || tries >= 2; const note = chk && !right ? chk.note : '';
     const pts = right ? (tries === 1 ? T.POINTS[slot] : Math.round(T.POINTS[slot] / 2)) : 0;
-    await setTask(u.id, day, slot, { ...s, kind: e.kind, tries, right, pts, given: Array.isArray(given) ? given.slice(0, 12).map((x) => String(x).slice(0, 24)) : String(given).slice(0, 12), at: new Date().toISOString() });
+    await setTask(u.id, day, slot, { ...s, kind: e.kind, tries, right, pts, note, ...(e.input === 'dual' ? { quick: given.quick } : {}), given: e.input === 'dual' ? given.totals : Array.isArray(given) ? given.slice(0, 12).map((x) => String(x).slice(0, 24)) : String(given).slice(0, e.input === 'line' ? 400 : 12), at: new Date().toISOString() });
     if (done) await addXp(u.id, day, 'task', `${day}:${slot}`, pts);
     // a game with a level: the level moves, and a harder level pays a little more when it is right at once
     let level = null, bonus = 0;
     if (done && s.lvl !== undefined) { level = await skillStep(u.id, slot, right, tries); if (right && tries === 1 && s.lvl > 1) { bonus = s.lvl - 1; await addXp(u.id, day, 'level', `${day}:${slot}:lvl`, bonus); } }
-    res.json({ level, bonus, right, done, tries, pts, left: done ? 0 : 2 - tries, answer: done ? e.answer : undefined, explain: done ? e.explain : undefined });
+    res.json({ note, level, bonus, right, done, tries, pts, left: done ? 0 : 2 - tries, answer: done ? e.answer : undefined, explain: done ? e.explain : undefined });
   }));
   // the case, one step at a time: first -> why -> reply -> self (each once, in this order)
   app.post('/api/train/case', needUser, wrap(async (req, res) => {

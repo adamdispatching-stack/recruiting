@@ -455,15 +455,34 @@
     const moved = U.lvlNote && U.lvlNote.slot === slot ? U.lvlNote : null;
     const lvlLine = !s.done || !s.lvl ? '' : moved && moved.now > moved.was ? `<div class="gm-res ok gm-lvlup"><b>Level up: ${slot === 'mem' ? 'Memory' : 'Attention'} is now level ${moved.now} of 5.</b>The next games are harder, and worth a little more.</div>`
       : moved && moved.now < moved.was ? `<div class="gm-res info"><b>${slot === 'mem' ? 'Memory' : 'Attention'} goes back to level ${moved.now}.</b>Two misses in a row. Three right at the first try bring the level back.</div>` : '';
-    const res = s.done ? `<div class="gm-res ${s.right ? 'ok' : 'no'}"><b>${s.right ? (s.tries === 1 ? `Sharp. +${s.pts} XP${moved && moved.bonus ? ` and +${moved.bonus} for level ${s.lvl}` : ''}` : `Got it on the second try. +${s.pts} XP`) : 'Not this time.'}</b>${esc(s.explain || '')}</div>${lvlLine}<button type="button" class="gm-next" data-act="gmNext">Continue</button>`
-      : (s.tries === 1 ? `<div class="gm-res mid"><b>Not quite. One more try, for ${Math.round(full / 2)} XP.</b>${esc(e.hint)}</div>` : '');
-    if (e.timed && !s.asked) {
+    const res = s.done ? `<div class="gm-res ${s.right ? 'ok' : 'no'}"><b>${s.right ? (s.tries === 1 ? `Sharp. +${s.pts} XP${moved && moved.bonus ? ` and +${moved.bonus} for level ${s.lvl}` : ''}` : `Got it on the second try. +${s.pts} XP`) : 'Not this time.'}</b>${s.note && !s.right ? esc(s.note) + ' ' : ''}${esc(s.explain || '')}</div>${lvlLine}<button type="button" class="gm-next" data-act="gmNext">Continue</button>`
+      : (s.tries === 1 ? `<div class="gm-res mid"><b>Not quite. One more try, for ${Math.round(full / 2)} XP.</b>${esc(s.note || e.hint)}</div>` : '');
+    if (false) {
+    } else if (e.input === 'dual' && U.dual && U.dual.i < U.dual.steps.length) {
+      // two things at once, the run: one step at a time, each with its clock
+      const d = U.dual, st = d.steps[d.i];
+      mid = `<div class="gm-dual"><small>Step ${d.i + 1} of ${d.steps.length}</small><b class="gm-devent">${esc(st.event)}</b><p class="gm-q">${esc(st.q)}</p>
+        <div class="gm-yn"><button type="button" class="gm-opt" data-act="gmDualAns" data-v="1">Yes</button><button type="button" class="gm-opt" data-act="gmDualAns" data-v="0">No</button></div></div>
+        <div class="gm-clock"><i style="animation:gmdrain ${e.seconds}s linear forwards"></i></div>`;
+    } else if (e.input === 'dual' && !s.asked) {
+      mid = `<div class="gm-held">${(e.start || []).map((x) => `<div><small>Truck ${esc(x.truck)} starts with</small><b>${x.n} pallets</b></div>`).join('')}</div><p class="gm-tip">${esc(e.hint)}</p><button type="button" class="gm-next" data-act="gmDualGo">${esc(e.go || 'Start')}</button>`;
+    } else if (e.input === 'dual') {
+      mid = (!s.done && !U.dual && !s.tries ? '<p class="gm-tip">The run was interrupted, so the quick questions count as missed.</p>' : '')
+        + (e.fields || []).map((l, i) => `<label class="gm-typed">${esc(l)}<input type="text" class="gm-txt" data-i="${i}" inputmode="numeric" autocomplete="off" maxlength="3" value="${esc(s.done ? (s.given || [])[i] || '' : U.txt[i] || '')}" ${s.done ? 'disabled' : ''}></label>`).join('')
+        + (s.done ? '' : `${res}<button type="button" class="gm-next" data-act="gmEye">Check</button>`);
+    } else if (e.input === 'line') {
+      const mine = s.done ? String(s.given || '') : U.line || ''; const n = mine.trim().split(/\s+/).filter(Boolean).length;
+      mid = `<div class="gm-mem">${esc(e.text)}</div><label class="gm-typed">Your one sentence<textarea class="gm-line" rows="3" maxlength="400" ${s.done ? 'disabled' : ''}>${esc(mine)}</textarea></label>
+        <p class="gm-words${n > e.words ? ' over' : ''}"><span id="gm-wn">${n}</span> of ${e.words} words</p>`
+        + (s.done ? '' : `${res}<button type="button" class="gm-next" data-act="gmEye">Check</button>`);
+    } else if (e.timed && !s.asked) {
       // first what there is to remember, with the clock
       const shown = e.kind === 'changed' ? boardHtml(e.board || [], s, false) : e.kind === 'number' ? `<div class="gm-held">${(e.items || []).map((x) => `<div><small>${esc(x.label)}</small><b>${esc(x.value)}</b></div>`).join('')}</div>` : `<div class="gm-mem">${esc(e.text)}</div>`;
       mid = !U.reading ? `<p class="gm-tip">${esc(e.hint)}</p><button type="button" class="gm-next" data-act="gmMemGo">${esc(e.go || 'Show it')} (${e.seconds} seconds)</button>`
         : `${shown}<div class="gm-clock"><i style="animation:gmdrain ${e.seconds}s linear forwards"></i></div><button type="button" class="gm-next ghost" data-act="gmMemAsk">I have it. Ask me</button>`;
-    } else if (e.kind === 'memory') {
-      mid = (e.questions || []).map((x, i) => `<p class="gm-q">${i + 1}. ${esc(x.q)}</p><ul class="gm-opts">${x.options.map((o, j) => { const given = s.done ? +(s.given || [])[i] : U.quiz[i]; const good = s.done && s.answer[i] === j;
+    } else if (e.input === 'quiz') {
+      const cardHtml = (c) => (c ? `<div class="gm-bcard">${[['Load', c.load], ['Truck', c.truck]].map(([t, rows]) => `<dl><dt class="h">${t}</dt>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`).join('')}</div>` : '');
+      mid = (e.questions || []).map((x, i) => `<p class="gm-q">${x.card ? '' : `${i + 1}. `}${esc(x.q)}</p>${cardHtml(x.card)}<ul class="gm-opts${x.card ? ' gm-bopts' : ''}">${x.options.map((o, j) => { const given = s.done ? +(s.given || [])[i] : U.quiz[i]; const good = s.done && s.answer[i] === j;
           return `<li><button type="button" class="gm-opt${good ? ' good' : s.done && given === j ? ' bad' : !s.done && given === j ? ' on' : ''}" data-act="gmQuiz" data-q="${i}" data-o="${j}" ${s.done ? 'disabled' : ''}>${esc(o)}</button></li>`; }).join('')}</ul>`).join('')
           + (s.done ? '' : `${res}<button type="button" class="gm-next" data-act="gmEye" ${(e.questions || []).every((_, i) => U.quiz[i] !== undefined) ? '' : 'disabled'}>Check</button>`);
     } else if (e.kind === 'number') {
@@ -474,11 +493,18 @@
       if (!s.done) mid += (e.input === 'number' ? `<div class="gm-count"><button type="button" data-act="gmCount" data-d="-1" aria-label="One less">−</button><input id="gmn" inputmode="numeric" pattern="[0-9]*" maxlength="2" value="${esc(U.n)}" placeholder="?" aria-label="Your count"><button type="button" data-act="gmCount" data-d="1" aria-label="One more">+</button></div>` : '')
         + `${res}<button type="button" class="gm-next" data-act="gmEye">Check${e.input === 'multi' ? ` (${U.sel.size} picked)` : ''}</button>`;
     }
-    return `<section class="gm-part">${kick(slot, (slot === 'mem' ? 'Memory' : 'Attention to detail') + (e.game ? ' · ' + e.game : ''), s.done ? `+${s.pts} XP` : `up to ${full} XP`)}<h1>${esc(e.title)} ${lvlChip(s)}</h1><p class="gm-ask">${esc(e.instruction)}</p>${s.tries === 0 && !e.timed ? `<p class="gm-tip">You get two tries. The first one is worth double.</p>` : ''}${mid}${s.done ? res : ''}</section>`;
+    return `<section class="gm-part">${kick(slot, (e.area || (slot === 'mem' ? 'Memory' : 'Attention to detail')) + (e.game ? ' · ' + e.game : ''), s.done ? `+${s.pts} XP` : `up to ${full} XP`)}<h1>${esc(e.title)} ${lvlChip(s)}</h1><p class="gm-ask">${esc(e.instruction)}</p>${s.tries === 0 && !e.timed ? `<p class="gm-tip">You get two tries. The first one is worth double.</p>` : ''}${mid}${s.done ? res : ''}</section>`;
   }
   App.on('gmPick', (b) => { const k = b.dataset.k; if (U.sel.has(k)) U.sel.delete(k); else U.sel.add(k); drawDaily(true); });
   App.on('gmCount', (b) => { const el = document.getElementById('gmn'); const v = Math.max(0, Math.min(99, (parseInt(el.value, 10) || 0) + +b.dataset.d)); el.value = v; U.n = String(v); });
-  document.addEventListener('input', (e) => { if (e.target.id === 'gmn') U.n = e.target.value.replace(/\D/g, ''); else if (e.target.classList && e.target.classList.contains('gm-txt')) U.txt[+e.target.dataset.i] = e.target.value; });
+  document.addEventListener('input', (e) => { if (e.target.id === 'gmn') U.n = e.target.value.replace(/\D/g, ''); else if (e.target.classList && e.target.classList.contains('gm-txt')) U.txt[+e.target.dataset.i] = e.target.value;
+    else if (e.target.classList && e.target.classList.contains('gm-line')) { U.line = e.target.value; const n = U.line.trim().split(/\s+/).filter(Boolean).length, w = document.getElementById('gm-wn'); if (w) { w.textContent = n; w.parentNode.classList.toggle('over', n > ((D && D.eye && D.eye.words) || 99)); } } });
+  // two things at once: the steps are kept here once the run starts (the server does not send them again)
+  const dualStep = (v) => { clearTimeout(memT); const d = U.dual; if (!d || d.i >= d.steps.length) return; d.quick.push(v); d.i += 1; if (location.hash !== '#/daily') return; drawDaily(); if (d.i < d.steps.length) memT = setTimeout(() => dualStep(null), d.seconds * 1000); else { const i = document.querySelector('.gm-txt'); if (i) i.focus(); } };
+  App.on('gmDualGo', async () => { const e = D.mem; if (!e || e.input !== 'dual' || !e.steps) return; const d = { steps: e.steps.slice(), seconds: e.seconds, i: 0, quick: [] };
+    try { await api('/api/train/eye/ask', { method: 'POST', body: { slot: 'mem' } }); await reload(); } catch (err) { return App.fail(err); }
+    U.dual = d; U.txt = []; drawDaily(); memT = setTimeout(() => dualStep(null), d.seconds * 1000); });
+  App.on('gmDualAns', (b) => dualStep(+b.dataset.v));
   App.on('gmQuiz', (b) => { U.quiz[+b.dataset.q] = +b.dataset.o; drawDaily(true); });
   App.on('gmMemGo', () => { U.reading = true; drawDaily(); memT = setTimeout(memAsk, D.mem.seconds * 1000); });
   async function memAsk() { clearTimeout(memT); if (!D || U.part !== 'mem' || D.mem.state.asked) return; try { await api('/api/train/eye/ask', { method: 'POST', body: { slot: 'mem' } }); await reload(); U.reading = false; U.sel = new Set(); if (location.hash === '#/daily') { drawDaily(); const i = document.querySelector('.gm-txt'); if (i) i.focus(); } } catch (e) { App.fail(e); } }
@@ -488,6 +514,8 @@
     if (e.input === 'number') { if (U.n === '') return toast('Enter your count first', true); answer = +U.n; }
     else if (e.input === 'multi') { if (!U.sel.size) return toast('Tap the lines first', true); answer = [...U.sel]; }
     else if (e.input === 'text') { answer = (e.fields || []).map((_, i) => String(U.txt[i] || '').trim()); if (answer.some((x) => !x)) return toast('Type it first', true); }
+    else if (e.input === 'line') { answer = String(U.line || '').trim(); if (!answer) return toast('Write your sentence first', true); }
+    else if (e.input === 'dual') { const totals = (e.fields || []).map((_, i) => String(U.txt[i] || '').trim()); if (totals.some((x) => !/^\d+$/.test(x))) return toast('Type each count first', true); answer = { quick: U.dual ? U.dual.quick : [], totals }; }
     else answer = U.quiz.slice(0, e.questions.length);
     const r = await api('/api/train/eye', { method: 'POST', body: { slot, answer } }); await reload();
     if (r.done) U.lvlNote = r.level ? { slot, was: r.level.was, now: r.level.now, bonus: r.bonus || 0 } : null;

@@ -23,6 +23,8 @@ const stamp = Date.now().toString().slice(-6); let seq = 0;
   const force = (id, tasks) => pool.query(`INSERT INTO train_days (user_id, day, tasks) VALUES ($1, $2, $3::jsonb) ON CONFLICT (user_id, day) DO UPDATE SET tasks = EXCLUDED.tasks`, [id, day, JSON.stringify(tasks)]);
   const skill = async (id, k) => (await pool.query('SELECT level, run FROM train_skill WHERE user_id = $1 AND skill = $2', [id, k])).rows[0];
   const setSkill = (id, k, level, run) => pool.query(`INSERT INTO train_skill (user_id, skill, level, run) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, skill) DO UPDATE SET level = $3, run = $4`, [id, k, level, run]);
+  // the answer as the page sends it (a sentence for the one-line game, the quick answers and the counts for two things at once)
+  const rightOf = (e) => (e.input === 'line' ? e.explain.match(/"(.*)"/)[1] : e.input === 'dual' ? { quick: e.answer.yes.map((y) => (y ? 1 : 0)), totals: e.answer.totals.map(String) } : e.answer);
   const wrongOf = (e) => (e.input === 'text' ? e.answer.map(() => 'X1') : e.input === 'quiz' ? e.answer.map((x) => (x + 1) % 4) : ['nope']);
 
   // a new day: both games and their levels are fixed at the first look
@@ -36,7 +38,7 @@ const stamp = Date.now().toString().slice(-6); let seq = 0;
     const p = await person(`Eve ${kind} ${lvl}`); await force(p.id, { eye: { kind, lvl }, mem: { kind: 'memory', lvl: 1 } });
     r = await p.s('/api/train/today'); const e = T.eyeFor(p.id, day, kind, lvl); const pubText = JSON.stringify(r.body.eye);
     ok(r.body.eye.kind === kind && r.body.eye.state.lvl === lvl && r.body.eye.answer === undefined && r.body.eye.explain === undefined && !pubText.includes(e.explain), `${kind}, level ${lvl}: shown without the answer`);
-    r = await p.s('/api/train/eye', { method: 'POST', body: { slot: 'eye', answer: e.answer } });
+    r = await p.s('/api/train/eye', { method: 'POST', body: { slot: 'eye', answer: rightOf(e) } });
     ok(r.status === 200 && r.body.right && r.body.done && r.body.pts === 10 && r.body.bonus === lvl - 1 && r.body.level && r.body.level.was === 1, `${kind}, level ${lvl}: the right answer is taken${lvl > 1 ? ', with the bonus of the level' : ''}`);
   }
   // every memory game: nothing of the second half before the clock ran, nothing of the first half after
@@ -47,7 +49,7 @@ const stamp = Date.now().toString().slice(-6); let seq = 0;
     r = await p.s('/api/train/eye', { method: 'POST', body: { slot: 'mem', answer: e.answer } }); ok(r.status === 400, `${kind}, level ${lvl}: no answer before it was shown`);
     await p.s('/api/train/eye/ask', { method: 'POST', body: { slot: 'mem' } }); r = await p.s('/api/train/today');
     ok(e.before.every((k) => r.body.mem[k] === undefined) && e.after.every((k) => r.body.mem[k] !== undefined), `${kind}, level ${lvl}: then it is hidden for good`);
-    r = await p.s('/api/train/eye', { method: 'POST', body: { slot: 'mem', answer: e.answer } }); ok(r.status === 200 && r.body.right && r.body.bonus === lvl - 1, `${kind}, level ${lvl}: the right answer is taken`);
+    r = await p.s('/api/train/eye', { method: 'POST', body: { slot: 'mem', answer: rightOf(e) } }); ok(r.status === 200 && r.body.right && r.body.bonus === lvl - 1, `${kind}, level ${lvl}: the right answer is taken`);
   }
   // typing a number back: spaces, dashes and small letters do not matter
   { const p = await person('Nia Number'); await force(p.id, { eye: { kind: 'scope', lvl: 1 }, mem: { kind: 'number', lvl: 5 } }); const e = T.memFor(p.id, day, 'number', 5);

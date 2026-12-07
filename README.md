@@ -128,6 +128,10 @@ cannot mark it for him; a teammate never sees it. With `ANTHROPIC_API_KEY` and s
 what he wants to improve gets the AI coach's answer: two or three sentences and up to three things to try, on general
 dispatch craft only (no company rules). It shows under the recording and in the box.
 
+**Communication games and Two things at once.** The first game slot also rotates two communication games: *Fix the message* (a rough draft and three or four versions; pick the one that is calm, names the facts, asks one clear thing and says why; `FIX_MSGS` in `src/train.js`) and *Say it in one line* (a long call from a driver; the update for the broker in one sentence within a word limit, checked by the site, not by AI: the reason, the place, the new ETA and from level 3 the load ID must be there, and a miss says what is missing). The memory slot also has *Two things at once*: the pallet counts of one to three trucks kept in the head over 5 to 9 timed steps, each with a quick yes or no question; one quick miss is allowed, and a second try is for the counts only. They share the levels of their slot. Tests: `test/train-games3.js`.
+
+**Book, pass or verify?** (first game slot, area Decisions): an Amazon load next to a truck (miles to the pickup, drive hours left, status, next commitment). The rules are the company's and are printed with the game: 50 mph, 20 minutes spare before a pickup and before the next commitment, $3.00 a loaded mile at least unless the driver's need is urgent, a truck at the shop is verified first; a known fact that rules the load out means pass, not verify. From level 3 the dispatcher also says which fact to verify; levels 4 and 5 have three loads and margins of minutes and cents. To change the rules, edit `bookit` in `src/train.js`.
+
 **Games with levels.** The attention part rotates five games (Wrong driver, Rate confirmation check, Time zones, Count what
 was asked, Follow the instruction) and the memory part three (What changed, Driver call, Number hold). Each of the two
 parts has its own level per dispatcher, 1 to 5 (`train_skill`): three right at the first try in a row is one level up, two

@@ -885,3 +885,18 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-praise .gm-pnotes .gm-kudos{max-width:760px}
 .gm-team.gm-praise .gm-pnotes td,.gm-team.gm-praise .gm-pnotes p{white-space:normal}
 @media (max-width:700px){.gm-praise .gm-pnotes .gm-kudos{max-width:calc(100vw - 96px)}}
+/* the communication games and two things at once */
+.gm-line{display:block;width:100%;margin-top:6px;padding:12px 14px;border:1px solid #C5CEC9;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:15.5px;line-height:1.45;resize:vertical}
+.gm-line:focus{outline:2px solid var(--green);outline-offset:1px}
+.gm-words{margin:6px 0 12px;color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}.gm-words.over{color:#9B2C1F;font-weight:700}
+.gm-dual{display:grid;gap:10px;margin:8px 0 12px;padding:18px 16px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:center}
+.gm-dual small{color:var(--mut);font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.gm-devent{font-size:22px;line-height:1.25}.gm-dual .gm-q{margin:6px 0 0;font-size:16px}
+.gm-yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}.gm-yn .gm-opt{text-align:center;font-weight:700;font-size:16px;padding:14px}
+/* book, pass or verify: the load next to the truck */
+.gm-bcard{display:grid;gap:10px;margin:8px 0 12px}
+.gm-bcard dl{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.gm-bcard dt.h{margin-bottom:6px;color:var(--mut);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.gm-bcard dl>div{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:5px 0;border-top:1px solid rgba(14,31,26,.06);font-size:14.5px;line-height:1.4}
+.gm-bcard dl>div dt{color:var(--mut)}.gm-bcard dd{margin:0;font-weight:600}
+@media (min-width:760px){.gm-bcard{grid-template-columns:1fr 1fr}}
