@@ -35,7 +35,12 @@ async function build(tgId, { force = false } = {}) {
   if (!ai.on()) return null;
   const p = (await q(`SELECT * FROM tg_people WHERE tg_id = $1`, [tgId])).rows[0]; if (!p) return null;
   const rows = (await q(`SELECT m.text, m.at, m.chat_id::text chat_id, m.msg_id, to_char(m.at AT TIME ZONE $2, 'Dy HH24:MI') hm,
-      (SELECT json_build_object('text', b.text, 'at', b.at, 'msg_id', b.msg_id) FROM tg_messages b JOIN tg_people bp ON bp.tg_id = b.from_id WHERE b.chat_id = m.chat_id AND bp.role = 'driver' AND b.at < m.at AND b.at > m.at - interval '12 hours' ORDER BY b.at DESC LIMIT 1) before
+      (SELECT json_build_object('text', b.text, 'at', b.at, 'msg_id', b.msg_id) FROM tg_messages b JOIN tg_people bp ON bp.tg_id = b.from_id WHERE b.chat_id = m.chat_id AND bp.role = 'driver' AND b.at < m.at AND b.at > m.at - interval '12 hours' ORDER BY b.at DESC LIMIT 1) before,
+      -- who of our side answered that driver message first, when it was not this message: a teammate, or he himself earlier
+      (SELECT json_build_object('at', t.at, 'me', t.from_id = m.from_id) FROM tg_messages t LEFT JOIN tg_people tp ON tp.tg_id = t.from_id
+        WHERE t.chat_id = m.chat_id AND NOT t.is_bot AND coalesce(tp.role, '') <> 'driver' AND t.at < m.at
+          AND t.at > (SELECT max(b.at) FROM tg_messages b JOIN tg_people bp ON bp.tg_id = b.from_id WHERE b.chat_id = m.chat_id AND bp.role = 'driver' AND b.at < m.at AND b.at > m.at - interval '12 hours')
+        ORDER BY t.at LIMIT 1) answered
     FROM tg_messages m WHERE m.from_id = $1 AND m.text IS NOT NULL AND m.at > now() - interval '30 days' ORDER BY m.at DESC LIMIT 400`, [tgId, db.settings.tz])).rows.reverse();
   if (rows.length < (force ? 3 : Math.min(5, MIN_MSGS))) return null;
   const st = await stats(tgId);
@@ -44,7 +49,11 @@ async function build(tgId, { force = false } = {}) {
   const gn = {}; let n = 0; const at = {};
   const lines = rows.map((r, k) => { gn[r.chat_id] = gn[r.chat_id] || ++n; const b = r.before; at[k + 1] = { chat: r.chat_id, msg: +r.msg_id, driverMsg: b && b.msg_id ? +b.msg_id : null, at: r.at };
     const gap = b ? Math.round((new Date(r.at) - new Date(b.at)) / 60000) : null;
-    return `${b ? `  driver: ${bot.redact(b.text || '').slice(0, 200)}\n` : ''}[#${k + 1} group ${gn[r.chat_id]} ${r.hm}${gap !== null ? `, ${gap} min after the driver` : ''}] ${bot.redact(r.text).slice(0, 400)}`; });
+    // several dispatchers share a group: the wait since the driver's message counts for him only when he is the first of
+    // our side to answer it. If a teammate (or he himself) already answered, this is a new message, not a late reply.
+    const a = b ? r.answered : null;
+    const how = gap === null ? '' : a ? `, not a reply: the driver's message was already answered ${Math.max(0, Math.round((new Date(a.at) - new Date(b.at)) / 60000))} min after it by ${a.me ? 'him' : 'a teammate'}` : `, first reply, ${gap} min after the driver`;
+    return `${b ? `  driver: ${bot.redact(b.text || '').slice(0, 200) || '(a picture or file)'}\n` : ''}[#${k + 1} group ${gn[r.chat_id]} ${r.hm}${how}] ${bot.redact(r.text).slice(0, 400)}`; });
   const last = (await q(`SELECT profile, at FROM tg_disp_reviews WHERE tg_id = $1 ORDER BY at DESC LIMIT 1`, [tgId])).rows[0];
   const previous = last ? { ...last.profile, at: new Date(last.at).toISOString().slice(0, 10) } : null;
   const prof = await ai.dispatcherProfile({ name: p.name, stats: statsText(st), lines, previous, rules: (db.settings.tg || {}).dispatchRules || '' });

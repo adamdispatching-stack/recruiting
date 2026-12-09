@@ -20,6 +20,9 @@ const q = db.q;
   await say(SUPER, 10, DRV, 'where do I deliver?', 300); await say(SUPER, 11, DRV, 'hello??', 210); await say(SUPER, 12, DISP, 'Dock 4, sorry for the wait', 200);
   for (let i = 0; i < 5; i++) await say(SUPER, 20 + i, DISP, 'Send the BOL please ' + i, 150 - i);
   await say(BASIC, 5, DRV, 'flat tire', 100); await say(BASIC, 6, DISP, 'calling the shop now', 95);
+  // a teammate answers the driver within a minute; Dana writes in that group hours later
+  await q("INSERT INTO tg_people (tg_id, name, role) VALUES (660003, 'Tom Team', 'dispatch')");
+  await say(BASIC, 7, DRV, 'ETA 03:45', 80); await say(BASIC, 8, 660003, 'copy, ty', 79); await say(BASIC, 9, DISP, 'ETA to del?', 10);
 
   // the AI is faked: it gets the numbered lines and cites them
   let seen = '';
@@ -31,7 +34,11 @@ const q = db.q;
       red_flags: ['Left the driver waiting'], red_flag_refs: [num('Dock 4')], feedback: { praise_first: 'a', main_point: 'b', how_to_say_it: 'c', goal: 'd', show_example: 'e', show_example_ref: num('calling the shop') } };
   };
   const prof = await D.build(DISP, { force: true });
-  ok(/\[#\d+ group \d/.test(seen) && seen.split('\n').filter((l) => /^\[#/.test(l)).length === 7, 'every one of his messages is numbered for the AI');
+  ok(/\[#\d+ group \d/.test(seen) && seen.split('\n').filter((l) => /^\[#/.test(l)).length === 8, 'every one of his messages is numbered for the AI');
+  const lineOf = (t) => seen.split('\n').find((l) => /^\[#/.test(l) && l.includes(t)) || '';
+  ok(/first reply, 10 min after the driver/.test(lineOf('Dock 4')) && /first reply, 5 min after the driver/.test(lineOf('calling the shop')), 'when he is the first of our side to answer, the wait is his: ' + lineOf('Dock 4').slice(0, 70));
+  ok(/not a reply: .*answered 1 min after it by a teammate/.test(lineOf('ETA to del?')) && !/70 min/.test(lineOf('ETA to del?')), 'a teammate had answered the driver: his later message is not a late reply: ' + lineOf('ETA to del?').slice(0, 110));
+  ok(/not a reply: .*by him/.test(lineOf('Send the BOL please 4')), 'nor is a follow-up after his own answer');
   const iss = prof.issues[0], ref = prof.refs[iss.ref];
   ok(ref && ref.chat === SUPER && ref.msg === 12 && ref.driverMsg === 11, 'the situation points at his reply and the driver message before it');
   ok(prof.refs[prof.issues[1].ref].chat === BASIC && prof.refs[prof.issues[1].ref].msg === 6, 'a situation in another group points there');
