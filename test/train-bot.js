@@ -70,7 +70,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   const day = now.d;
   const vid = (await q(`INSERT INTO train_voice (user_id, day, kind, mime, seconds, size, data, ai_state, transcript, summary) VALUES ($1, $2, 'update', 'audio/wav', 190, 5, 'abcde', 'done', 'uh', $3) RETURNING id`,
     [dan.id, day, JSON.stringify({ summary: 'Almost nothing was said in this recording.', points: [], attention: '', english: true, empty: true })])).rows[0].id;
-  await q(`UPDATE train_days SET tasks = $3::jsonb WHERE user_id = $1 AND day = $2`, [dan.id, day, JSON.stringify({ voice: { id: vid, seconds: 190, pts: 15 } })]);
+  // (on a day off the reminder block above did not make the day, so it is made here)
+  await q(`INSERT INTO train_days (user_id, day, score, done_at, tasks) VALUES ($1, $2, 80, now(), $3::jsonb) ON CONFLICT (user_id, day) DO UPDATE SET tasks = $3::jsonb, score = 80`, [dan.id, day, JSON.stringify({ voice: { id: vid, seconds: 190, pts: 15 } })]);
   await q(`INSERT INTO train_xp (user_id, day, kind, ref, xp) VALUES ($1, $2, 'task', $3, 15)`, [dan.id, day, `${day}:voice`]);
   await api.holdPoints({ id: vid, user_id: dan.id, kind: 'update', d: day });
   let d = (await q(`SELECT score, tasks FROM train_days WHERE user_id = $1 AND day = $2`, [dan.id, day])).rows[0]; let xp = (await q(`SELECT xp FROM train_xp WHERE user_id = $1 AND ref = $2`, [dan.id, `${day}:voice`])).rows[0].xp;
