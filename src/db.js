@@ -810,6 +810,17 @@ async function migrate() {
       cleared_at TIMESTAMPTZ, PRIMARY KEY (user_id, case_id));
     CREATE TABLE IF NOT EXISTS train_focus (user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, week DATE NOT NULL, skill TEXT NOT NULL, before INT NOT NULL, after INT, won BOOLEAN, judged_at TIMESTAMPTZ, PRIMARY KEY (user_id, week));
     CREATE TABLE IF NOT EXISTS train_best (week DATE PRIMARY KEY, user_id INT REFERENCES users(id) ON DELETE SET NULL, points INT NOT NULL DEFAULT 0, why JSONB NOT NULL DEFAULT '{}', at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the weekly dispatcher tournament: one row a week (the cases, the prize, the winner an admin confirmed), and one
+    -- row for each player (his answers against the clock, the AI's verdict, his real-work traits, the score out of 100)
+    CREATE TABLE IF NOT EXISTS tour_weeks (week DATE PRIMARY KEY, state TEXT NOT NULL DEFAULT 'open', cases JSONB, case_tries INT NOT NULL DEFAULT 0, fee INT NOT NULL, prize INT NOT NULL, min_players INT NOT NULL, minutes INT NOT NULL,
+      winner_id INT REFERENCES users(id) ON DELETE SET NULL, confirmed_by TEXT, confirmed_at TIMESTAMPTZ, paid_at TIMESTAMPTZ, paid_by TEXT, note TEXT, at TIMESTAMPTZ NOT NULL DEFAULT now());
+    CREATE TABLE IF NOT EXISTS tour_entries (id SERIAL PRIMARY KEY, week DATE NOT NULL REFERENCES tour_weeks(week) ON DELETE CASCADE, user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE, order_id INT,
+      joined_at TIMESTAMPTZ NOT NULL DEFAULT now(), started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, answers JSONB NOT NULL DEFAULT '[]', verdict JSONB, work JSONB, score NUMERIC(5,1), parts JSONB, seconds INT,
+      judge_tries INT NOT NULL DEFAULT 0, UNIQUE (week, user_id));
+    -- the short essay at the end of the round: the week's question (with what the judge looks for), and each player's text
+    ALTER TABLE tour_weeks ADD COLUMN IF NOT EXISTS essay JSONB;
+    ALTER TABLE tour_entries ADD COLUMN IF NOT EXISTS essay TEXT;
+    ALTER TABLE tour_entries ADD COLUMN IF NOT EXISTS essay_at TIMESTAMPTZ;
     -- shop tickets (truck_events): who opened, closed and marked each one paid
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS closed_by_id INT REFERENCES users(id) ON DELETE SET NULL;

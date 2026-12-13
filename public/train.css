@@ -900,3 +900,54 @@ body.gm-story-on .gm-tabs,body.gm-story-on .gm-fab{display:none !important}
 .gm-bcard dl>div{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:5px 0;border-top:1px solid rgba(14,31,26,.06);font-size:14.5px;line-height:1.4}
 .gm-bcard dl>div dt{color:var(--mut)}.gm-bcard dd{margin:0;font-weight:600}
 @media (min-width:760px){.gm-bcard{grid-template-columns:1fr 1fr}}
+/* the weekly tournament (#/tour) */
+.tr-hero h1{margin:10px 0 8px}
+.tr-prize{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px;border-radius:12px;background:linear-gradient(160deg,#FFF6D6,#FFE9A3);box-shadow:inset 0 0 0 1px rgba(201,151,0,.35)}
+.tr-prize b{font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tr-prize span{font-size:13.5px;color:#6B5200;font-weight:600}
+.tr-who{margin:0 0 12px;font-size:14px;line-height:1.45}
+.tr-rules{margin:0;padding:0 0 0 18px;font-size:14px;line-height:1.5}
+.tr-rules li{margin:0 0 7px}
+.tr-tlist{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:#F6F8F7}
+.tr-tlist p{margin:0 0 6px;font-size:13.5px;line-height:1.45}
+.tr-tlist p:last-child{margin:0}
+.tr-tlist b{display:inline-block;min-width:104px}
+.tr-skip{display:block;width:100%;margin:10px 0 0;padding:9px;border:0;background:none;color:var(--mut);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+.tr-play textarea{width:100%;min-height:150px}
+.tr-count{margin:6px 0 0;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+#tr-clock{font-variant-numeric:tabular-nums;font-size:14px;font-weight:700;color:var(--ink)}
+#tr-clock.low{color:#B3261E}
+.gm-ask.tr-tw{border-left-color:#C99700;background:#FFF9E6;font-weight:500}
+.gm-ask.tr-tw b{display:block;margin:0 0 3px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:#6B5200}
+.tr-score{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tr-score b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.tr-score span{font-size:15px;color:var(--mut);font-weight:600}
+.tr-score small{flex-basis:100%;font-size:13px;color:var(--mut)}
+.tr-over{margin:10px 0 0;font-size:14.5px;line-height:1.5}
+.tr h3{margin:18px 0 8px;font-size:15px}
+.tr-traits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tr-trait{padding:12px 14px;border-radius:10px;border:1px solid var(--line)}
+.tr-trait > p:first-child{display:flex;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:14.5px}
+.tr-trait > p:first-child span{font-variant-numeric:tabular-nums;color:var(--mut);font-weight:600}
+.tr-bar{display:block;height:6px;border-radius:3px;background:#E8ECEA;overflow:hidden}
+.tr-bar i{display:block;height:100%;border-radius:3px;background:var(--green)}
+.tr-why{margin:8px 0 0;font-size:13px;line-height:1.45}
+.tr-why b{display:block;font-size:12px;color:var(--mut);font-weight:700}
+.tr-why.mut{color:var(--mut)}
+.tr-board{margin:10px 0 0;padding:0;list-style:none}
+.tr-board li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-bottom:1px solid var(--line);font-size:14.5px}
+.tr-board li:last-child{border-bottom:0}
+.tr-board li i{flex:none;width:24px;text-align:center;font-style:normal;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+.tr-board li span{flex:1;min-width:0}
+.tr-board li b{font-variant-numeric:tabular-nums}
+.tr-board li em{font-style:normal;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#FFE9A3;color:#6B5200;margin-left:4px}
+.tr-board li em.you{background:#E8ECEA;color:var(--mut)}
+.tr-board li.won{background:#FFF9E6;border-radius:8px}
+.tr-board li.me span{font-weight:700}
+.tr-case .gm-mine i{color:var(--mut)}
+.tr-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tr-form label{display:block;font-size:13px;font-weight:600}
+.tr-form label.chk{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14.5px}
+.tr-form input[type=number]{display:block;width:100%;margin-top:4px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.tr-form button{grid-column:1/-1}
+@media (max-width:560px){.tr-traits,.tr-form{grid-template-columns:1fr}.tr-prize b{font-size:22px}}

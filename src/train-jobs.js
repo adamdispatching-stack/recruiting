@@ -155,6 +155,7 @@ async function tick() {
   await digest().catch((e) => console.error('train digest', e.message));
   await duels().catch((e) => console.error('train duels', e.message));
   await weekly().catch((e) => console.error('train weekly', e.message));
+  await require('./api-tour').tick().catch((e) => console.error('train tournament', e.message)); // the weekly tournament: opens, closes, is judged
   await almost().catch((e) => console.error('train almost', e.message));
   await monthly().catch((e) => console.error('train monthly', e.message));
   if (Date.now() - lastPurge > 6 * 3600e3) { lastPurge = Date.now(); await purge().catch((e) => console.error('train purge', e.message)); }

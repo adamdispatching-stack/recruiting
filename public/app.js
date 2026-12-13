@@ -286,8 +286,8 @@ window.App = (() => {
     const [path, qs] = h.split('?');
     // a dispatcher's screens: trucks, active drivers, their Telegram groups, their own activity and password
     if (S.me.role === 'dispatcher' && /^#\/driver\/\d+$/.test(path)) return go(path.replace('#/driver/', '#/active/'));
-    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings|me|daily|tickets|know|duel|shop|story|school(\/[a-z0-9-]+)?)$/.test(path)) return go('#/me');
-    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers|me$|daily$|tickets$|know$|duel$|shop$|story$|training$)/.test(path)) return go('#/');
+    if (S.me.role === 'dispatcher' && !/^#\/(trucks|truck\/\d+|active(\/\d+)?|cases|playbook|places|kb(\/handbook)?|telegram(\/.*)?|team\/me|settings|me|daily|tickets|know|duel|tour|shop|story|school(\/[a-z0-9-]+)?)$/.test(path)) return go('#/me');
+    if (S.me.role === 'member' && /^#\/(active|cases|playbook|places|shifts|dispatcher\/|team\/dispatchers|me$|daily$|tickets$|know$|duel$|tour$|shop$|story$|training$)/.test(path)) return go('#/');
     pageOpened(h);
     for (const [re, fn] of routes) { const m = path.match(re); if (m) { try { return await fn(...m.slice(1), new URLSearchParams(qs || '')); } catch (e) { return fail(e); } } }
     go('#/');
@@ -327,6 +327,7 @@ window.App = (() => {
     ai: '<path d="M12 3.5l1.9 4.6 4.6 1.9-4.6 1.9L12 16.5l-1.9-4.6L5.5 10l4.6-1.9z"/><path d="M18.5 15.5l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z"/>',
     map: '<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/>',
     duel: '<path d="M7 4l10 16M17 4L7 20M4 8l5-1M20 8l-5-1"/>',
+    tour: '<path d="M7 4h10v5a5 5 0 01-10 0zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3M12 14v4M8.5 20h7"/>',
     school: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.6c1.5 1.4 3.3 2.1 5.5 2.1s4-.7 5.500-2.1V11"/><path d="M21.500 9v5"/>',
     shop: '<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 018 0v2"/>',
     facebook: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15.5 8h-1.6c-1.1 0-1.9.8-1.9 1.9V21M9.5 13h5.5"/>'
@@ -339,7 +340,7 @@ window.App = (() => {
     const groups = disp ? [
       // a dispatcher: his own page first, then what he trains, what he works with on shift, and what the team knows (the same names and order as the admin's menu)
       ['', [['#/me', 'My profile', 'me', 'badges']]],
-      ['Training', [['#/daily', 'Daily training', 'daily', 'ai'], ['#/school', 'Truck school', 'school'], ['#/duel', 'Weekly duel', 'duel'], ['#/shop', 'Reward shop', 'shop']]],
+      ['Training', [['#/daily', 'Daily training', 'daily', 'ai'], ['#/school', 'Truck school', 'school'], ['#/duel', 'Weekly duel', 'duel'], ['#/tour', 'Tournament', 'tour'], ['#/shop', 'Reward shop', 'shop']]],
       ['Fleet', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/telegram', 'Telegram', 'telegram']]],
       ['Knowledge', [['#/kb', 'Knowledge base', 'kb'], ['#/know', 'Add what you know', 'know', 'ai'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
     ] : [
@@ -347,7 +348,7 @@ window.App = (() => {
       [admin ? 'Driver recruiting' : 'Recruiting', [['#/leads', 'Leads', 'leads'], ['#/onboarding', 'Onboarding', 'onboarding'], ...(admin ? [] : [['#/trucks', 'Trucks', 'trucks']]), ['#/facebook', 'Facebook', 'facebook'], ['#/badges', admin ? 'Recruiter badges' : 'Badges', 'badges']]],
       // a recruiter: his onboarding groups in Telegram, the answers for drivers; the dispatching pages are not his
       ...(admin ? [['Fleet', [['#/active', 'Active drivers', 'active'], ['#/trucks', 'Trucks', 'trucks'], ['#/shifts', 'Shift desk', 'shifts'], ['#/cases', 'Road cases', 'cases'], ['#/tickets', 'Shop tickets', 'tickets', 'places'], ['#/telegram', 'Telegram', 'telegram']]],
-        ['Dispatch team', [['#/training', 'Training', 'training', 'ai'], ['#/hiring', 'Hiring', 'hiring']]],
+        ['Dispatch team', [['#/training', 'Training', 'training', 'ai'], ['#/tour', 'Tournament', 'tour'], ['#/hiring', 'Hiring', 'hiring']]],
         ['Knowledge', [['#/kb', 'Knowledge base', 'kb'], ['#/school', 'Truck school', 'school'], ['#/places', 'Shops & services', 'places'], ['#/journey', 'Driver journey', 'journey', 'map']]],
         ['Company', [['#/companies', 'Companies', 'companies'], ['#/team', 'Team', 'team']]],
         ['System', [['#/settings', 'Settings', 'settings'], ['#/ai', 'AI usage', 'ai'], ['#/map', 'Product map', 'map'], ['/api/export.csv', 'Export leads', 'export']]]]
