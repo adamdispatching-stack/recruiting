@@ -73,6 +73,7 @@ app.post('/api/me/password', needUser, wrap(async (req, res) => {
   if (!checkPassword(current, req.user.pass_hash)) return res.status(400).json({ error: 'Your current password is wrong' });
   if (String(nw || '').length < 10) return res.status(400).json({ error: 'Use at least 10 characters' });
   await q(`UPDATE users SET pass_hash = $2 WHERE id = $1`, [req.user.id, hashPassword(nw)]);
+  await q(`DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, [req.user.id, db.sha(lib.cookieOf(req, 'sid'))]); // signed out everywhere else
   res.json({ ok: true });
 }));
 
@@ -125,6 +126,7 @@ require('./guard').install();
     require('./fleet').start();
     require('./share').start();
     require('./callback').start();
+    require('./papers-due').start(); // CDLs and medical cards about to expire
     require('./api-coach').start();
     if (require('./tg/bot').on()) { require('./tg/bot').start(); require('./tg/eld').start(); require('./tg/onboard').start(); require('./tg/acct'); require('./tg/summary').start(); require('./tg/weekly').start(); require('./tg/digest').start(); require('./tg/profile').start(); require('./tg/dispatchers').start(); require('./tg/team').start(); require('./tg/journey').start(); require('./tg/learn').start(); require('./api-hire').start(); }
     if (require('./tg/bot').on()) require('./tg/cases').start(); else { require('./tg/cases').seed().catch(() => {}); require('./tg/routines').seed().catch(() => {}); }

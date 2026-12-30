@@ -39,6 +39,6 @@ async function tick() {
     HAVING count(*) - coalesce(p.notes_used, 0) >= $1 OR (count(*) > coalesce(p.notes_used, 0) AND (p.built_at IS NULL OR p.built_at < now() - interval '1 day'))`, [EVERY_NOTES])).rows;
   for (const d of due) await build(d.driver_id).catch((e) => console.error('tg profile', e.message));
 }
-function start() { setInterval(() => tick().catch((e) => console.error('profile tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('profile tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
 bot.handlers.profileText = (id) => profileText(id, true);
 module.exports = { start, tick, build, profileText };

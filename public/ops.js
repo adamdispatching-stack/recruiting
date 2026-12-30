@@ -33,14 +33,15 @@
     const items = [
       [a.due, (n) => `${pl(n, 'follow-up', 'follow-ups')} due`, 'Leads waiting for a call back today or earlier', '#/leads?due=1', 'View follow-ups', 'r'],
       [a.late, (n) => `${pl(n, 'driver', 'drivers')} past the arrival date`, 'Expected and not arrived yet', '#/onboarding', 'Review onboarding', 'r'],
-      [a.expiring, (n) => `${pl(n, 'CDL or medical card', 'CDLs or medical cards')} expiring`, 'Expired, or expiring in the next 30 days', '#/active', 'View drivers', 'r'],
+      [a.expiring, (n) => `${pl(n, 'CDL or medical card', 'CDLs or medical cards')} expiring`, 'Expired, or expiring in the next 30 days', '#/active?show=expiring', 'View drivers', 'r'],
+      [a.moneyOpen, (n) => `${pl(n, 'money matter', 'money matters')} to settle`, 'Said in the driver groups and not settled yet', '#/active?show=money', 'Settle', 'y'],
       [a.unassigned, (n) => `${pl(n, 'lead', 'leads')} with no recruiter`, 'In progress and nobody working them', '#/leads?owner=none&working=1', 'Assign', 'y'],
       [a.cold, (n) => `${pl(n, 'lead', 'leads')} going cold`, `Quiet for ${S.me.coldDays}+ days with no follow-up set`, '#/leads?cold=1', 'View leads', 'y'],
       [a.stuck, (n) => `${pl(n, 'onboarding', 'onboardings')} waiting 3 days`, 'No step done for 3 days', '#/onboarding', 'Review onboarding', 'y'],
-      [a.dueHome, (n) => `${pl(n, 'driver', 'drivers')} due home`, 'In the next 3 days, or overdue', '#/active', 'View drivers', 'y'],
+      [a.dueHome, (n) => `${pl(n, 'driver', 'drivers')} due home`, 'In the next 3 days, or overdue', '#/active?show=home', 'View drivers', 'y'],
       [a.ready, (n) => `${pl(n, 'driver', 'drivers')} ready to hire`, 'Every onboarding step is done', '#/onboarding', 'Mark hired', 'g'],
       [a.arriving, (n) => `${pl(n, 'driver', 'drivers')} arriving this week`, 'Coordinate orientation and the truck', '#/onboarding', 'View details', 'g'],
-      [a.missingDocs, (n) => `${pl(n, 'driver', 'drivers')} without document dates`, 'CDL or medical card expiry not entered', '#/active', 'Add dates', 'g'],
+      [a.missingDocs, (n) => `${pl(n, 'driver', 'drivers')} without document dates`, 'CDL or medical card expiry not entered', '#/active?show=missing', 'Add dates', 'g'],
       [a.emptyTrucks, (n) => `${pl(n, 'empty truck', 'empty trucks')}`, 'Ready for a driver', '#/trucks', 'View trucks', 'g']];
     const urgent = items.filter((x) => x[0] && x[5] === 'r').length;
     const nextStep = (d) => d.followUp ? (d.followUp <= r.today ? `<span class="fu due">${esc(fuText(d.followUp))}</span>` : esc(fuText(d.followUp))) : '<span class="none">No follow-up</span>';
@@ -50,14 +51,14 @@
       <div class="tiles">${App.tile('lead', r.trend.leads[0], 'new leads, last 30 days', { href: '#/leads', trend: trendHtml(r.trend.leads) })}${App.tile('clip', r.trend.onboarded[0], 'started onboarding, 30 days', { href: '#/onboarding', trend: trendHtml(r.trend.onboarded) })}
         ${App.tile('award', r.trend.hired[0], 'hired, last 30 days', { trend: trendHtml(r.trend.hired) })}${App.tile('wheel', a.activeDrivers, 'active drivers', { href: '#/active' })}</div>
       ${r.drops || ''}
-      <div id="homeCases"></div>
-      ${r.fill ? `<div class="fillwide">${r.fill}</div>` : ''}
       <div class="dgrid">
-        <section class="card"><h3>Recruiting pipeline</h3><p class="hint lead">Driver leads from first reply to hire</p>
+        <div><section class="card"><h3>Recruiting pipeline</h3><p class="hint lead">Driver leads from first reply to hire</p>
           <div class="pipe">${stages.map((s) => `<a href="#/leads?status=${q(s)}"><span class="pn">${esc(s)}</span><span class="pc">${c[s] || 0}</span><span class="pb"><i style="width:${(c[s] || 0) ? Math.max(1.5, ((c[s] || 0) / max) * 100) : 0}%"></i></span><span class="pp">${inRoute ? Math.round(((c[s] || 0) / inRoute) * 100) : 0}%</span></a>`).join('')}</div>
           <p class="hint foot">${(c.Invited || 0).toLocaleString()} invited on Indeed with no reply yet (<a href="#/leads?status=Invited">show</a>).${off ? ` Off the route: ${off}.` : ''}</p></section>
+        ${r.fill || ''}</div>
         <section class="card"><h3><span class="warnico" aria-hidden="true">${TI.warn}</span>Needs attention</h3><p class="hint lead">Items that need your team's action</p>${attnList(items)}</section>
       </div>
+      <div id="homeCases"></div>
       <div class="dgrid wide1">
         <section class="card"><h3>Recent leads<span class="grow"></span><a class="h3link" href="#/leads">View all leads →</a></h3><p class="hint lead">The latest driver leads in your pipeline</p>
           ${r.recent.length ? `<div class="scroll"><table class="mini recent"><thead><tr><th>Driver</th><th>Source</th><th>Stage</th><th>Recruiter</th><th>Next step</th></tr></thead><tbody>${r.recent.map((d) => `<tr><td><div class="who1">${App.avatar(d.name, 'sm')}<div><a class="nml" href="#/driver/${d.id}"><b>${esc(d.name)}</b></a><div class="small mut">${[d.mode === 'Owner-operators' ? 'Owner operator' : d.mode ? 'Company driver' : '', d.expYears !== null ? `${d.expYears} yrs exp` : ''].filter(Boolean).join(', ') || 'No details yet'}</div></div></div></td>
@@ -112,24 +113,34 @@
       ${g.team.length > 1 ? `<h4>Team today</h4><ul class="cteam">${g.team.map((p) => `<li class="${p.me ? 'me' : ''}${p.met ? ' done' : ''}"><span>${esc(p.me ? 'You' : p.name.split(/\s+/)[0])}</span><b>${p.met ? '✓' : p.pct + '%'}</b><span class="cbar"><i style="width:${p.pct}%"></i></span></li>`).join('')}</ul>` : ''}
     </section>`;
   }
+  const waitText = (iso) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.round(m / 60)} h` : plural(Math.round(m / 1440), 'day'); };
+  // one list, in the order to work it: promised call times, then new drivers nobody has called (the last 3 days first), then follow-ups
+  function callNow(r) {
+    const tries = (d) => (d.tries ? `<div class="small mut">${plural(d.tries, 'try', 'tries')}, not reached</div>` : '');
+    const rows = [...r.calls.filter((d) => d.callback).map((d) => [d, App.cbChip({ ...d.callback, state: 'due' })]),
+      ...(r.fresh || []).map((d) => [d, `<span class="fu due">${d.tries ? 'New, not reached yet' : 'New, nobody called'}</span><div class="small mut">waiting ${waitText(d.since)}</div>`]),
+      ...r.calls.filter((d) => !d.callback).map((d) => [d, `<span class="fu${d.followUp <= r.today ? ' due' : ''}">Follow-up ${esc(fuText(d.followUp))}</span>`])];
+    const tr = ([d, why]) => `<tr><td><a href="#/driver/${d.id}"><b>${esc(d.name)}</b></a><div>${badge(d.status)}</div></td>
+      <td>${(d.phones || []).map((p) => App.phone(p)).join('') || '<span class="none">No phone</span>'}</td><td>${why}${tries(d)}</td>
+      <td><div class="clamp small">${esc(d.lastNote || '') || '<span class="none">No notes</span>'}</div></td></tr>`;
+    const table = (l) => `<div class="scroll"><table class="mini calls"><thead><tr><th>Driver</th><th>Phone</th><th>Why now</th><th>Last note</th></tr></thead><tbody>${l.map(tr).join('')}</tbody></table></div>`;
+    const more = (r.freshTotal || 0) - (r.fresh || []).length;
+    return `<section class="card callnow"><h3>Call now${rows.length ? ` <span class="cnt">${rows.length + Math.max(0, more)}</span>` : ''}</h3>
+      ${rows.length ? `<p class="hint lead">Work it from the top: promised call times, then new drivers, then follow-ups.</p>${table(rows.slice(0, 8))}${rows.length > 8 ? `<details><summary class="small">Show ${rows.length - 8} more</summary>${table(rows.slice(8))}</details>` : ''}${more > 0 ? `<p class="hint foot"><a href="#/leads?owner=me&stage=new">${plural(more, 'more new lead')}</a></p>` : ''}`
+        : '<p class="hint">Nobody to call right now. New drivers and follow-ups that are due show up here.</p>'}</section>`;
+  }
   function myDay(r) {
     const s = r.stats; const c = Object.fromEntries(r.pipeline.map((x) => [x.status, x.n]));
     const stages = S.me.route.filter((x) => x !== 'Invited'); const max = Math.max(1, ...stages.map((x) => c[x] || 0));
     return `<main class="dash"><div class="hero"><picture class="heroimg" aria-hidden="true"><source srcset="/img/hero.webp" type="image/webp"><img src="/img/hero.jpg" alt=""></picture>
         ${App.pageHead('My day', '', '<button class="btn primary lg" data-act="addLead">' + App.plus + ' Add lead</button>')}
         <div class="greet"><h2>${greet()}, ${firstName()}</h2>${s.due ? `<span class="ok warn">${plural(s.due, 'follow-up')} due</span>` : '<span class="ok">No follow-ups waiting</span>'}</div></div>
-      <div class="tiles">${App.tile('cal', s.due, 'follow-ups due', { tone: s.due ? 'r' : '', href: '#/leads?owner=me&due=1' })}${App.tile('warn', s.cold, 'leads going cold', { tone: s.cold ? 'y' : '', href: '#/leads?owner=me&cold=1' })}
+      <div class="tiles five">${App.tile('cal', s.due, 'follow-ups due', { tone: s.due ? 'r' : '', href: '#/leads?owner=me&due=1' })}${App.tile('warn', s.cold, 'leads going cold', { tone: s.cold ? 'y' : '', href: '#/leads?owner=me&cold=1' })}
         ${App.tile('lead', s.owned, 'your leads in progress', { href: '#/leads?owner=me&working=1' })}${App.tile('clip', r.onboarding.length, 'your drivers in onboarding', { href: '#/onboarding' })}${App.tile('people', r.unassigned, 'leads up for grabs', { href: '#/leads?owner=none&working=1' })}</div>
-      ${r.unlog}${r.drops || ''}${r.plan}
+      ${r.unlog}${callNow(r)}${r.drops || ''}${r.plan}
       ${challengeCard(r.goal, s.due, r.badges)}
       <div class="dgrid">
         <div>${r.tips}${r.fill}
-          <section class="card"><h3>Call list</h3>
-            ${r.calls.length ? `<div class="scroll"><table class="mini calls"><thead><tr><th>Driver</th><th>Phone</th><th>Follow-up</th><th>Last note</th></tr></thead><tbody>${r.calls.map((d) => `<tr><td><a href="#/driver/${d.id}"><b>${esc(d.name)}</b></a><div>${badge(d.status)}</div></td>
-              <td>${(d.phones || []).map((p) => App.phone(p)).join('') || '<span class="none">No phone</span>'}</td>
-              <td>${d.callback ? App.cbChip({ ...d.callback, state: 'due' }) : `<span class="fu${d.followUp <= r.today ? ' due' : ''}">${esc(fuText(d.followUp))}</span>`}</td><td><div class="clamp small">${esc(d.lastNote || '') || '<span class="none">No notes</span>'}</div></td></tr>`).join('')}</tbody></table></div>`
-              : '<p class="hint">No follow-ups due. Put a follow-up date on every lead you are working, and it shows up here on the right day.</p>'}
-          </section>
           ${r.cold.length ? `<section class="card"><h3>Going cold</h3><ul class="list">${r.cold.map((d) => `<li><span class="grow"><a class="nml" href="#/driver/${d.id}"><b>${esc(d.name)}</b></a> ${badge(d.status)}</span><span class="small mut">quiet for ${plural(daysSince(d.updatedAt), 'day')}</span></li>`).join('')}</ul>
             <p class="hint foot">These have no follow-up date. Call them, or set a date, or close them out.</p></section>` : ''}
         </div>
@@ -145,7 +156,7 @@
   }
   async function viewHome() {
     const live = App.drawing();
-    const [r, g, bd] = await Promise.all([api('/api/dashboard'), S.me.role === 'admin' ? null : api('/api/challenge').catch(() => null), S.me.role === 'admin' ? null : api('/api/badges').catch(() => null)]); if (!live()) return;
+    const [r, g, bd] = await Promise.all([api('/api/dashboard'), S.me.role === 'admin' ? null : api('/api/challenge').catch(() => null), S.me.role === 'admin' ? null : api('/api/badges?quick=1').catch(() => null)]); if (!live()) return;
     const member = S.me.role !== 'admin';
     const [fg, fe, plan, tips, unlog] = await Promise.all([api('/api/fleet/goal').catch(() => null), api('/api/fleet/empty').catch(() => null), member ? api('/api/plan').catch(() => null) : null, member ? api('/api/coaching').then((x) => x.tips).catch(() => []) : [], member ? App.unloggedBar() : '']);
     r.drops = App.dropsCard(await api('/api/dropouts').catch(() => null));
@@ -154,7 +165,7 @@
     r.badges = bd;
     document.title = (r.role === 'admin' ? 'Dashboard' : 'My day') + ' · FleetHire';
     view.innerHTML = header('home') + (r.role === 'admin' ? adminHome(r) : myDay(r));
-    App.casesCard(document.getElementById('homeCases'), '', { title: 'Road cases now' });
+    App.casesCard(document.getElementById('homeCases'), '', { title: 'Road cases now', rows: true });
     App.every(60000, viewHome);
   }
 
@@ -228,7 +239,7 @@
         <td class="lmsg">${lastMsgCell(d.lastMsg)}</td>
         <td class="azc"><label class="azchk" title="${azv ? 'Verified by Amazon' : `Amazon Relay: ${az ? az.label : 'not started'}. Tick when Amazon verifies him.`}"><input type="checkbox" data-ch="azVerified" data-id="${d.id}" ${azv ? 'checked' : ''} aria-label="${esc(d.name)} verified on Amazon"></label>${azv ? '' : `<div class="small mut clip1">${az ? esc(az.label) : 'Not started'}</div>`}</td>
         <td><div class="obprog"><span class="pbar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></span><span class="cpill${done === total && total ? ' full' : ''}">${done}/${total}</span></div>
-          <div class="small mut clip1">${next ? `Next: ${esc(next.label)}` : 'All done, ready to mark hired'}</div></td>
+          ${next || !total ? `<div class="small mut clip1">${next ? `Next: ${esc(next.label)}` : 'No steps'}</div>` : `<button type="button" class="btn primary sm" data-act="obHire" data-id="${d.id}" data-name="${esc(d.name)}" data-truck="${d.truck || oo ? 1 : 0}">Mark hired</button>`}</td>
         <td class="small">${d.ownerId ? esc(person(d.ownerId)) : '<span class="none">Nobody</span>'}<div class="obacts">${d.telegramLink ? `<a class="obic tg" href="${esc(d.telegramLink)}" target="_blank" rel="noopener noreferrer" title="Open his Telegram group" aria-label="Open ${esc(d.name)}'s Telegram group">${OB_ICON.tg}</a>` : ''}<button type="button" class="obic odrop" data-act="dropRow" data-id="${d.id}" data-name="${esc(d.name)}" title="Dropped out" aria-label="${esc(d.name)} dropped out">${OB_ICON.drop}</button></div></td>
         <td><button class="caret" data-act="boardOpen" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Hide' : 'Show'} the checklist for ${esc(d.name)}"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 6 4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td></tr>
         ${isOpen ? `<tr class="ostep${alt}"><td colspan="11"><div class="ohead"><b>Onboarding checklist (${plural(total, 'step')})</b><span class="grow"></span><span class="small mut">Done ${done}, not done ${total - done}</span></div>
@@ -239,8 +250,8 @@
     const lastMsgCell = (m) => !m ? '<span class="none">No messages</span>'
       : `<div class="small mut">${m.indeed ? 'Indeed' : `<b>${esc(m.who)}</b>, ${esc(App.teamWhen(m.at))}`}</div><div class="clamp lmtext" title="${esc(m.text)}">${esc(m.text) || '<span class="none">(empty)</span>'}</div>`;
     const table = (list, title, oo) => list.length ? `<h3 class="obsub">${title} <span class="cnt">${list.length}</span></h3>
-      <div class="sheet"><table class="board2 obt"><colgroup><col style="width:17%"><col style="width:146px"><col style="width:150px"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col style="width:200px"><col style="width:92px"><col style="width:150px"><col style="width:9%"><col style="width:40px"></colgroup>
-        <thead><tr><th>Driver</th><th>Phone</th><th>Email</th><th>Company</th><th>${oo ? 'Their truck' : 'Truck'}</th><th>Arrival</th><th>Last message</th><th title="Verified by Amazon">Amazon ✓</th><th>Progress</th><th>Recruiter</th><th></th></tr></thead><tbody>${list.map((d, k) => row(d, k)).join('')}</tbody></table></div>` : '';
+      <div class="sheet"><table class="board2 obt"><colgroup><col style="width:17%"><col style="width:146px"><col class="cem" style="width:150px"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col class="clm" style="width:200px"><col style="width:92px"><col style="width:150px"><col style="width:9%"><col style="width:40px"></colgroup>
+        <thead><tr><th>Driver</th><th>Phone</th><th class="emcell">Email</th><th>Company</th><th>${oo ? 'Their truck' : 'Truck'}</th><th>Arrival</th><th class="lmsg">Last message</th><th title="Verified by Amazon">Amazon ✓</th><th>Progress</th><th>Recruiter</th><th></th></tr></thead><tbody>${list.map((d, k) => row(d, k)).join('')}</tbody></table></div>` : '';
     const byType = (list) => {
       const co = list.filter((d) => d.mode !== 'Owner-operators'), oo = list.filter((d) => d.mode === 'Owner-operators');
       return table(co, 'Company drivers', false) + table(oo, 'Owner operators', true);
@@ -329,7 +340,7 @@
         </tbody></table></div></section>`).join('') || '<div class="empty"><p>No trucks in this group.</p></div>') + `<p class="hint foot">Each company has its own table, empty trucks first. Click a unit number for the truck's own page: oil changes, shop visits, drivers and costs.</p>`
         : `<div class="empty"><p>No trucks listed yet.</p>Add your trucks, and mark the ones that already have a driver. Empty trucks can then be picked during onboarding.</div>`}
     </main>`;
-    if (S.me.role !== 'member') App.casesCard(document.getElementById('truckCases'), '', { title: 'Road cases now' }); // road cases are not a recruiter's
+    if (S.me.role !== 'member') App.casesCard(document.getElementById('truckCases'), '', { title: 'Road cases now', rows: true }); // road cases are not a recruiter's
   }
   on('truckFilter', (b) => { truckFilter = truckFilter === b.dataset.k && b.classList.contains('ftile') ? '' : b.dataset.k; viewTrucks(); });
   onChange('truckCo', (el) => { truckCo = el.value; viewTrucks(); });
@@ -373,6 +384,8 @@
 
   App.route(/^#\/$/, viewHome);
   App.route(/^#\/onboarding$/, viewOnboarding);
+  on('obHire', async (b) => { if (!confirm(`Mark ${b.dataset.name} as hired?${+b.dataset.truck ? '' : ' He has no truck yet.'} He moves to Active drivers.`)) return;
+    b.disabled = true; try { await api('/api/drivers/' + b.dataset.id, { method: 'PATCH', body: { status: 'Hired' } }); toast(`${b.dataset.name} is hired`); App.render(); } catch (e) { b.disabled = false; fail(e); } });
   on('dropRow', (b) => App.dropDialog({ id: +b.dataset.id, name: b.dataset.name }, () => App.render()));
   App.route(/^#\/trucks$/, viewTrucks);
 })();

@@ -60,6 +60,11 @@ function session() {
   let r = await dee.s('/api/train/shop'); ok(r.balance === 0, 'the entry is taken from the XP balance');
 
   // ---------- Monday: the tournament opens, the cases are written ----------
+  // the AI is out of reach first: that is not a failed try
+  await tour.tick(at(0, '08:00', 1), async () => { throw Object.assign(new Error('busy'), { kind: 'retry' }); });
+  ok((await q(`SELECT case_tries n FROM tour_weeks WHERE week = $1`, [week])).rows[0].n === 0, 'the AI out of reach does not use up a try to write the cases');
+  ok((await q(`SELECT to_char(closes_at AT TIME ZONE $2, 'ID HH24:MI') c FROM tour_weeks WHERE week = $1`, [week, db.settings.tz])).rows[0].c === '7 20:00', 'the round closes on Sunday at 20:00, team time');
+  await q(`UPDATE tour_weeks SET closes_at = now() + interval '3 days' WHERE week = $1`, [week]); // so these checks work on any day
   await tour.tick(at(0, '09:00', 1), ask);
   r = await dee.s('/api/train/shop'); ok(r.balance === 200 && (await q(`SELECT state FROM tour_weeks WHERE week = $1`, [old])).rows[0].state === 'cancelled', 'too few players by Saturday: cancelled, and the XP is back');
   ok(asked.cases === 1 && (await q(`SELECT jsonb_array_length(cases) n FROM tour_weeks WHERE week = $1`, [week])).rows[0].n === 5, 'on Monday the week opens and the AI writes five cases');
@@ -71,6 +76,10 @@ function session() {
   // ---------- joining ----------
   r = await eve.s('/api/train/tour/join', {}); ok(r.status === 409 && /150 more XP/.test(r.error), 'not enough XP: no entry');
   r = await A('/api/train/tour/join', {}); ok(r.status === 403, 'only dispatchers play');
+  await q(`UPDATE tour_weeks SET min_players = 4 WHERE week = $1`, [week]); await tour.tick(at(3, '13:00', 4), ask); await tour.tick(at(3, '14:00', 4), ask);
+  ok((await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE '0 of the 4 players%'`, [ann.id])).rows[0].n === 1, 'on Thursday, short of players: the dispatchers are told once');
+  const twice = await Promise.all([bob.s('/api/train/tour/join', {}), bob.s('/api/train/tour/join', {}), bob.s('/api/train/shop')]);
+  ok(twice.filter((x) => x.status === 200 && x.ok).length === 1 && (await bob.s('/api/train/shop')).balance === 100, 'two clicks at once take the entry once'); await bob.s('/api/train/tour/leave', {});
   r = await ann.s('/api/train/tour/join', {}); ok(r.status === 200 && r.balance === 300, 'joining takes the entry from the balance');
   r = await ann.s('/api/train/tour/join', {}); ok(r.status === 409, 'nobody joins twice');
   r = await ann.s('/api/train/tour/leave', {}); ok(r.status === 200 && (await ann.s('/api/train/shop')).balance === 500, 'leaving before Saturday gives the XP back');
@@ -102,11 +111,19 @@ function session() {
   for (let n = 1; n <= 5; n++) { await ans(bob, n, 'first', n <= 3 ? 'GOOD an acceptable first answer to this case.' : 'I tell the driver to keep going and say nothing.'); r = await ans(bob, n, 'twist', '', true); }
   r = await ans(bob, 6, 'essay', '', true);
   ok(r.me.finished, 'a skipped answer or essay counts as given, with nothing in it');
+  // close to the end of the round: only the minutes that are left
+  await q(`UPDATE tour_weeks SET closes_at = now() + interval '10 minutes' WHERE week = $1`, [week]);
+  r = await cal.s('/api/train/tour'); ok(r.me.minutes >= 9 && r.me.minutes <= 10, 'a player who starts late is told how many minutes he really has');
+  await cal.s('/api/train/tour/start', {}); r = await cal.s('/api/train/tour'); ok(new Date(r.me.endsAt) - Date.now() < 10.1 * 60000, 'and his clock ends when the round closes');
+  await q(`UPDATE tour_entries SET started_at = NULL WHERE user_id = $1 AND week = $2`, [cal.id, week]); await q(`UPDATE tour_weeks SET closes_at = now() + interval '3 days' WHERE week = $1`, [week]);
   // Cal: starts, answers one, and runs out of time
   await cal.s('/api/train/tour/start', {}); await ans(cal, 1, 'first', 'GOOD one answer before the time ran out for me.');
+  r = await cal.s('/api/train/tour/draft', { step: 1, phase: 'first', text: 'an old page' }); ok(r.status === 409, 'a draft for an answer already sent is refused');
+  r = await cal.s('/api/train/tour/draft', { step: 1, phase: 'twist', text: 'I was still writing this', pasted: 12 }); ok(r.status === 200 && (await cal.s('/api/train/tour')).me.draft === 'I was still writing this', 'what he is typing is kept on the server');
   await q(`UPDATE tour_entries SET started_at = now() - interval '2 hours' WHERE user_id = $1 AND week = $2`, [cal.id, week]);
   r = await ans(cal, 1, 'twist', 'GOOD this one comes after the clock has run out.'); ok(r.status === 409 && r.over, 'when the time is up nothing more is taken');
   r = await cal.s('/api/train/tour'); ok(r.me.finished, 'and his round is closed with what he wrote');
+  const ca = (await q(`SELECT answers, seconds FROM tour_entries WHERE user_id = $1 AND week = $2`, [cal.id, week])).rows[0]; ok(ca.answers[0].twist === 'I was still writing this' && ca.answers[0].twistPaste === 12 && ca.seconds === 45 * 60, 'the answer he had not sent yet counts');
   await tour.tick(at(5, '18:00', 6), ask);
   ok((await q(`SELECT state FROM tour_weeks WHERE week = $1`, [week])).rows[0].state === 'live', 'the round stays open while a player has not played');
 
@@ -114,6 +131,9 @@ function session() {
   await q(`INSERT INTO tg_people (tg_id, name, role, user_id, profile, profile_at) VALUES (770001, 'Ann Best', 'dispatch', $1, $2, now())`, [ann.id, JSON.stringify({ scores: [{ area: 'follow_through', score: 5, seen: 'closes every issue she opens' }, { area: 'updates', score: 3, seen: 'updates come when asked' }] })]);
 
   // ---------- Sunday 20:00: closed and judged ----------
+  await tour.tick(at(6, '12:30', 7), ask); ok((await q(`SELECT count(*)::int n FROM notices WHERE user_id = $1 AND text LIKE 'You have not played yet%'`, [dee.id])).rows[0].n === 1, 'on Sunday at noon a player who has not played is reminded');
+  await tour.tick(at(6, '20:01', 7), async () => { throw Object.assign(new Error('no credit'), { kind: 'account' }); });
+  ok((await q(`SELECT max(judge_tries) n, min(state) s FROM tour_entries e JOIN tour_weeks w ON w.week = e.week WHERE e.week = $1`, [week])).rows[0].n === 0, 'the AI out of reach: no try to judge is used up');
   await tour.tick(at(6, '20:05', 7), ask);
   const row = (await q(`SELECT state FROM tour_weeks WHERE week = $1`, [week])).rows[0];
   ok(row.state === 'review' && asked.verdicts.length === 3, 'on Sunday evening the round closes and every player who played is judged');
@@ -129,6 +149,11 @@ function session() {
   r = await A('/api/train/tour/admin'); const wk = r.weeks.find((x) => x.week === week);
   ok(wk.state === 'review' && wk.entries.map((e) => e.name).join() === 'Ann Best,Bob Middle,Cal Late,Dee Noshow' && wk.entries[0].result.list[0].first.startsWith('GOOD I call') && wk.cases[0].hidden === 'SECRET-HIDDEN-1' && wk.essay.looks === 'SECRET-ESSAY-LOOKS' && wk.entries[0].result.essay.score === 8 && wk.entries[0].result.essay.text.startsWith('ESSAYTEXT word'), 'the admin sees the players in order, their answers and the cases with the judge\'s notes');
   r = await A('/api/train/tour/paid', { week }); ok(r.status === 409, 'no prize to pay before a winner is confirmed');
+  const kept = (await q(`SELECT id, verdict FROM tour_entries WHERE user_id = $1 AND week = $2`, [bob.id, week])).rows[0]; await q(`UPDATE tour_entries SET verdict = NULL WHERE id = $1`, [kept.id]);
+  r = await A('/api/train/tour/confirm', { week }); ok(r.status === 409 && r.unjudged === 1 && /Bob Middle/.test(r.error), 'nobody is confirmed while a player who could still win is not judged');
+  r = await A('/api/train/tour/admin'); ok(r.weeks.find((x) => x.week === week).entries.find((e) => e.userId === bob.id).failed, 'and he can be judged again, as often as needed');
+  await q(`UPDATE tour_entries SET verdict = $2 WHERE id = $1`, [kept.id, JSON.stringify(kept.verdict)]);
+  ok(wk.entries.find((e) => e.userId === cal.id).pace[0].pasted === 12, 'the admin sees the time and the pasted text of each answer');
   r = await A('/api/train/tour/confirm', { week }); ok(r.status === 200 && r.weeks.find((x) => x.week === week).winnerId === ann.id, 'the admin confirms the leader as the winner');
   r = await A('/api/train/tour/confirm', { week }); ok(r.status === 409, 'a winner is confirmed once');
   r = await bob.s('/api/train/tour');

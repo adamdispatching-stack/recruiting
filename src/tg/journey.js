@@ -44,7 +44,8 @@ async function load() {
   const typ = await require('./learn').typical().catch(() => ({}));
   const emptyTrucks = +((await q(`SELECT count(*)::int n FROM trucks WHERE driver_id IS NULL AND driver_name IS NULL AND NOT out_of_service`).catch(() => ({ rows: [{ n: 0 }] }))).rows[0] || {}).n || 0;
   return ds.map((d) => ({ ...d, typ, emptyTrucks, lead: d.status !== 'Onboarding', arrive: day(d.arrive), arrived: day(d.arrived), group: groups.find((g) => g.driver_id === d.id) || null, unit: (units.find((u) => u.driver_id === d.id) || {}).unit || null,
-    teamOpen: open.filter((x) => x.driver_id === d.id).map((x) => x.key).sort((a, b) => Object.keys(TEAM_TODO).indexOf(a) - Object.keys(TEAM_TODO).indexOf(b)), // checklist order orient: orient.find((x) => x.driver_id === d.id) || null,
+    teamOpen: open.filter((x) => x.driver_id === d.id).map((x) => x.key).sort((a, b) => Object.keys(TEAM_TODO).indexOf(a) - Object.keys(TEAM_TODO).indexOf(b)), // checklist order
+    orient: orient.find((x) => x.driver_id === d.id) || null,
     spoke: (spoke.find((x) => x.driver_id === d.id) || {}).at || null, who: who[d.id] }));
 }
 
@@ -258,5 +259,5 @@ async function fromReply(chat, m, who) {
   return true;
 }
 
-function start() { setInterval(() => tick().catch((e) => console.error('journey tick', e.message)), +process.env.TG_JOURNEY_MS || 10 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('journey tick', e.message)), +process.env.TG_JOURNEY_MS || 10 * 60000); }
 module.exports = { start, tick, load, owed, onButton, fromReply };

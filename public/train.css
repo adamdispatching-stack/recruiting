@@ -244,7 +244,7 @@ button.gm-row.on,.gm-row.hit{border-color:var(--green);box-shadow:inset 0 0 0 1p
 .gm-dlg h3{margin:18px 0 6px;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.7px}
 .gm-dlg .kv{margin:0 0 6px;font-size:14.5px;line-height:1.45}
 .tk-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.tk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:13px 14px;border-radius:12px;background:#fff;border:1px solid var(--line)}
+.tk:not(td){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:13px 14px;border-radius:12px;background:#fff;border:1px solid var(--line)}
 .tk.open{border-left:3px solid #D69E00} .tk.fixed{border-left:3px solid var(--green)} .tk.scheduled{border-left:3px solid var(--blue)}
 .tk .h{display:flex;flex-wrap:wrap;gap:6px 9px;align-items:baseline}
 .tk .h a{font-size:16px;font-weight:700;color:var(--ink);text-decoration:none}

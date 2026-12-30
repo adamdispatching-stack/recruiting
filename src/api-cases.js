@@ -40,7 +40,7 @@ module.exports = (app) => {
     const now = C.nextStep({ done }, c.steps);
     await q(`UPDATE tg_cases SET done = $2, last_at = now(), step_since = CASE WHEN $3 THEN now() ELSE step_since END, warned_step = CASE WHEN $3 THEN NULL ELSE warned_step END WHERE id = $1`, [c.id, done, now !== was]);
     await require('./tg/bot').log('case', `Case "${c.title}": step ${n} ${(req.body || {}).done === false ? 'not done' : 'done'} (${req.user.name})`, { chatId: c.chat_id, driverId: c.driver_id, who: req.user.name });
-    if (now && now !== was && c.status === 'open') {
+    if (now && now !== was && (req.body || {}).done !== false && c.status === 'open') { // unticking a step by mistake never writes to the driver again
       const mode = ((await q(`SELECT mode FROM tg_chats WHERE chat_id = $1`, [c.chat_id])).rows[0] || {}).mode === 'updater' ? 'updater' : 'watch';
       const s = c.steps[now - 1]; if (s && s.driver) {
         if (mode === 'updater') await require('./tg/bot').send(c.chat_id, require('./tg/bot').esc(s.driver)).catch(() => {});
@@ -100,7 +100,8 @@ module.exports = (app) => {
       return res.json({ ok: true });
     }
     const st = b.status === 'home' ? 'home' : b.status === 'cancelled' ? 'cancelled' : 'planned';
-    if (cur) await q(`UPDATE home_time SET status = $2, leave_on = coalesce($3, leave_on), back_on = $4, needs_ticket = $5, confirmed_at = CASE WHEN $6 THEN now() ELSE confirmed_at END, confirm_asked_at = CASE WHEN $6 THEN coalesce(confirm_asked_at, now()) ELSE confirm_asked_at END, updated_at = now() WHERE id = $1`,
+    if (cur) await q(`UPDATE home_time SET status = $2, leave_on = coalesce($3, leave_on), back_on = $4::date, needs_ticket = $5, confirmed_at = CASE WHEN $6 THEN now() WHEN back_on IS DISTINCT FROM $4::date THEN NULL ELSE confirmed_at END,
+        confirm_asked_at = CASE WHEN $6 THEN coalesce(confirm_asked_at, now()) WHEN back_on IS DISTINCT FROM $4::date THEN NULL ELSE confirm_asked_at END, late_told_at = CASE WHEN back_on IS DISTINCT FROM $4::date THEN NULL ELSE late_told_at END, updated_at = now() WHERE id = $1`,
       [cur.id, st, ok(b.leaveOn), ok(b.backOn), b.needsTicket === true, !!b.confirmed]);
     else await q(`INSERT INTO home_time (driver_id, status, leave_on, back_on, needs_ticket, confirmed_at) VALUES ($1, $2, $3, $4, $5, $6)`, [d.id, st, ok(b.leaveOn), ok(b.backOn), b.needsTicket === true, b.confirmed ? new Date() : null]);
     await lib.history(d.id, `Home time: ${st === 'home' ? 'at home' : st === 'cancelled' ? 'called off' : 'planned'}${ok(b.backOn) ? ', back ' + require('./hometime').nice(b.backOn) : ''}`, req.user.name, 'web').catch(() => {});

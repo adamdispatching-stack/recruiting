@@ -104,7 +104,9 @@ const sql = async (text, params) => {
   ok((await admin('/api/drivers?q=522-99')).body.total === 1, 'search finds phone digits');
   ok((await admin('/api/drivers?q=cdl drivers pa')).body.total === 1, 'search finds the source detail');
   ok((await admin('/api/drivers?source=Facebook')).body.total === 1 && (await admin('/api/drivers?owner=' + samId)).body.total === 1 && (await admin('/api/drivers?owner=none')).body.total === 0, 'filters: source, recruiter, unassigned');
-  ok((await don('/api/drivers?due=1')).body.total === 1, 'follow-ups due today are listed');
+  const tried = (await don('/api/drivers/' + frank)).body.driver.followUp;
+  ok((await don('/api/drivers?due=1')).body.total === 0 && tried > meA.today, 'called today with no answer: the follow-up comes back tomorrow');
+  ok((await patch(don, '/api/drivers/' + frank, { followUp: meA.today })).status === 200 && (await don('/api/drivers?due=1')).body.total === 1, 'follow-ups due today are listed');
 
   console.log('\n# who owns a lead');
   ok((await patch(sam, '/api/drivers/' + frank, { ownerId: samId })).status === 403, 'a recruiter cannot take someone else\'s lead');

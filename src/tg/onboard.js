@@ -407,6 +407,6 @@ async function answerFromWebsite(qid, answer, user) {
   await learn(qn, answer, user.name, k && k.kind === 'accounting' ? 'accounting' : 'general');
   return true;
 }
-function start() { setInterval(() => tick().catch((e) => console.error('onb tick', e.message)), +process.env.TG_TICK_MS || 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('onb tick', e.message)), +process.env.TG_TICK_MS || 60000); }
 bot.handlers.dispatch = { begin, onButton, onMessage, status, setMode };
 module.exports = { teamSaid, savePaper, quietPaper, grade, sendDraft, draft, start, tick, caseOf, setMode, MODES, answerFromWebsite, qa, learnFrom, tell, companyFacts, REPORT, RESULT };

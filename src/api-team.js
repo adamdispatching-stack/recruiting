@@ -76,7 +76,7 @@ async function streakAtStake(u) {
   if (done) return;
   const g = await challenge.progress(u);
   if (!g.on || !g.atStake) return;
-  const left = g.kinds.filter((k) => k.n < k.target).map((k) => `${k.target - k.n} ${{ post: 'posts', comment: 'comments', contact: 'drivers', chat: 'group chats' }[k.k]}`).join(', ');
+  const left = g.kinds.filter((k) => k.n < k.target).map((k) => `${k.target - k.n} ${{ picture: 'ad pictures', post: 'posts', comment: 'comments', contact: 'drivers', chat: 'group chats', ppost: 'personal posts', pcomment: 'other comments' }[k.k]}`).join(', ');
   await db.notify(db.pool, u.id, 'goal', `Keep your ${g.streak}-day streak: ${left} left today`, '#/facebook');
 }
 
@@ -211,12 +211,20 @@ module.exports = (app) => {
         FROM drivers d WHERE d.owner_id = $1 AND ((d.follow_up IS NOT NULL AND d.follow_up <= $2::date) OR (d.callback_state = 'due' AND (d.callback_at AT TIME ZONE $3)::date <= $2::date))
         ORDER BY (d.callback_state = 'due') DESC, d.callback_at, d.follow_up, d.updated_at DESC LIMIT 40`, [u.id, day.today, db.settings.tz]);
       const cold = await q(`SELECT id, name, status, phones, updated_at FROM drivers d WHERE d.owner_id = $1 AND d.status = ANY($2::text[]) AND d.follow_up IS NULL AND d.updated_at < now() - make_interval(days => $3::int) ORDER BY d.updated_at LIMIT 15`, [u.id, db.ACTIVE, db.COLD_DAYS]);
+      // new drivers with a phone number that nobody has talked to: those of the last 3 days first (the longest wait on top), then older ones, the newest first. One tried today is back tomorrow.
+      const TRIES = `(SELECT count(*)::int FROM notes n WHERE n.driver_id = d.id AND n.kind = 'call' AND n.outcome <> 'Talked' AND n.created_at > now() - interval '14 days')`;
+      const fresh = await q(`SELECT id, name, status, phones, coalesce(assigned_at, lead_at, created_at) since, ${TRIES} tries, (SELECT ${lib.NOTE_TEXT} FROM notes n WHERE n.driver_id = d.id ORDER BY n.updated_at DESC LIMIT 1) last_note, count(*) OVER ()::int total
+        FROM drivers d WHERE d.owner_id = $1 AND d.status = ANY($2::text[]) AND d.worked_at IS NULL AND d.follow_up IS NULL AND cardinality(d.phones) > 0 AND coalesce(d.callback_state, '') <> 'due'
+          AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.driver_id = d.id AND n.kind IS NOT NULL AND (n.created_at AT TIME ZONE $3)::date = $4::date)
+        ORDER BY (coalesce(assigned_at, lead_at, created_at) > now() - interval '3 days') DESC, CASE WHEN coalesce(assigned_at, lead_at, created_at) > now() - interval '3 days' THEN coalesce(assigned_at, lead_at, created_at) END, coalesce(assigned_at, lead_at, created_at) DESC LIMIT 10`, [u.id, db.FRESH.filter((x) => x !== 'Invited'), db.settings.tz, day.today]);
+      const tried = Object.fromEntries((await q(`SELECT d.id, ${TRIES} tries FROM drivers d WHERE d.id = ANY($1::int[])`, [calls.rows.map((d) => d.id)])).rows.map((x) => [x.id, x.tries]));
       const pipe = await q(`SELECT status, count(*)::int n FROM drivers WHERE owner_id = $1 GROUP BY 1`, [u.id]);
       const pool = await q(`SELECT count(*)::int n FROM drivers d WHERE ${lib.unownedSql()} AND status = ANY($1::text[])`, [db.ACTIVE]);
       const onb = await q(`SELECT d.id, d.name, o.expected_arrival, o.arrived_on, (SELECT count(*) FROM checklist c WHERE c.driver_id = d.id)::int total, (SELECT count(*) FROM checklist c WHERE c.driver_id = d.id AND c.done)::int done
         FROM drivers d JOIN onboarding o ON o.driver_id = d.id WHERE d.owner_id = $1 AND d.status = 'Onboarding' ORDER BY o.expected_arrival NULLS LAST`, [u.id]);
       return res.json({ role: 'member', now, today: day.today, tz, stats,
-        calls: calls.rows.map((d) => ({ id: d.id, name: d.name, status: d.status, phones: d.phones, followUp: d.follow_up, mode: d.mode, location: d.location, lastNote: d.last_note, callback: d.callback_state === 'due' ? { at: d.callback_at, said: d.callback_said, tz: d.callback_tz } : null })),
+        calls: calls.rows.map((d) => ({ id: d.id, name: d.name, status: d.status, phones: d.phones, followUp: d.follow_up, mode: d.mode, location: d.location, lastNote: d.last_note, tries: tried[d.id] || 0, callback: d.callback_state === 'due' ? { at: d.callback_at, said: d.callback_said, tz: d.callback_tz } : null })),
+        fresh: fresh.rows.map((d) => ({ id: d.id, name: d.name, status: d.status, phones: d.phones, since: d.since, tries: d.tries, lastNote: d.last_note })), freshTotal: fresh.rows.length ? fresh.rows[0].total : 0,
         cold: cold.rows.map((d) => ({ id: d.id, name: d.name, status: d.status, phones: d.phones, updatedAt: d.updated_at })),
         pipeline: pipe.rows, unassigned: pool.rows[0].n,
         onboarding: onb.rows.map((d) => ({ id: d.id, name: d.name, expectedArrival: d.expected_arrival, arrivedOn: d.arrived_on, total: d.total, done: d.done })) });
@@ -235,6 +243,7 @@ module.exports = (app) => {
         (SELECT count(*) FROM drivers WHERE status = 'Hired' AND left_on IS NULL)::int active_drivers,
         (SELECT count(*) FROM drivers WHERE status = 'Hired' AND left_on IS NULL AND (cdl_expires <= t.today + 30 OR med_expires <= t.today + 30))::int expiring,
         (SELECT count(*) FROM drivers WHERE status = 'Hired' AND left_on IS NULL AND (cdl_expires IS NULL OR med_expires IS NULL))::int missing_docs,
+        (SELECT count(*) FROM tg_weeks w JOIN drivers d ON d.id = w.driver_id AND d.status = 'Hired' AND d.left_on IS NULL, jsonb_array_elements_text(coalesce(w.open, '[]')) x WHERE w.week > t.today - 63 AND NOT w.settled ? x)::int money_open,
         (SELECT count(*) FROM drivers WHERE status = 'Hired' AND left_on IS NULL AND out_since IS NOT NULL AND weeks_out IS NOT NULL AND out_since + round(weeks_out * 7)::int <= t.today + 3)::int due_home
       FROM (SELECT (now() AT TIME ZONE $1)::date today) t`, [tz, db.ACTIVE, db.COLD_DAYS])).rows[0];
     const pipe = await q(`SELECT status, count(*)::int n FROM drivers GROUP BY 1`);
@@ -261,7 +270,7 @@ module.exports = (app) => {
     const feed = await q(`SELECT a.*, u.name user_name FROM activity a JOIN users u ON u.id = a.user_id WHERE a.type NOT IN ('open', 'logout') ORDER BY a.at DESC LIMIT 40`);
     res.json({ role: 'admin', now, today: day.today, tz,
       attention: { due: att.due, unassigned: att.unassigned, cold: att.cold, arriving: att.arriving, late: att.late, stuck: att.stuck, ready: att.ready, onboarding: att.onboarding, emptyTrucks: att.empty_trucks, trucks: att.trucks,
-        activeDrivers: att.active_drivers, expiring: att.expiring, missingDocs: att.missing_docs, dueHome: att.due_home },
+        activeDrivers: att.active_drivers, expiring: att.expiring, missingDocs: att.missing_docs, moneyOpen: att.money_open, dueHome: att.due_home },
       pipeline: pipe.rows, week: { newLeads: moved.new_leads, forward: moved.forward }, month: { onboarded: moved.onboarded, hired: moved.hired },
       trend: { leads: [trend.leads_now, trend.leads_before], onboarded: [trend.onb_now, trend.onb_before], hired: [trend.hired_now, trend.hired_before] },
       recent: recent.rows.map((d) => ({ id: d.id, name: d.name, mode: d.mode, expYears: d.exp_years === null ? null : +d.exp_years, source: d.source, status: d.status, ownerId: d.owner_id, followUp: d.follow_up, companyId: d.company_id })),

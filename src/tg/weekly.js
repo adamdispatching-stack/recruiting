@@ -48,6 +48,7 @@ async function weeks(driverId) {
 
 // Sunday on: the week that just ended is written for every active driver whose groups had messages in it (and written
 // again if it was last made while the week was still running)
+const failed = new Map(); // driver and week -> tries that failed: after three the others go first (the button on his page still writes it)
 async function tick() {
   if (!ai.on()) return;
   const tz = db.settings.tz; const end = sunday(await today()); const week = plus(end, -7);
@@ -56,7 +57,8 @@ async function tick() {
   if (!had.length) return;
   const done = new Set((await q(`SELECT driver_id FROM tg_weeks WHERE week = $1::date AND (created_at AT TIME ZONE $3)::date >= $2::date`, [week, end, tz])).rows.map((r) => r.driver_id));
   let n = 0;
-  for (const id of had) { if (done.has(id)) continue; if (++n > 5) break; await buildWeek(id, week).catch((e) => console.error('tg week', id, e.message)); } // a few each round, the rest in the next
+  for (const id of had) { const k = id + ':' + week; if (done.has(id) || (failed.get(k) || 0) >= 3) continue; if (++n > 5) break; // a few each round, the rest in the next
+    await buildWeek(id, week).catch((e) => { failed.set(k, (failed.get(k) || 0) + 1); console.error('tg week', id, e.message); }); }
 }
-function start() { setInterval(() => tick().catch((e) => console.error('week tick', e.message)), +process.env.TG_WEEK_MS || 10 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('week tick', e.message)), +process.env.TG_WEEK_MS || 10 * 60000); }
 module.exports = { buildWeek, weeks, tick, start, sunday, plus };

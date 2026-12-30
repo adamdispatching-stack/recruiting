@@ -2195,3 +2195,23 @@ td.hisumc{min-width:220px}
 .acct{margin-top:14px;padding-top:12px}
 .acct .who b{font-size:14.5px}.acct .who span{font-size:12px;opacity:.6}
 @media (prefers-reduced-motion:reduce){.rhead .chev{transition:none}}
+
+/* road cases in one line each; folded set-up; money to settle */
+.caserows{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:hidden}
+.caserow{border-left:4px solid #D4A017}.caserow+.caserow{border-top:1px solid var(--line)}.caserow.late{border-left-color:#C0392B}
+.caserow summary{display:grid;grid-template-columns:minmax(140px,1.1fr) minmax(170px,1.3fr) minmax(0,2fr) auto;gap:4px 14px;align-items:baseline;padding:10px 14px;cursor:pointer;list-style:none}
+.caserow summary::-webkit-details-marker{display:none}.caserow summary:hover{background:#F7F8F6}.caserow[open] summary{background:#F7F8F6}
+.caserow .crw,.caserow .crt{font-size:13px;color:var(--mut)}.caserow .crn{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.caserow .crt{white-space:nowrap;text-align:right}.caserow .crt.bad{color:#A3261B;font-weight:600}
+.caserow .case{border:0;box-shadow:none;margin:0;border-radius:0}.caserow .case header h3{display:none}
+@media (max-width:760px){.caserow summary{grid-template-columns:1fr auto}.caserow .crw{grid-column:1/-1;order:3}.caserow .crn{grid-column:1/-1;order:4;white-space:normal}}
+.fold>summary,.monopen>summary{display:flex;gap:10px;align-items:baseline;justify-content:space-between;cursor:pointer}.fold>summary h3,.monopen>summary h3{margin:0;display:inline}.fold>summary::before,.monopen>summary::before{content:'▸';color:var(--mut)}.fold[open]>summary::before,.monopen[open]>summary::before{content:'▾'}
+.fold>summary h3,.monopen>summary h3{flex:1}.monopen{margin:0 0 14px}.monopen .list{margin-top:8px}.monopen .list li{align-items:center}.monopen .mdr{flex:none;width:210px}@media (max-width:700px){.monopen .list li{flex-wrap:wrap}.monopen .mdr{width:100%}}
+.callnow{margin-bottom:16px}.callnow details{margin-top:8px}.callnow summary{cursor:pointer;padding:4px 0}.plist details summary{cursor:pointer;padding:6px 0}
+.plancard .plist{margin:16px 0 10px;padding:6px 12px}.plancard .fld input[name=goal]{width:100%;max-width:640px}
+@media (min-width:1200px){.tiles.five{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* onboarding on a laptop: the progress and the Mark hired button stay in sight; the email and the last message are on the driver's page */
+@media (max-width:1560px){table.obt{min-width:1170px}table.obt .emcell,table.obt .cem{display:none}}
+@media (max-width:1420px){table.obt{min-width:940px}table.obt .lmsg,table.obt .clm,table.obt .obday{display:none}table.obt col:nth-child(1){width:21%!important}table.obt col:nth-child(2){width:156px!important}table.obt col:nth-child(4){width:7%!important}table.obt col:nth-child(5){width:12%!important}table.obt col:nth-child(8){width:84px!important}}
+/* My day on a phone: small figures, and each driver to call in a block with the number and the reason */
+@media (max-width:700px){.tiles.five{grid-template-columns:1fr 1fr;gap:8px}.tiles.five .tile{padding:10px;gap:9px}.tiles.five .ti{width:32px;height:32px}.tiles.five .num{font-size:21px}.tiles.five .lab{font-size:12.5px}
+.callnow thead{display:none}.callnow tr{display:grid;grid-template-columns:1fr auto;padding:8px 0;border-top:1px solid var(--line)}.callnow table.calls td{border:0;padding:3px 0;white-space:normal}.callnow td:nth-child(2){text-align:right}.callnow td:nth-child(4){display:none}.callnow td:nth-child(3){grid-column:1/-1}.callnow td:nth-child(3) div{display:inline;margin-left:6px}}

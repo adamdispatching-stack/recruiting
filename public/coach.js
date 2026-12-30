@@ -41,15 +41,17 @@
   }));
 
   // ---------- the morning plan ----------
+  // the first eight in sight; the rest one click away, and never ticked where nobody sees it
+  const more = (l) => l.slice(0, 8).join('') + (l.length > 8 ? `<details><summary class="small">${l.length - 8} more to choose from</summary>${l.slice(8).join('')}</details>` : '');
   function planCard(p) {
     if (!p.needed) return '';
     if (!p.plan) {
-      return `<section class="card plancard"><h3>Plan your day first</h3>
+      return `<section class="card plancard"><h3>Plan your day</h3>
         <p class="hint lead">Write your goal for today, and pick the calls you will make, with a time if you can. People who plan their calls this way make them far more often. Your manager sees your plan.</p>
         <form id="planForm"><label class="fld">My goal today<input name="goal" type="text" maxlength="300" required placeholder="Get 2 drivers to the Relay invite, call back every interested lead"></label>
-        ${p.suggestions.length ? `<fieldset class="plist"><legend>Calls I will make</legend>${p.suggestions.map((d) => `<label class="pitem"><input type="checkbox" name="d" value="${d.id}" ${d.callback || (d.followUp && d.followUp <= p.day) ? 'checked' : ''}>
+        ${p.suggestions.length ? `<fieldset class="plist"><legend>Calls I will make</legend>${more(p.suggestions.map((d, n) => `<label class="pitem"><input type="checkbox" name="d" value="${d.id}" ${n < 8 && (d.callback || (d.followUp && d.followUp <= p.day)) ? 'checked' : ''}>
           <span class="grow"><b>${esc(d.name)}</b> <span class="small mut">${esc(d.status)}</span>${d.callback ? ` ${App.cbChip({ at: d.callback, state: 'due' })}` : d.followUp && d.followUp <= p.day ? ' <span class="fu due small">follow-up due</span>' : ''}</span>
-          <input type="time" name="t${d.id}" aria-label="Time to call ${esc(d.name)}" value="${d.callback ? new Date(d.callback).toLocaleTimeString('en-GB', { timeZone: S.me.tz || 'America/New_York', hour: '2-digit', minute: '2-digit' }) : ''}"></label>`).join('')}</fieldset>` : '<p class="hint">No leads to call yet. Your goal can be about new leads.</p>'}
+          <input type="time" name="t${d.id}" aria-label="Time to call ${esc(d.name)}" value="${d.callback ? new Date(d.callback).toLocaleTimeString('en-GB', { timeZone: S.me.tz || 'America/New_York', hour: '2-digit', minute: '2-digit' }) : ''}"></label>`))}</fieldset>` : '<p class="hint">No leads to call yet. Your goal can be about new leads.</p>'}
         <p class="err" id="planErr" role="alert"></p><button class="btn primary">Save my plan</button></form></section>`;
     }
     const pl = p.plan;

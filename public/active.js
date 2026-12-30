@@ -60,7 +60,19 @@
       $('#hForm', d).onsubmit = async (e) => { e.preventDefault(); const f = new FormData(e.target);
         try { await api('/api/hometime', { method: 'POST', body: { driverId: id, status: f.get('status'), leaveOn: f.get('leaveOn'), backOn: f.get('backOn'), needsTicket: !!f.get('needsTicket'), confirmed: !!f.get('confirmed') } }); d.close(); toast('Saved'); viewActive(); } catch (er) { $('#hErr').textContent = er.message; } };
     }); });
-  async function viewActive() {
+  // money matters the AI read in the driver groups that nobody has settled yet (admins)
+  async function moneyCard(el) {
+    if (!el || S.me.role !== 'admin') return; let r; try { r = await api('/api/money/open'); } catch (e) { return; }
+    if (!el.isConnected || !r.list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<details class="card monopen" ${moneyShown ? 'open' : ''}><summary><h3>Money to settle <span class="cnt">${r.list.length}</span></h3><span class="small mut">from the weekly money summaries, last 8 weeks</span></summary>
+      <ul class="list">${r.list.map((x, i) => `<li><a class="nml mdr" href="#/active/${x.driverId}">${i && r.list[i - 1].driverId === x.driverId ? '' : `<b>${esc(x.driver)}</b>${x.unit ? ` <span class="small mut">${esc(x.unit)}</span>` : ''}`}</a><span class="grow">${esc(x.text)} <span class="small mut">week of ${esc(dateText(x.week))}</span></span><button type="button" class="btn plain sm" data-act="moneySettle" data-driver="${x.driverId}" data-week="${x.week}" data-text="${esc(x.text)}">Settled</button></li>`).join('')}</ul></details>`;
+    const d = el.querySelector('details'); d.ontoggle = () => { moneyShown = d.open; };
+  }
+  let moneyShown = false;
+  on('moneySettle', async (b) => { b.disabled = true; try { await api('/api/money/settle', { method: 'POST', body: { driverId: +b.dataset.driver, week: b.dataset.week, text: b.dataset.text } }); toast('Settled'); moneyCard(document.getElementById('moneyOpen')); } catch (e) { b.disabled = false; toast(e.message, true); } });
+  async function viewActive(params) {
+    const show = params && params.get ? params.get('show') : null; // a link from the dashboard
+    if (show) { history.replaceState(null, '', '#/active'); if (show === 'money') moneyShown = true; else if (['mood', 'leaving', 'expiring', 'missing', 'home'].includes(show)) { filter = show; coFilter = ''; } }
     const live = App.drawing(); const r = await api('/api/active'); if (!live()) return; data = r;
     document.title = 'Active drivers · FleetHire';
     const t = r.today;
@@ -83,7 +95,7 @@
     const doc = (ymd, x) => (!ymd ? '<span class="none">—</span>' : `<span class="${x.state === 'expired' ? 'cbad' : x.state === 'soon' ? 'cwarn' : ''}" title="${esc(long(ymd))}${x.state === 'expired' ? ', expired' : x.state === 'soon' ? ', expires soon' : ''}">${esc(short(ymd))}</span>`);
     const roadCell = (d, rd) => { if (!d.outSince) return `<span class="none">${esc(periodText(d)) || '—'}</span>`;
       const on = days(d.outSince, t) + 1; const tag = rd.state === 'over' ? '<span class="dtag bad">Home overdue</span>' : rd.state === 'due' ? '<span class="dtag warn">Due home</span>' : '';
-      return `<span title="Out since ${esc(long(d.outSince))}${periodText(d) ? '. ' + esc(periodText(d)) : ''}">Day ${on}${d.weeksOut ? ` of ${Math.round(d.weeksOut * 7)}` : ''}</span> ${tag}`; };
+      return `<span title="Out since ${esc(long(d.outSince))}${periodText(d) ? '. ' + esc(periodText(d)) : ''}">Day ${on}${d.weeksOut ? ` of ${Math.round(d.weeksOut * 7)}` : ''}</span>${tag ? `<div>${tag}</div>` : ''}`; };
     const row = ({ d, cdl, med, road: rd }) => `<tr data-id="${d.id}">
       <th scope="row"><a class="nml" href="#/active/${d.id}"><b>${esc(d.name)}</b></a>${d.mode === 'Owner-operators' ? ' <span class="mtag" title="Owner operator">OO</span>' : d.mode === 'Company drivers' ? ' <span class="mtag" title="Company driver">CD</span>' : ''}${d.openAlerts ? ` <a class="latetag" href="#/active/${d.id}">${plural(d.openAlerts, 'alert')}</a>` : ''}${d.risk && d.risk.level !== 'low' ? ` <a class="dtag ${d.risk.level === 'high' ? 'bad' : 'warn'}" href="#/active/${d.id}" title="${esc(d.risk.reasons.join('\n'))}">May leave</a>` : ''}</th>
       <td class="nowrap">${d.truck ? (d.truck.id ? `<a href="#/truck/${d.truck.id}">${esc(d.truck.unit)}</a>` : esc(d.truck.unit)) : '<span class="none">—</span>'}</td>
@@ -96,7 +108,7 @@
       <td>${S.me.role === 'dispatcher' ? '' : '<button class="linkbtn" data-act="activeEdit">Edit</button>'}</td></tr>`;
     const seg = [['', `All ${n(() => true)}`], ['mood', `Needs attention ${n(moody)}`], ['leaving', `May leave ${n(leaving)}`], ['expiring', `Expiring ${n(bad)}${n((x) => x.cdl.state === 'expired' || x.med.state === 'expired') ? ` (${n((x) => x.cdl.state === 'expired' || x.med.state === 'expired')} expired)` : ''}`], ['missing', `Dates missing ${n(missing)}`], ['home', `Due home ${n(due)}`]];
     view.innerHTML = header('active') + `<main>${App.pageHead('Active drivers', `${plural(n(() => true), 'hired driver')} on the road: documents, days on the road and home time.`)}
-      <div id="homePlan"></div>
+      <div id="moneyOpen"></div><div id="homePlan"></div>
       <div class="pagebar"><div class="seg" role="group" aria-label="Show">${seg.map(([k, l]) => `<button data-act="activeFilter" data-k="${k}" class="${filter === k ? 'on' : ''}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
         ${(S.me.companies || []).length ? `<select class="pick line" data-ch="activeCo" aria-label="Company"><option value="">All companies</option>${S.me.companies.map((c) => `<option value="${c.id}" ${String(c.id) === coFilter ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="none" ${coFilter === 'none' ? 'selected' : ''}>No company</option></select>` : ''}
         <span class="grow"></span></div>
@@ -109,7 +121,7 @@
       ${r.left.length ? `<section class="card" style="margin-top:14px"><h3>Left in the last 6 months</h3><ul class="list">${r.left.map((d) => `<li data-id="${d.id}"><span class="grow"><a class="nml" href="#/driver/${d.id}"><b>${esc(d.name)}</b></a> ${App.coTag(d.companyId)}
           <span class="small mut">left ${esc(long(d.leftOn))}${d.leftReason ? `: ${esc(d.leftReason)}` : ''}</span></span><button class="btn plain sm" data-act="activeBack">Active again</button></li>`).join('')}</ul></section>` : ''}
     </main>`;
-    homePlan(document.getElementById('homePlan'));
+    homePlan(document.getElementById('homePlan')); moneyCard(document.getElementById('moneyOpen'));
   }
   on('activeFilter', (b) => { filter = b.dataset.k; viewActive(); });
   onChange('activeCo', (el) => { coFilter = el.value; viewActive(); });

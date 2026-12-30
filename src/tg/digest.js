@@ -25,7 +25,12 @@ async function tellTeam(driverId, chatId, text, ownerToo = true) {
   const to = new Set((await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows.map((r) => r.id)); if (ownerToo && d && d.owner_id) to.add(d.owner_id);
   for (const id of to) await db.notify(db.pool, id, 'tg', text, '#/telegram/' + chatId, { driverId });
 }
+const reading = new Set(); // groups being read right now: the clock, a button and the team list never read one twice at the same time
 async function digestChat(chatId) {
+  const k = String(chatId); if (reading.has(k)) return null;
+  reading.add(k); try { return await digestOne(chatId); } finally { reading.delete(k); }
+}
+async function digestOne(chatId) {
   const chat = (await q(`SELECT c.*, d.name driver, d.status driver_status, d.amazon_step, d.owner_id, t.id truck_id, t.unit FROM tg_chats c LEFT JOIN drivers d ON d.id = c.driver_id LEFT JOIN trucks t ON t.driver_id = c.driver_id WHERE c.chat_id = $1`, [chatId])).rows[0];
   const fresh = (await q(`SELECT m.*, p.role, to_char(m.at AT TIME ZONE $2, 'Dy Mon DD HH24:MI') hm FROM tg_messages m LEFT JOIN tg_people p ON p.tg_id = m.from_id WHERE m.chat_id = $1 AND NOT m.digested ORDER BY m.at LIMIT ${BATCH}`, [chatId, db.settings.tz])).rows;
   if (!fresh.length) return null;
@@ -258,5 +263,5 @@ async function tick() {
       OR (bool_or(m.text ~* $3) AND max(m.at) < now() - ($1 || ' minutes')::interval)`, [String(SETTLE_MIN), String(every), URGENT])).rows;
   for (const d of due) await digestChat(d.chat_id).catch((e) => console.error('tg digest', e.message));
 }
-function start() { setInterval(() => tick().catch((e) => console.error('digest tick', e.message)), +process.env.TG_DIGEST_MS || 5 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('digest tick', e.message)), +process.env.TG_DIGEST_MS || 5 * 60000); }
 module.exports = { start, tick, digestChat };

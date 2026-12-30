@@ -312,6 +312,6 @@ function checkText(c, tags, short) {
   const t = db.settings.tg;
   return `📋 <b>ELD check: ${esc(c.name)}</b>${c.dayn ? ` (day ${c.dayn}${t.eldDays ? ` of ${t.eldDays}` : ''})` : ''}\n${tags}, please check today's logs${short ? '.' : ':\n• logs signed\n• documents (BOL) uploaded\n• trailer number filled in\n• hours look right, no violations'}\nTap one:`;
 }
-function start() { setInterval(() => tick().catch((e) => console.error('eld tick', e.message)), +process.env.TG_TICK_MS || 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('eld tick', e.message)), +process.env.TG_TICK_MS || 60000); }
 bot.handlers.eld = { begin, onButton, onMessage, status };
 module.exports = { start, tick, STEPS, phaseOf, caseOf, infoCmd };

@@ -821,6 +821,11 @@ async function migrate() {
     ALTER TABLE tour_weeks ADD COLUMN IF NOT EXISTS essay JSONB;
     ALTER TABLE tour_entries ADD COLUMN IF NOT EXISTS essay TEXT;
     ALTER TABLE tour_entries ADD COLUMN IF NOT EXISTS essay_at TIMESTAMPTZ;
+    -- when the round really closes, and what a player has typed but not sent yet (it counts when the time runs out)
+    ALTER TABLE tour_weeks ADD COLUMN IF NOT EXISTS closes_at TIMESTAMPTZ;
+    ALTER TABLE tour_entries ADD COLUMN IF NOT EXISTS draft JSONB;
+    -- money matters of a driver's week that somebody has settled
+    ALTER TABLE tg_weeks ADD COLUMN IF NOT EXISTS settled JSONB NOT NULL DEFAULT '[]';
     -- shop tickets (truck_events): who opened, closed and marked each one paid
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS added_by_id INT REFERENCES users(id) ON DELETE SET NULL;
     ALTER TABLE truck_events ADD COLUMN IF NOT EXISTS closed_by_id INT REFERENCES users(id) ON DELETE SET NULL;
@@ -1116,6 +1121,9 @@ const cidOf = (u) => { try { const c = new URL(u).searchParams.get('conversation
 const clean = (v) => (v === undefined || v === null || (typeof v === 'string' && !v.trim()) ? null : v);
 const isoOrNull = (v) => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
 
+// The same name is not always the same man: a different phone number AND a different chat (or email) is somebody else.
+const otherPerson = (d, p) => { const differs = (a, b) => (a || []).length > 0 && b.length > 0; // the lists have nothing in common: they were tried before the name
+  return differs(d.phones, p.phones) && (differs(d.conv_ids, p.convIds) || differs(d.emails, p.emails)); };
 // Find the same person, however they reached us: the Indeed chat, a phone, an email, then name + account.
 async function findDriver(c, p) {
   const tries = [];
@@ -1125,8 +1133,10 @@ async function findDriver(c, p) {
   if (p.nameKey && p.account) tries.push(['name_key = $1 AND (account = $2 OR account IS NULL)', [p.nameKey, p.account]]);
   if (p.nameKey && !p.account) tries.push(['name_key = $1', [p.nameKey]]);
   for (const [where, params] of tries) {
-    const r = await c.query(`SELECT * FROM drivers WHERE ${where} ORDER BY updated_at DESC LIMIT 1`, params);
-    if (r.rows[0]) return r.rows[0];
+    const byName = where.startsWith('name_key');
+    const r = await c.query(`SELECT * FROM drivers WHERE ${where} ORDER BY updated_at DESC LIMIT ${byName ? 5 : 1}`, params);
+    const hit = byName ? r.rows.find((x) => !otherPerson(x, p)) : r.rows[0];
+    if (hit) return hit;
   }
   return null;
 }
@@ -1190,7 +1200,8 @@ async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
   // a lead nobody owns gets a recruiter: the next one in line when leads are shared evenly,
   // otherwise the recruiter this Chrome profile's key is set up for
   let given = null;
-  if (!d.owner_id && Object.keys(set).length) {
+  const free = require('./lib').unowned(d); // nobody's, or of somebody who no longer has access
+  if (free && Object.keys(set).length) {
     const to = opts.pick ? await opts.pick() : opts.assignTo;
     if (to) { set.owner_id = to; set.assigned_at = new Date().toISOString(); given = to; }
   }
@@ -1296,6 +1307,7 @@ async function statusChanged(c, d, to, { userId = null, via = 'web', at = null, 
     for (const g of (await c.query(`UPDATE tg_chats SET mode = 'watch' WHERE driver_id = $1 AND kind = 'dispatch' RETURNING chat_id`, [d.id])).rows)
       await require('./tg/bot').log('mode', `${d.name} is active now: this is the driver's dispatch group. The bot learns dispatching and load updates here (Watch and learn)`, { chatId: g.chat_id, driverId: d.id }).catch(() => {});
   }
+  if (to === 'Hired' || (LOST.includes(to) && via !== 'extension')) await c.query(`UPDATE drivers SET callback_state = 'done' WHERE id = $1 AND callback_state = 'due'`, [d.id]); // nobody is reminded to call a lead that is closed
   if (LOST.includes(to)) { const unit = await releaseTruck(c, d.id); if (unit) { notes.push(`Truck ${unit} is free again`); await syncAuto(c, d.id, userId); } }
   return notes;
 }

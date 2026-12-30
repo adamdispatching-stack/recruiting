@@ -36,5 +36,5 @@ async function tick() {
     AND NOT EXISTS (SELECT 1 FROM tg_summaries s WHERE s.chat_id = c.chat_id AND s.day = $2::date AND s.created_at AT TIME ZONE $1 >= ($2::date + $3::time))`, [tz, now.d, at, db.LOST])).rows;
   for (const c of due) await summarizeChat(c.chat_id, now.d).catch((e) => console.error('tg summary', e.message));
 }
-function start() { setInterval(() => tick().catch((e) => console.error('summary tick', e.message)), +process.env.TG_TICK_MS || 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('summary tick', e.message)), +process.env.TG_TICK_MS || 60000); }
 module.exports = { summarizeChat, tick, start };

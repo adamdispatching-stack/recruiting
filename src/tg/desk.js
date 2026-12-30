@@ -226,7 +226,7 @@ async function rollingTick() {
   if (!(await shiftNow())) return 0;
   const hours = Math.max(2, Math.min(24, +c.rolling.hours || 6));
   const due = (await q(`SELECT ch.chat_id, ch.driver_id FROM tg_chats ch JOIN drivers d ON d.id = ch.driver_id
-      WHERE ch.active AND ch.kind = 'dispatch' AND d.status = 'Hired'
+      WHERE ch.active AND ch.kind = 'dispatch' AND d.status = 'Hired' AND d.left_on IS NULL
         AND NOT EXISTS (SELECT 1 FROM tg_updates u WHERE u.driver_id = ch.driver_id AND u.at > now() - make_interval(hours => $1))
         AND NOT EXISTS (SELECT 1 FROM tg_checks k WHERE k.driver_id = ch.driver_id AND (k.created_at > now() - make_interval(hours => $1) OR (k.kind = 'rest' AND k.until_at > now())))
         AND NOT EXISTS (SELECT 1 FROM home_time h WHERE h.driver_id = ch.driver_id AND h.status = 'home')

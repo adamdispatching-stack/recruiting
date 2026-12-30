@@ -42,7 +42,12 @@ async function pick(c = db.pool, { anyone = false, not = null } = {}) {
   return pool.length ? pool.sort(order)[0].id : null;
 }
 
-const WAITING = (a) => `${require('./lib').unownedSql(a)} AND ${a}.status <> 'Hired' AND NOT (${a}.status = ANY($1::text[])) AND ${a}.created_at > now() - interval '3 days'`;
+// Waiting for a recruiter: new in the last 3 days, or a lead of any age with news from the driver in the last 3 days (he
+// gave his phone number at night), or one who asked to be called. Leads of somebody who no longer has access count too.
+// A lead an admin changed last (set to "Nobody") is left alone: the website's own edits move web_updated_at.
+const WAITING = (a) => `${require('./lib').unownedSql(a)} AND ${a}.status <> 'Hired' AND NOT (${a}.status = ANY($1::text[])) AND (${a}.created_at > now() - interval '3 days'
+  OR (${a}.status = ANY($2::text[]) AND ${a}.updated_at > now() - interval '3 days' AND (${a}.web_updated_at IS NULL OR ${a}.updated_at > ${a}.web_updated_at))
+  OR (${a}.callback_state = 'due' AND ${a}.callback_at > now() - interval '1 day'))`;
 const history = (c, id, text) => c.query(`INSERT INTO driver_events (driver_id, type, text, who, fp) VALUES ($1, 'web', $2, 'Website', $3)`, [id, text, require('crypto').randomBytes(12).toString('hex')]);
 
 // Every minute: leads that came in while nobody was working go to whoever is working now;
@@ -53,10 +58,10 @@ async function tick() {
   const c = await db.pool.connect();
   try {
     if (s.onlyOnline) {
-      const wait = (await c.query(`SELECT d.id, d.name FROM drivers d WHERE ${WAITING('d')} ORDER BY d.created_at LIMIT 200`, [db.LOST])).rows;
+      const wait = (await c.query(`SELECT d.id, d.name FROM drivers d WHERE ${WAITING('d')} ORDER BY (d.callback_state = 'due') DESC NULLS LAST, d.created_at LIMIT 200`, [db.LOST, db.ACTIVE])).rows;
       for (const d of wait) {
         const to = await pick(c); if (!to) break;
-        const r = await c.query(`UPDATE drivers SET owner_id = $2, assigned_at = now() WHERE id = $1 AND owner_id IS NULL RETURNING id`, [d.id, to]); if (!r.rows[0]) continue;
+        const r = await c.query(`UPDATE drivers SET owner_id = $2, assigned_at = now() WHERE id = $1 AND ${require('./lib').unownedSql('drivers')} RETURNING id`, [d.id, to]); if (!r.rows[0]) continue;
         const who = (await c.query(`SELECT name FROM users WHERE id = $1`, [to])).rows[0].name;
         await history(c, d.id, `Assigned to ${who} (leads shared evenly, the first one working)`);
         await db.notify(c, to, 'lead_new', `New lead for you: ${d.name}, from Indeed`, `#/driver/${d.id}`, { driverId: d.id });

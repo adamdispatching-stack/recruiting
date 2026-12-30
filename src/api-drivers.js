@@ -330,6 +330,7 @@ module.exports = (app) => {
       if (v !== (cur.left_on || null)) {
         set.left_on = v; set.left_reason = v ? String(b.leftReason || '').trim().slice(0, 200) || null : null;
         log.push(['edit', v ? `Left the company on ${niceDate(v)}${set.left_reason ? `: ${set.left_reason}` : ''}` : 'Active driver again']);
+        if (v) await q(`UPDATE home_time SET status = 'cancelled', updated_at = now() WHERE driver_id = $1 AND status IN ('planned', 'home')`, [id]); // nobody asks him when he comes back
         if (v) { const t = (await q(`SELECT unit FROM trucks WHERE driver_id = $1`, [id])).rows[0]; if (t) { await db.releaseTruck(db.pool, id); log.push(['truck', `Truck ${t.unit} released`]); } }
       }
     }
@@ -434,6 +435,8 @@ module.exports = (app) => {
     await touch(d.id, !!kind);
     if (!kind || outcome === 'Talked') await db.markWorked(db.pool, d.id, req.user.id); // no answer, voicemail or a text sent: still new
     if (kind === 'call') await require('./callback').onCall(db.pool, d.id, req.user.name);
+    // a follow-up that was due is dealt with: talked, it is done; not reached, it comes back tomorrow
+    if (kind) await q(`UPDATE drivers SET follow_up = CASE WHEN $2 THEN NULL ELSE (now() AT TIME ZONE $3)::date + 1 END WHERE id = $1 AND follow_up <= (now() AT TIME ZONE $3)::date AND coalesce(callback_state, '') <> 'due'`, [d.id, outcome === 'Talked', db.settings.tz]);
     await coach.callLogged(req.user.id, d.id);
     if (kind) await act(req.user, 'contact', d, `${CONTACT_WORD[kind]}, ${outcome.toLowerCase()}${body ? ': ' + body.slice(0, 140) : ''}`);
     else await act(req.user, 'note', d, body.slice(0, 140));

@@ -215,5 +215,5 @@ async function tick() {
     }
   }
 }
-function start() { setInterval(() => tick().catch((e) => console.error('team tick', e.message)), +process.env.TG_TEAM_MS || 5 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('team tick', e.message)), +process.env.TG_TEAM_MS || 5 * 60000); }
 module.exports = { who, oilCmd, oilText, start, tick, onboardCmd, onboardText, followups, refresh };

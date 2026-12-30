@@ -624,6 +624,7 @@ async function finish(u) {
   return { ok: true, day, score: row.score, feedback: row.feedback, xpToday, streak: { current: streak.current, best: streak.best }, level, levelUp: level.n > before.n, fresh: b.fresh };
 }
 
+const xpTurn = require('./turn');
 module.exports = (app) => {
   // ---------- the profile ----------
   app.get('/api/train/me', needUser, wrap(async (req, res) => {
@@ -980,7 +981,7 @@ module.exports = (app) => {
     const orders = (await q(`SELECT * FROM train_orders WHERE user_id = $1 ORDER BY id DESC LIMIT 12`, [u.id])).rows;
     res.json({ ...c, rewards: rewards.map((r) => ({ id: r.id, name: r.name, note: r.note, cost: r.cost, perMonth: r.per_month, left: Math.max(0, r.per_month - r.used) })), orders: orders.map(orderOut) });
   }));
-  app.post('/api/train/shop/buy', needUser, wrap(async (req, res) => {
+  app.post('/api/train/shop/buy', needUser, wrap((req, res) => xpTurn(req.user.id, async () => {
     const u = req.user; if (u.role !== 'dispatcher') return res.status(403).json({ error: 'The shop is for dispatchers' });
     const r = (await q(`SELECT r.*, (SELECT count(*)::int FROM train_orders o WHERE o.reward_id = r.id AND o.user_id = $2 AND o.state <> 'refused' AND date_trunc('month', o.at) = date_trunc('month', now())) used FROM train_rewards r WHERE r.id = $1 AND r.active`, [+(req.body || {}).id || 0, u.id])).rows[0];
     if (!r) return res.status(404).json({ error: 'This reward is no longer offered' });
@@ -989,7 +990,7 @@ module.exports = (app) => {
     const id = (await q(`INSERT INTO train_orders (user_id, reward_id, name, cost) VALUES ($1, $2, $3, $4) RETURNING id`, [u.id, r.id, r.name, r.cost])).rows[0].id;
     for (const a of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows) await db.notify(db.pool, a.id, 'training', `${u.name} asks for a reward: ${r.name} (${r.cost} XP). Give it or refuse it on the Dispatcher training page.`, '#/training').catch(() => {});
     res.json({ ok: true, id, balance: c.balance - r.cost });
-  }));
+  })));
   app.get('/api/train/shop/admin', needUser, lib.needAdmin, wrap(async (req, res) => {
     const rewards = (await q(`SELECT * FROM train_rewards ORDER BY active DESC, cost, id`)).rows;
     const orders = (await q(`SELECT o.*, x.name who FROM train_orders o JOIN users x ON x.id = o.user_id WHERE o.state = 'wait' OR o.at > now() - interval '30 days' ORDER BY (o.state = 'wait') DESC, o.id DESC LIMIT 60`)).rows;

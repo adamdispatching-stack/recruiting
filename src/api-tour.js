@@ -26,6 +26,7 @@ const hesc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>
 const money = (n) => `${(+n).toLocaleString('en-US')} UZS`;
 const jobs = () => require('./train-jobs');
 const site = () => require('./tg/join').site();
+const turn = require('./turn');
 const model = () => process.env.TRAIN_TOUR_MODEL || process.env.TRAIN_AI_MODEL || 'claude-sonnet-5-5';
 const rules = () => [require('./tg/ai').DISP_RULES, String((db.settings.tg || {}).dispatchRules || '').trim()].filter(Boolean).join('\n');
 
@@ -46,13 +47,18 @@ async function realSituations() {
   return [...a, ...b].map((x) => bot.redact(String(x || ''))).filter(Boolean);
 }
 // ask: for the checks, a function that stands in for the model
-async function makeCases(week, ask) {
+// The AI being unreachable, paused or over its daily budget is not a failed try: it is asked again on the next round.
+const outage = (e) => ['paused', 'account', 'retry'].includes(e && e.kind);
+// a notice sent once: key -> only the first caller gets true
+const first = async (key) => (await q(`INSERT INTO tg_state (key, value) VALUES ($1, '{}'::jsonb) ON CONFLICT (key) DO NOTHING RETURNING key`, ['tour:' + key])).rows.length > 0;
+const tellAdmins = async (text) => { for (const a of await admins()) await db.notify(db.pool, a.id, 'training', text, '#/tour').catch(() => {}); };
+async function makeCases(week, ask, again) {
   if (!ask && !claude.on()) return null;
-  const row = await weekRow(week); if (!row || row.cases || row.state !== 'open' || row.case_tries >= 8) return null;
-  await q(`UPDATE tour_weeks SET case_tries = case_tries + 1 WHERE week = $1`, [week]);
+  const row = await weekRow(week); if (!row || (row.cases && !again) || row.state !== 'open' || (row.case_tries >= 8 && !again)) return null;
+  const failed = () => q(`UPDATE tour_weeks SET case_tries = case_tries + 1 WHERE week = $1`, [week]);
   const body = R.casesBody({ rules: rules(), real: await realSituations() });
-  const j = ask ? await ask(body, 'cases') : await claude.call({ source: 'website', feature: 'tournament_cases', model: model(), body, timeout: 120000 });
-  const cases = R.casesClean(j); if (!cases) return null;
+  let j; try { j = ask ? await ask(body, 'cases') : await claude.call({ source: 'website', feature: 'tournament_cases', model: model(), body, timeout: 120000 }); } catch (e) { if (!outage(e)) await failed(); throw e; }
+  const cases = R.casesClean(j); if (!cases) { await failed(); return null; }
   await q(`UPDATE tour_weeks SET cases = $2, essay = $3 WHERE week = $1 AND state = 'open'`, [week, JSON.stringify(cases), JSON.stringify(R.essayClean(j))]);
   return cases;
 }
@@ -67,19 +73,34 @@ async function cancel(row, why) {
 }
 
 // ---------- the round ----------
-const deadlineOf = (e, row) => new Date(new Date(e.started_at).getTime() + row.minutes * 60000);
+// his minutes, but never past the moment the round closes for everyone
+const deadlineOf = (e, row) => { const mine = new Date(e.started_at).getTime() + row.minutes * 60000; return new Date(row.closes_at ? Math.min(mine, new Date(row.closes_at).getTime()) : mine); };
+const minutesLeft = (row) => (row.closes_at ? Math.max(0, Math.min(row.minutes, Math.floor((new Date(row.closes_at) - Date.now()) / 60000))) : row.minutes); // for a player who starts now
 // where a player is: the case (0-based) and whether the first answer or the twist is due; null when all are answered
 function posOf(e) {
   const a = Array.isArray(e.answers) ? e.answers : [];
   for (let i = 0; i < R.CASES; i++) { const x = a[i] || {}; if (!x.firstAt) return { i, phase: 'first' }; if (!x.twistAt) return { i, phase: 'twist' }; }
   return e.essay_at ? null : { i: R.CASES, phase: 'essay' }; // after the cases: the essay
 }
-// time is up: the round ends with what is written
+// the answer to the question a player is on, put with the others
+function withAnswer(e, pos, text, { pasted = 0, now = new Date() } = {}) {
+  const a = Array.isArray(e.answers) ? e.answers.slice() : []; const cur = { ...(a[pos.i] || {}) }; const nowIso = new Date(now).toISOString();
+  const prev = pos.phase === 'twist' ? cur.firstAt : (pos.i ? (a[pos.i - 1] || {}).twistAt : e.started_at); const sec = Math.max(0, Math.round((new Date(now) - new Date(prev)) / 1000));
+  if (pos.phase === 'first') { cur.first = text; cur.firstAt = nowIso; cur.firstSec = sec; } else { cur.twist = text; cur.twistAt = nowIso; cur.twistSec = sec; }
+  if (pasted) cur[pos.phase === 'first' ? 'firstPaste' : 'twistPaste'] = pasted;
+  a[pos.i] = cur; return a;
+}
+// the round ends: what was typed and not sent yet counts too, then nothing more is taken
+async function finish(e, row, at) {
+  let answers = e.answers || [], essay = e.essay || null; const pos = posOf(e), d = e.draft;
+  if (pos && d && d.text && +d.step === pos.i + 1 && d.phase === pos.phase) { if (pos.phase === 'essay') essay = R.tx(d.text, R.ESSAY_MAX); else answers = withAnswer(e, pos, R.tx(d.text, 1500), { pasted: d.pasted, now: at }); }
+  const seconds = Math.max(0, Math.min(row.minutes * 60, Math.round((at - new Date(e.started_at)) / 1000)));
+  await q(`UPDATE tour_entries SET finished_at = $2, seconds = $3, answers = $4, essay = $5, draft = NULL WHERE id = $1 AND finished_at IS NULL`, [e.id, at, seconds, JSON.stringify(answers), essay]);
+  return { ...e, finished_at: at, seconds, answers, essay, draft: null };
+}
 async function expire(e, row) {
   if (!e.started_at || e.finished_at) return e;
-  const dl = deadlineOf(e, row); if (Date.now() < dl.getTime()) return e;
-  await q(`UPDATE tour_entries SET finished_at = $2, seconds = $3 WHERE id = $1 AND finished_at IS NULL`, [e.id, dl, row.minutes * 60]);
-  return { ...e, finished_at: dl, seconds: row.minutes * 60 };
+  const dl = deadlineOf(e, row); return Date.now() < dl.getTime() ? e : finish(e, row, dl);
 }
 
 // ---------- the verdict ----------
@@ -93,16 +114,17 @@ async function workOf(userId, week, live) {
   return R.workTraits(fresh, st);
 }
 const judging = new Set();
-async function judgeEntry(id, ask) {
+async function judgeEntry(id, ask, again) {
   if (judging.has(id) || (!ask && !claude.on())) return null; judging.add(id);
   try {
     const e = (await q(`SELECT *, week::text w FROM tour_entries WHERE id = $1`, [id])).rows[0];
-    if (!e || !e.started_at || e.verdict || e.judge_tries >= 3) return null;
+    if (!e || !e.started_at || e.verdict || (e.judge_tries >= 3 && !again)) return null;
     const row = await weekRow(e.w); if (!row || !row.cases) return null;
-    await q(`UPDATE tour_entries SET judge_tries = judge_tries + 1 WHERE id = $1`, [id]);
+    const failed = () => q(`UPDATE tour_entries SET judge_tries = judge_tries + 1 WHERE id = $1`, [id]);
+    const waited = row.closes_at && Date.now() - new Date(row.closes_at) > 24 * 3600e3; // a day later every failure counts, so the week never hangs
     const body = R.verdictBody({ rules: rules(), cases: row.cases, answers: e.answers || [], essay: row.essay, essayText: e.essay || '' });
-    const j = ask ? await ask(body, 'verdict', e) : await claude.call({ source: 'website', feature: 'tournament_judge', model: model(), body, timeout: 120000 });
-    const v = R.verdictClean(j); if (!v) return null;
+    let j; try { j = ask ? await ask(body, 'verdict', e) : await claude.call({ source: 'website', feature: 'tournament_judge', model: model(), body, timeout: 120000 }); } catch (er) { if (!outage(er) || waited) await failed(); throw er; }
+    const v = R.verdictClean(j); if (!v) { await failed(); return null; }
     const work = await workOf(e.user_id, e.w, !ask).catch(() => ({}));
     const s = R.scoreOf(v, work);
     await q(`UPDATE tour_entries SET verdict = $2, work = $3, score = $4, parts = $5 WHERE id = $1 AND verdict IS NULL`, [id, JSON.stringify(v), JSON.stringify(work), s.total, JSON.stringify(s)]);
@@ -110,6 +132,7 @@ async function judgeEntry(id, ask) {
   } finally { judging.delete(id); }
 }
 
+const lastStart = (row) => { const [h, m] = CLOSE_HM.split(':').map(Number); const t = h * 60 + m - row.minutes; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 // ---------- the clock: called every few minutes by the training jobs (now, ask: for the checks) ----------
 async function tick(now, ask) {
   now = now || await clock(); const week = weekOf(now.d); const c = cfg();
@@ -117,13 +140,15 @@ async function tick(now, ask) {
     const made = await q(`INSERT INTO tour_weeks (week, fee, prize, min_players, minutes) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING week`, [week, c.fee, c.prize, c.minPlayers, c.minutes]);
     if (made.rows.length) for (const u of await dispatchers()) await say(u.id, `This week's tournament is open. Prize: ${money(c.prize)}. Joining costs ${c.fee} XP, until Friday night. The round is on Saturday and Sunday: ${R.CASES} hard cases and a short essay against the clock, judged by the AI on how you handle them and on four traits: responsible, proactive, trustworthy, dependable.`);
   }
-  for (const row of (await q(`SELECT *, week::text w FROM tour_weeks WHERE state IN ('open', 'live', 'judging') ORDER BY week`)).rows) {
+  await q(`UPDATE tour_weeks SET closes_at = ((week + 6)::timestamp + $1::time) AT TIME ZONE $2 WHERE closes_at IS NULL`, [CLOSE_HM, db.settings.tz]);
+  for (const row of (await q(`SELECT *, week::text w FROM tour_weeks WHERE state IN ('open', 'live', 'judging', 'review') ORDER BY week`)).rows) {
     const past = row.w < week; const dow = past ? 8 : now.dow; let state = row.state;
     if (state === 'open') {
       if (!row.cases) row.cases = await makeCases(row.w, ask).catch((e) => { console.error('tour cases', e.message); return null; });
       if (dow >= 6) {
         const n = (await entriesOf(row.w)).length;
         if (n < row.min_players) await cancel(row, `only ${n} of the ${row.min_players} players needed joined`);
+        else if (!row.cases && dow === 6 && now.hm < '14:00') { if (await first('nocases:' + row.w)) await tellAdmins('The cases of this week\'s tournament are not written yet, so the round has not opened. Press "Write the cases now" on the tournament page. Without them it is cancelled at 14:00 and everyone gets the XP back.'); }
         else if (!row.cases) await cancel(row, 'the cases could not be written');
         else if ((await q(`UPDATE tour_weeks SET state = 'live' WHERE week = $1 AND state = 'open' RETURNING week`, [row.w])).rows.length) {
           state = 'live';
@@ -131,11 +156,17 @@ async function tick(now, ask) {
         }
       }
     }
+    if (state === 'open' && dow === 4 && now.hm >= '12:00') { // Thursday: still short of players
+      const es = await entriesOf(row.w); const need = row.min_players - es.length;
+      if (need > 0 && await first('short:' + row.w)) for (const u of await dispatchers()) if (!es.some((e) => e.user_id === u.id)) await say(u.id, `${es.length} of the ${row.min_players} players needed are in. ${need} more by Friday night, or this week's tournament is cancelled. Prize: ${money(row.prize)}.`);
+    }
+    if (state === 'live' && dow === 7 && now.hm >= '12:00' && now.hm < CLOSE_HM && await first('unplayed:' + row.w)) for (const e of await entriesOf(row.w)) if (!e.started_at) await say(e.user_id, `You have not played yet. The round closes today at ${CLOSE_HM}; start before ${lastStart(row)} to have your full ${row.minutes} minutes.`);
+    if (state === 'review' && past && now.hm >= '10:00' && await first('confirm:' + row.w + ':' + now.d)) await tellAdmins('The tournament is judged and the players are waiting: read the top answers and confirm the winner.');
     if (state === 'live') {
       let es = await entriesOf(row.w); for (let i = 0; i < es.length; i++) es[i] = await expire(es[i], row);
       const closing = dow > 7 || (dow === 7 && now.hm >= CLOSE_HM);
       if (closing || es.every((e) => e.finished_at)) {
-        await q(`UPDATE tour_entries SET finished_at = now(), seconds = least($2, extract(epoch FROM now() - started_at)::int) WHERE week = $1 AND started_at IS NOT NULL AND finished_at IS NULL`, [row.w, row.minutes * 60]);
+        for (const e of es) if (e.started_at && !e.finished_at) await finish(e, row, new Date());
         if ((await q(`UPDATE tour_weeks SET state = 'judging' WHERE week = $1 AND state = 'live' RETURNING week`, [row.w])).rows.length) state = 'judging';
       }
     }
@@ -144,7 +175,8 @@ async function tick(now, ask) {
       const es = await entriesOf(row.w);
       if (es.every((e) => !e.started_at || e.verdict || e.judge_tries >= 3) && (await q(`UPDATE tour_weeks SET state = 'review' WHERE week = $1 AND state = 'judging' RETURNING week`, [row.w])).rows.length) {
         const top = R.rank(es.filter((e) => e.verdict).map((e) => ({ id: e.id, score: +e.score, seconds: e.seconds, name: e.name })))[0];
-        for (const a of await admins()) await db.notify(db.pool, a.id, 'training', `The dispatcher tournament is judged${top ? `: ${top.name} leads with ${top.score} of 100` : ''}. Read the top answers and confirm the winner.`, '#/tour').catch(() => {});
+        const un = es.filter((e) => e.started_at && !e.verdict).length;
+        await tellAdmins(`The dispatcher tournament is judged${top ? `: ${top.name} leads with ${top.score} of 100` : ''}. ${un ? `${un} ${un === 1 ? 'player' : 'players'} could not be judged: judge them again first, then` : 'Read the top answers and'} confirm the winner.`);
       }
     }
   }
@@ -182,10 +214,11 @@ async function viewFor(u) {
     players: es.map((e) => ({ name: e.name, me: e.user_id === u.id })), joined: !!me, canJoin: row.state === 'open' && u.role === 'dispatcher' && !me && c.on, short: Math.max(0, row.fee - coins.balance) };
   if (me && row.state === 'live') {
     const pos = me.started_at && !me.finished_at ? posOf(me) : null;
-    out.me = { started: !!me.started_at, finished: !!me.finished_at, endsAt: me.started_at && !me.finished_at ? deadlineOf(me, row).toISOString() : null,
+    out.me = { minutes: minutesLeft(row), started: !!me.started_at, finished: !!me.finished_at, endsAt: me.started_at && !me.finished_at ? deadlineOf(me, row).toISOString() : null,
       step: pos ? pos.i + 1 : null, phase: pos ? pos.phase : null,
       now: !pos ? null : pos.phase === 'essay' ? { essay: true, question: (row.essay || R.ESSAY_DEFAULT).question, minWords: R.ESSAY_MIN_WORDS, max: R.ESSAY_MAX }
         : { ...R.casePublic(row.cases[pos.i], pos.phase === 'twist'), first: pos.phase === 'twist' ? ((me.answers || [])[pos.i] || {}).first || '' : undefined } };
+    const dr = me.draft; if (pos && dr && +dr.step === pos.i + 1 && dr.phase === pos.phase) out.me.draft = dr.text; // on another device, or after a crash: what he had typed
   }
   if (row.state === 'done') Object.assign(out, endOf(row, es, u));
   // last week's, next to this week's: still being checked, or its result
@@ -199,7 +232,8 @@ async function adminView() {
     weeks.push({ week: row.w, state: row.state, fee: row.fee, prize: row.prize, minutes: row.minutes, minPlayers: row.min_players, note: row.note || null, caseTries: row.case_tries, cases: row.cases || null,
       essay: row.essay || (row.cases ? R.ESSAY_DEFAULT : null), winnerId: row.winner_id, confirmedBy: row.confirmed_by, paid: !!row.paid_at, paidBy: row.paid_by || null,
       entries: order.map((id) => es.find((e) => e.id === id)).map((e) => ({ id: e.id, userId: e.user_id, name: e.name, started: !!e.started_at, finished: !!e.finished_at, minutes: e.seconds ? Math.round(e.seconds / 60) : null,
-        score: e.verdict ? +e.score : null, failed: !!e.started_at && !e.verdict && e.judge_tries >= 3, result: e.verdict ? myResult(e, row) : null,
+        score: e.verdict ? +e.score : null, failed: !!e.started_at && !e.verdict && (e.judge_tries >= 3 || row.state === 'review'),
+        pace: ['judging', 'review', 'done'].includes(row.state) ? (e.answers || []).map((a, i) => ({ n: i + 1, firstSec: (a || {}).firstSec ?? null, twistSec: (a || {}).twistSec ?? null, pasted: ((a || {}).firstPaste || 0) + ((a || {}).twistPaste || 0) })) : [], result: e.verdict ? myResult(e, row) : null,
         answers: !e.verdict && row.cases && ['judging', 'review', 'done'].includes(row.state) ? row.cases.map((cs, i) => ({ title: cs.title, first: ((e.answers || [])[i] || {}).first || '', second: ((e.answers || [])[i] || {}).twist || '' })) : undefined,
         essayText: !e.verdict && ['judging', 'review', 'done'].includes(row.state) ? e.essay || '' : undefined })) });
   }
@@ -208,7 +242,7 @@ async function adminView() {
 
 module.exports = (app) => {
   app.get('/api/train/tour', needUser, wrap(async (req, res) => res.json(await viewFor(req.user))));
-  app.post('/api/train/tour/join', needUser, wrap(async (req, res) => {
+  app.post('/api/train/tour/join', needUser, wrap((req, res) => turn(req.user.id, async () => {
     const u = req.user; if (u.role !== 'dispatcher') return res.status(403).json({ error: 'The tournament is for dispatchers' });
     const now = await clock(); const row = await weekRow(weekOf(now.d));
     if (!cfg().on || !row || row.state !== 'open') return res.status(409).json({ error: 'Joining is closed for this week' });
@@ -218,7 +252,7 @@ module.exports = (app) => {
     const made = await q(`INSERT INTO tour_entries (week, user_id, order_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING id`, [row.w, u.id, order]);
     if (!made.rows.length) { await q(`DELETE FROM train_orders WHERE id = $1`, [order]); return res.status(409).json({ error: 'You are already in' }); }
     res.json({ ok: true, balance: coins.balance - row.fee });
-  }));
+  })));
   app.post('/api/train/tour/leave', needUser, wrap(async (req, res) => {
     const now = await clock(); const row = await weekRow(weekOf(now.d)); if (!row || row.state !== 'open') return res.status(409).json({ error: 'The round has started: you cannot leave now' });
     const e = (await q(`DELETE FROM tour_entries WHERE week = $1 AND user_id = $2 RETURNING *`, [row.w, req.user.id])).rows[0]; if (!e) return res.status(404).json({ error: 'You are not in this tournament' });
@@ -228,6 +262,7 @@ module.exports = (app) => {
   app.post('/api/train/tour/start', needUser, wrap(async (req, res) => {
     const x = await liveEntry(req.user); if (!x) return res.status(409).json({ error: 'The round is not open for you' });
     if (!x.row.cases) return res.status(409).json({ error: 'The cases are not ready' });
+    if (!x.e.started_at && minutesLeft(x.row) < 1) return res.status(409).json({ error: 'The round has closed' });
     await q(`UPDATE tour_entries SET started_at = now() WHERE id = $1 AND started_at IS NULL`, [x.e.id]);
     res.json(await viewFor(req.user));
   }));
@@ -238,16 +273,21 @@ module.exports = (app) => {
     if (+b.step !== pos.i + 1 || b.phase !== pos.phase) return res.status(409).json({ error: 'This answer is already in. The page is showing the next one.', stale: true });
     if (pos.phase === 'essay') {
       const t = R.tx(b.text, R.ESSAY_MAX); if (!b.skip && R.words(t) < R.ESSAY_MIN_WORDS) return res.status(400).json({ error: `The essay needs at least ${R.ESSAY_MIN_WORDS} words: you have ${R.words(t)}. To leave it empty, use Skip.` });
-      await q(`UPDATE tour_entries SET essay = $2, essay_at = now(), finished_at = now(), seconds = extract(epoch FROM now() - started_at)::int WHERE id = $1 AND finished_at IS NULL`, [e.id, b.skip ? '' : t]);
+      await q(`UPDATE tour_entries SET essay = $2, draft = NULL, essay_at = now(), finished_at = now(), seconds = extract(epoch FROM now() - started_at)::int WHERE id = $1 AND finished_at IS NULL`, [e.id, b.skip ? '' : t]);
       return res.json(await viewFor(req.user));
     }
     const t = R.tx(b.text, 1500); if (t.length < 30 && !b.skip) return res.status(400).json({ error: 'Write what you do and the words you use. To leave it empty, use Skip.' });
-    const a = Array.isArray(e.answers) ? e.answers.slice() : []; const cur = { ...(a[pos.i] || {}) }; const nowIso = new Date().toISOString();
-    const prev = pos.phase === 'twist' ? cur.firstAt : (pos.i ? (a[pos.i - 1] || {}).twistAt : e.started_at); const sec = Math.max(0, Math.round((Date.now() - new Date(prev)) / 1000));
-    if (pos.phase === 'first') { cur.first = b.skip ? '' : t; cur.firstAt = nowIso; cur.firstSec = sec; } else { cur.twist = b.skip ? '' : t; cur.twistAt = nowIso; cur.twistSec = sec; }
-    a[pos.i] = cur;
-    await q(`UPDATE tour_entries SET answers = $2 WHERE id = $1 AND finished_at IS NULL`, [e.id, JSON.stringify(a)]);
+    const a = withAnswer(e, pos, b.skip ? '' : t, { pasted: b.skip ? 0 : Math.max(0, Math.min(5000, Math.round(+b.pasted || 0))) });
+    await q(`UPDATE tour_entries SET answers = $2, draft = NULL WHERE id = $1 AND finished_at IS NULL`, [e.id, JSON.stringify(a)]);
     res.json(await viewFor(req.user));
+  }));
+  // what he is typing, kept every few seconds: when the time runs out, or his computer stops, it counts as his answer
+  app.post('/api/train/tour/draft', needUser, wrap(async (req, res) => {
+    const x = await liveEntry(req.user); if (!x || !x.e.started_at || x.e.finished_at || Date.now() >= deadlineOf(x.e, x.row).getTime()) return res.status(409).json({ error: 'Time is up', over: true });
+    const b = req.body || {}; const pos = posOf(x.e); if (!pos || +b.step !== pos.i + 1 || b.phase !== pos.phase) return res.status(409).json({ error: 'This answer is already in', stale: true });
+    const d = { step: pos.i + 1, phase: pos.phase, text: String(b.text || '').slice(0, pos.phase === 'essay' ? R.ESSAY_MAX : 1500), pasted: Math.max(0, Math.min(5000, Math.round(+b.pasted || 0))) };
+    await q(`UPDATE tour_entries SET draft = $2 WHERE id = $1 AND finished_at IS NULL AND answers = $3::jsonb`, [x.e.id, JSON.stringify(d), JSON.stringify(x.e.answers || [])]);
+    res.json({ ok: true });
   }));
 
   // ---------- the admin's side ----------
@@ -268,19 +308,21 @@ module.exports = (app) => {
   app.post('/api/train/tour/cases', needUser, needAdmin, wrap(async (req, res) => { // write this week's cases again (only before the round opens)
     const row = await weekRow(String((req.body || {}).week || '')); if (!row || row.state !== 'open') return res.status(409).json({ error: 'The cases can be written again only before the round opens' });
     if (!claude.on()) return res.status(400).json({ error: 'AI is off: add ANTHROPIC_API_KEY on Railway' });
-    await q(`UPDATE tour_weeks SET cases = NULL, case_tries = 0 WHERE week = $1`, [row.w]);
-    const cases = await makeCases(row.w); if (!cases) return res.status(502).json({ error: 'The AI could not write the cases now: try again in a minute' });
+    // the cases there are stay until the new ones are written
+    const cases = await makeCases(row.w, null, true).catch((e) => { console.error('tour cases', e.message); return null; }); if (!cases) return res.status(502).json({ error: 'The AI could not write the cases now: try again in a minute' });
     res.json(await adminView());
   }));
   app.post('/api/train/tour/rejudge', needUser, needAdmin, wrap(async (req, res) => { // an entry the AI could not judge: once more
-    const e = (await q(`UPDATE tour_entries e SET judge_tries = 0 FROM tour_weeks w WHERE e.id = $1 AND w.week = e.week AND w.state = 'review' AND e.verdict IS NULL AND e.started_at IS NOT NULL RETURNING e.id`, [+(req.body || {}).id || 0])).rows[0];
+    const e = (await q(`UPDATE tour_entries e SET judge_tries = e.judge_tries FROM tour_weeks w WHERE e.id = $1 AND w.week = e.week AND w.state = 'review' AND e.verdict IS NULL AND e.started_at IS NOT NULL RETURNING e.id`, [+(req.body || {}).id || 0])).rows[0];
     if (!e) return res.status(409).json({ error: 'Nothing to judge again' });
-    const s = await judgeEntry(e.id); if (!s) return res.status(502).json({ error: 'The AI could not judge it now: try again in a minute' });
+    const s = await judgeEntry(e.id, null, true).catch((er) => { console.error('tour judge', er.message); return null; }); if (!s) return res.status(502).json({ error: 'The AI could not judge it now: try again in a minute' });
     res.json(await adminView());
   }));
   app.post('/api/train/tour/confirm', needUser, needAdmin, wrap(async (req, res) => {
     const b = req.body || {}; const row = await weekRow(String(b.week || '')); if (!row || row.state !== 'review') return res.status(409).json({ error: 'This tournament is not waiting for a winner' });
-    const es = (await entriesOf(row.w)).filter((e) => e.verdict); const top = R.rank(es.map((e) => ({ id: e.id, score: +e.score, seconds: e.seconds })))[0];
+    const all = await entriesOf(row.w); const un = all.filter((e) => e.started_at && !e.verdict);
+    if (un.length && !b.anyway) return res.status(409).json({ error: `${un.map((e) => e.name).join(', ')} ${un.length === 1 ? 'is' : 'are'} not judged yet and could still win. Judge again first.`, unjudged: un.length });
+    const es = all.filter((e) => e.verdict); const top = R.rank(es.map((e) => ({ id: e.id, score: +e.score, seconds: e.seconds })))[0];
     const win = b.none ? null : b.userId ? es.find((e) => e.user_id === +b.userId) : top ? es.find((e) => e.id === top.id) : null;
     if (!b.none && !win) return res.status(400).json({ error: 'Pick a player who was judged' });
     await q(`UPDATE tour_weeks SET state = 'done', winner_id = $2, confirmed_by = $3, confirmed_at = now() WHERE week = $1 AND state = 'review'`, [row.w, win ? win.user_id : null, req.user.name]);

@@ -199,14 +199,19 @@ module.exports = (app) => {
   }));
   // What changed on the website since the last pull: team notes, status set by hand, follow-ups, tags.
   app.get('/api/ext/pull', needKey, wrap(async (req, res) => {
-    const since = new Date(String(req.query.since || 0)); const sinceIso = isNaN(since) ? new Date(0).toISOString() : since.toISOString();
+    const raw = String(req.query.since || ''); const since = new Date(raw || 0);
+    // the exact text is kept when it is one of ours: a JavaScript date would cut off the last digits
+    const sinceIso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/.test(raw) && !isNaN(since) ? raw : isNaN(since) ? new Date(0).toISOString() : since.toISOString();
+    const asked = new Date(Date.now() - 5000).toISOString(); // a little before the question: nothing saved meanwhile is skipped
     // with "recruiters see only their own leads" on, a profile set up for one recruiter gets that recruiter's leads only
     const own = db.settings.visibility === 'own' && req.key.assign_to ? req.key.assign_to : null;
-    const r = await q(`SELECT d.*, (SELECT string_agg(coalesce(u.name, 'Chrome ' || substr(n.source, 5)) || ', ' || to_char(n.created_at, 'Mon DD') || ': ' ||
+    const r = await q(`SELECT d.*, to_char(ch.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') changed_at, (SELECT string_agg(coalesce(u.name, 'Chrome ' || substr(n.source, 5)) || ', ' || to_char(n.created_at, 'Mon DD') || ': ' ||
           ${lib.NOTE_TEXT}, E'\\n' ORDER BY n.created_at DESC)
         FROM notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.driver_id = d.id AND coalesce(n.source, '') <> $2) team_notes
-      FROM drivers d WHERE (d.web_updated_at > $1 OR EXISTS (SELECT 1 FROM tg_chats c WHERE c.driver_id = d.id AND c.linked_at > $1) OR EXISTS (SELECT 1 FROM onb_cases o WHERE o.driver_id = d.id AND o.ai_status_at > $1))
-        AND ($3::int IS NULL OR d.owner_id = $3::int OR ${lib.unownedSql()}) ORDER BY d.web_updated_at LIMIT 1000`, [sinceIso, 'ext:' + req.key.name, own]);
+      FROM drivers d CROSS JOIN LATERAL (SELECT greatest(d.web_updated_at, (SELECT max(c.linked_at) FROM tg_chats c WHERE c.driver_id = d.id), (SELECT max(o.ai_status_at) FROM onb_cases o WHERE o.driver_id = d.id)) at) ch
+      WHERE ch.at > $1::timestamptz AND ($3::int IS NULL OR d.owner_id = $3::int OR ${lib.unownedSql()}) ORDER BY ch.at FETCH FIRST 1000 ROWS WITH TIES`, [sinceIso, 'ext:' + req.key.name, own]);
+    // more than fits in one answer: the next pull goes on from the last one sent, so nothing in between is lost
+    const next = r.rows.length >= 1000 ? r.rows[r.rows.length - 1].changed_at : asked;
     const tg = await require('./cross').fromTelegram(r.rows.map((d) => d.id)); // what Telegram knows, for the Indeed auto-reply
     // Drivers who are in more than one Indeed account, by name: for sure (one lead that came in through several accounts,
     // same phone, email or chat) or maybe (the same name in several accounts). The whole short list goes out with every
@@ -219,9 +224,9 @@ module.exports = (app) => {
     // Who the recruiter of each driver is, by name: shown on Indeed next to "Verified". The whole short list with every pull,
     // so a change of recruiter reaches every Chrome profile.
     const owners = {};
-    const ow = await q(`SELECT d.name_key, u.name FROM drivers d JOIN users u ON u.id = d.owner_id WHERE u.active AND d.name_key <> '' AND ($1::int IS NULL OR d.owner_id = $1::int) ORDER BY d.id LIMIT 8000`, [own]).catch(() => ({ rows: [] }));
-    for (const x of ow.rows) owners[x.name_key] = x.name;
-    res.json({ now: new Date().toISOString(), shared, owners, drivers: r.rows.map((d) => ({ name: d.name, phones: d.phones, emails: d.emails, account: d.account, status: d.status, statusLocked: d.status_locked, followUp: d.follow_up || null, tags: d.tags, teamNotes: d.team_notes || '', url: `/#/driver/${d.id}`, telegram: tg[d.id] || null })) });
+    const ow = await q(`SELECT d.name_key, u.name FROM drivers d JOIN users u ON u.id = d.owner_id WHERE u.active AND d.name_key <> '' AND ($1::int IS NULL OR d.owner_id = $1::int) ORDER BY d.id DESC LIMIT 8000`, [own]).catch(() => ({ rows: [] }));
+    for (const x of ow.rows) if (!owners[x.name_key]) owners[x.name_key] = x.name; // the newest first
+    res.json({ now: next, shared, owners, drivers: r.rows.map((d) => ({ name: d.name, phones: d.phones, emails: d.emails, account: d.account, status: d.status, statusLocked: d.status_locked, followUp: d.follow_up || null, tags: d.tags, teamNotes: d.team_notes || '', url: `/#/driver/${d.id}`, telegram: tg[d.id] || null })) });
   }));
   // ---------- backups, data, errors (admins) ----------
   app.get('/api/admin/backup', needUser, needAdmin, wrap(async (req, res) => {

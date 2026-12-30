@@ -49,7 +49,7 @@ async function tick() {
   const L = (await q(`SELECT (now() AT TIME ZONE $1)::date::text d, extract(hour FROM now() AT TIME ZONE $1)::int h`, [tz])).rows[0];
   if (!process.env.TG_NO_QUIET && (L.h < 9 || L.h >= 20)) return; // daytime only
   // 2 days before he comes back: confirm, ticket?
-  const soon = (await q(`SELECT h.*, h.back_on::text back FROM home_time h WHERE h.status IN ('planned', 'home') AND h.back_on IS NOT NULL AND h.confirm_asked_at IS NULL AND h.back_on - $1::date BETWEEN 0 AND 2`, [L.d])).rows;
+  const soon = (await q(`SELECT h.*, h.back_on::text back FROM home_time h JOIN drivers d ON d.id = h.driver_id AND d.left_on IS NULL WHERE h.status IN ('planned', 'home') AND h.back_on IS NOT NULL AND h.confirm_asked_at IS NULL AND h.back_on - $1::date BETWEEN 0 AND 2`, [L.d])).rows;
   for (const h of soon) {
     const { d, to } = await team(h.driver_id); const f = d.name.split(/\s+/)[0];
     const chat = (await q(`SELECT chat_id, mode FROM tg_chats WHERE driver_id = $1 AND kind = 'dispatch' AND active ORDER BY last_at DESC NULLS LAST LIMIT 1`, [h.driver_id])).rows[0];
@@ -64,7 +64,7 @@ async function tick() {
     await bot.log('remind', `Home time: ${d.name} comes back ${nice(h.back)}; ${chat && chat.mode === 'updater' ? 'asked him' : 'the question waits on the website'}, the recruiter is told`, { chatId: chat ? chat.chat_id : null, driverId: h.driver_id });
   }
   // due back yesterday, nothing says he is back
-  const late = (await q(`SELECT h.*, h.back_on::text back FROM home_time h WHERE h.status IN ('planned', 'home') AND h.back_on < $1::date AND h.late_told_at IS NULL`, [L.d])).rows;
+  const late = (await q(`SELECT h.*, h.back_on::text back FROM home_time h JOIN drivers d ON d.id = h.driver_id AND d.left_on IS NULL WHERE h.status IN ('planned', 'home') AND h.back_on < $1::date AND h.late_told_at IS NULL`, [L.d])).rows;
   for (const h of late) {
     const { d, to } = await team(h.driver_id);
     await q(`UPDATE home_time SET late_told_at = now() WHERE id = $1`, [h.id]);
@@ -76,7 +76,7 @@ async function planner() {
   const tz = db.settings.tz;
   const now = (await q(`SELECT h.id, h.driver_id, d.name, h.status, h.leave_on::text leave_on, h.back_on::text back_on, h.needs_ticket, h.confirm_asked_at, h.confirmed_at, h.note,
       (SELECT unit FROM trucks WHERE driver_id = h.driver_id LIMIT 1) truck, u.name recruiter
-    FROM home_time h JOIN drivers d ON d.id = h.driver_id LEFT JOIN users u ON u.id = d.owner_id WHERE h.status IN ('planned', 'home') ORDER BY coalesce(h.back_on, h.leave_on) NULLS LAST`)).rows;
+    FROM home_time h JOIN drivers d ON d.id = h.driver_id LEFT JOIN users u ON u.id = d.owner_id WHERE h.status IN ('planned', 'home') AND d.left_on IS NULL ORDER BY coalesce(h.back_on, h.leave_on) NULLS LAST`)).rows;
   const due = (await q(`SELECT d.id driver_id, d.name, d.out_since::text out_since, d.weeks_out, (d.out_since + (d.weeks_out * 7)::int)::text home_by, ((d.out_since + (d.weeks_out * 7)::int) - (now() AT TIME ZONE $1)::date) days_left
     FROM drivers d WHERE d.status = 'Hired' AND d.left_on IS NULL AND d.out_since IS NOT NULL AND d.weeks_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM home_time h WHERE h.driver_id = d.id AND h.status IN ('planned', 'home'))
       AND (d.out_since + (d.weeks_out * 7)::int) - (now() AT TIME ZONE $1)::date <= 14 ORDER BY 5`, [tz])).rows;

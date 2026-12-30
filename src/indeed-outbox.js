@@ -48,7 +48,7 @@ module.exports = (app) => {
     const old = (await q(`SELECT id FROM indeed_outbox WHERE status = 'pending' AND created_at < now() - interval '${GIVE_UP_H} hours'`)).rows;
     for (const o of old) await fail(o.id, 'No Chrome profile with this Indeed chat had Messages open (with auto-reply on) within a day');
     const r = await q(`SELECT o.id, o.text, d.name, d.phones, d.emails, d.account, d.conversation_url FROM indeed_outbox o JOIN drivers d ON d.id = o.driver_id
-      WHERE o.status = 'pending' ORDER BY o.created_at LIMIT 20`);
+      WHERE o.status = 'pending' ORDER BY o.created_at LIMIT 200`);
     res.json({ items: r.rows.map((m) => ({ id: m.id, text: m.text, name: m.name, phones: m.phones || [], emails: m.emails || [], account: m.account, conversationUrl: m.conversation_url })) });
   }));
   // One Chrome profile takes a message, so two never send it

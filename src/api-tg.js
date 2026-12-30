@@ -323,6 +323,20 @@ module.exports = (app) => {
     const d = await loadDriver(req, res); if (!d) return;
     res.json(await weekly.weeks(d.id));
   }));
+  // money matters still open in the last 8 weeks, every active driver; one is put away when somebody has settled it
+  app.get('/api/money/open', needUser, needAdmin, wrap(async (req, res) => {
+    const r = await q(`SELECT w.driver_id, d.name, w.week::text week, x.text, (SELECT unit FROM trucks WHERE driver_id = d.id ORDER BY id LIMIT 1) unit
+      FROM tg_weeks w JOIN drivers d ON d.id = w.driver_id AND d.status = 'Hired' AND d.left_on IS NULL, jsonb_array_elements_text(coalesce(w.open, '[]')) WITH ORDINALITY x(text, n)
+      WHERE w.week > (now() AT TIME ZONE $1)::date - 63 AND NOT w.settled ? x.text ORDER BY lower(d.name), d.id, w.week DESC, x.n LIMIT 300`, [db.settings.tz]);
+    res.json({ list: r.rows.map((x) => ({ driverId: x.driver_id, driver: x.name, unit: x.unit, week: x.week, text: x.text })) });
+  }));
+  app.post('/api/money/settle', needUser, needAdmin, wrap(async (req, res) => {
+    const b = req.body || {}; const text = String(b.text || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.week || '')) || !text) return res.status(400).json({ error: 'Which one?' });
+    const r = await q(`UPDATE tg_weeks SET settled = settled || jsonb_build_array($3::text) WHERE driver_id = $1 AND week = $2 AND open ? $3 AND NOT settled ? $3 RETURNING driver_id`, [+b.driverId || 0, b.week, text]);
+    if (!r.rows[0]) return res.status(404).json({ error: 'Already settled, or the week was written again' });
+    await lib.history(r.rows[0].driver_id, `Money matter settled: ${text.slice(0, 200)}`, req.user.name).catch(() => {});
+    res.json({ ok: true });
+  }));
   app.post('/api/drivers/:id/weeks/build', needUser, wrap(async (req, res) => {
     const d = await loadDriver(req, res); if (!d) return;
     const day = String((req.body || {}).week || '');
@@ -456,6 +470,7 @@ module.exports = (app) => {
   app.patch('/api/tg/chats/:id/mode', needUser, wrap(async (req, res) => {
     if (req.user.role === 'dispatcher') return res.status(403).json({ error: 'Not for dispatchers' });
     if (!bot.CMODES[(req.body || {}).mode]) return res.status(400).json({ error: 'Pick watch or updater' });
+    if (!(await loadChat(req, res))) return; // only a group he may open
     await bot.setChatMode(req.params.id, req.body.mode, req.user.name);
     res.json({ ok: true });
   }));

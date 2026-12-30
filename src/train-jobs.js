@@ -160,6 +160,6 @@ async function tick() {
   await monthly().catch((e) => console.error('train monthly', e.message));
   if (Date.now() - lastPurge > 6 * 3600e3) { lastPurge = Date.now(); await purge().catch((e) => console.error('train purge', e.message)); }
 }
-function start() { setTimeout(tick, 45000); setInterval(tick, +process.env.TRAIN_TICK_MS || 5 * 60000); }
+function start() { const run = require('./solo')(tick); setTimeout(run, 45000); setInterval(run, +process.env.TRAIN_TICK_MS || 5 * 60000); }
 
 module.exports = { start, tick, remind, digest, digestText, purge, times, VOICE_KEEP_DAYS, tell, duels, weekly, almost, monthly };

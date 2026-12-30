@@ -234,7 +234,7 @@
     ['Give a login to dispatchers the bot made', 'Team → Dispatchers: "No login yet" → Give him a login (email and password), or remove the account if he is not a dispatcher.'],
     ['BotFather → /setprivacy → Disable', 'Otherwise the bot only sees commands in groups, not the conversation.'],
     ['Make the bot an admin in every group', 'Needed to read every message and to see emoji reactions.'],
-    ['Install extension 1.28.1 (background.js and manifest.json) and reload it in every Chrome profile', 'chrome://extensions → reload; allow notifications if asked.'],
+    ['Install the newest extension and reload it in every Chrome profile', 'chrome://extensions → reload; allow notifications if asked.'],
     ['Each recruiter: /me CODE to the bot', 'So management groups can tag them and they can use /onboard and /empty.'],
     ['Mark each driver Company driver or Owner-operator', 'The verified list splits by it.'],
     ['Approve the AI\'s suggestions', 'Knowledge → answers to approve, How our dispatchers work; ✓ / ✗ on load updates.']

@@ -25,9 +25,12 @@
       ${c.status === 'open' ? `<div class="drow"><button class="btn plain sm" data-act="caseDone">Resolved</button><button class="btn plain sm" data-act="caseNot">Not a case</button></div>` : ''}</article>`;
   }
   // open cases for a driver, a group, or everyone (dashboard, trucks, group and driver pages)
-  App.casesCard = async (el, qs = '', { title = 'Road cases', empty = '' } = {}) => {
+  const rowHtml = (c) => { const late = c.next && c.waitMin && c.waiting > c.waitMin; const st = c.next ? (c.steps || [])[c.next - 1] : null;
+    return `<details class="caserow${late ? ' late' : ''}"><summary><b>${esc(c.title)}</b><span class="crw">${esc(c.driver || 'Driver')}${c.unit ? ` · truck ${esc(c.unit)}` : ''}${c.dispatcher ? ` · ${esc(c.dispatcher)}` : ''}</span><span class="crn">${st ? `Next: ${esc(st.text)}` : ''}</span><span class="crt${late ? ' bad' : ''}">${c.next ? `${late ? 'late, ' : ''}waiting ${mins(c.waiting)}` : `open ${ago(c.opened_at)}`}</span></summary>${caseHtml(c, { compact: true })}</details>`; };
+  const isLate = (c) => (c.next && c.waitMin && c.waiting > c.waitMin ? 1 : 0);
+  App.casesCard = async (el, qs = '', { title = 'Road cases', empty = '', rows = false } = {}) => {
     if (!el) return; let r; try { r = await api('/api/cases?' + qs); } catch (e) { el.innerHTML = ''; return; }
-    el.innerHTML = r.cases.length ? `<section class="casesbox"><div class="row sb"><h2 class="sect">${esc(title)} <span class="cnt">${r.cases.length}</span></h2><a class="small" href="#/cases">All cases and the playbook</a></div>${r.cases.slice(0, 6).map((c) => caseHtml(c, { compact: true })).join('')}</section>` : empty;
+    el.innerHTML = r.cases.length ? `<section class="casesbox"><div class="row sb"><h2 class="sect">${esc(title)} <span class="cnt">${r.cases.length}</span></h2><a class="small" href="#/cases">All cases and the playbook</a></div>${rows ? `<div class="caserows">${[...r.cases].sort((a, b) => isLate(b) - isLate(a) || new Date(b.opened_at) - new Date(a.opened_at)).slice(0, 5).map(rowHtml).join('')}</div>${r.cases.length > 5 ? `<p class="hint" style="margin:8px 0 0"><a href="#/cases">${r.cases.length - 5} more</a></p>` : ''}` : r.cases.slice(0, 6).map((c) => caseHtml(c, { compact: true })).join('')}</section>` : empty;
   };
   const reload = () => App.render();
   onChange('caseStep', async (el) => { try { await api(`/api/cases/${el.dataset.case}/step`, { method: 'POST', body: { step: +el.dataset.step, done: el.checked } }); reload(); } catch (e) { fail(e); } });

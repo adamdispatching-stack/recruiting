@@ -25,12 +25,14 @@ async function tell(c, userIds, kind, text, driverId) {
   }
 }
 
+// callback_key: the last time the AI found in the chat. A person's own change leaves it, so the next sync of the same chat
+// does not put the old time back.
 // Set the call-back time. by: 'AI' (from the extension) or a person's name.
 async function set(c, d, { at, said = null, tz = null, by }) {
   const t = new Date(at); if (isNaN(t)) return false;
   tz = tz && validTz(tz) ? tz : null;
   const day = t.toLocaleDateString('en-CA', { timeZone: db.settings.tz });
-  await c.query(`UPDATE drivers SET callback_at = $2, callback_said = $3, callback_tz = $4, callback_by = $5, callback_key = $6, callback_state = 'due', callback_reminded = 0,
+  await c.query(`UPDATE drivers SET callback_at = $2, callback_said = $3, callback_tz = $4, callback_by = $5, callback_key = CASE WHEN $5 = 'AI' THEN $6 ELSE callback_key END, callback_state = 'due', callback_reminded = 0,
     follow_up = $7::date, updated_at = now(), web_updated_at = now() WHERE id = $1`,
     [d.id, t.toISOString(), said ? String(said).slice(0, 200) : null, tz, by, t.toISOString(), day]);
   await event(c, d.id, `Call back at ${when(t, tz)}${said ? `: "${String(said).slice(0, 160)}"` : ''}${by === 'AI' ? ' (the AI found it in the chat)' : ''}`, by === 'AI' ? 'AI' : by);

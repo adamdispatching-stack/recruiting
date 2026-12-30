@@ -35,10 +35,10 @@
   // everyone starts on their own new leads; set once per sign-in, so a
   // filter they pick sticks until they reset it
   let ownerDefaultFor = null;
-  const myDefault = () => 'me';
-  const setDefaults = () => { FILTERS.forEach((k) => { list[k] = ''; }); list.owner = 'me'; list.stage = 'new'; list.sort = 'assigned'; };
+  const myDefault = () => (S.me.role === 'admin' ? '' : 'me'); // an admin's own list is empty: he sees the whole team's
+  const setDefaults = () => { FILTERS.forEach((k) => { list[k] = ''; }); list.owner = myDefault(); list.stage = 'new'; list.sort = 'assigned'; };
   const MORE = ['status', 'view', 'source', 'mode', 'company', 'account', 'multi'];
-  const isDefault = () => list.owner === 'me' && !list.q && MORE.every((k) => !list[k]); // whichever tab is on
+  const isDefault = () => list.owner === myDefault() && !list.q && MORE.every((k) => !list[k]); // whichever tab is on
   let moreOpen = false;
   async function viewLeads(params) {
     document.title = 'Leads · FleetHire';
@@ -58,7 +58,7 @@
         <label class="search">${ICON_SEARCH}<input id="q" type="search" placeholder="Search name, phone, email, city, notes" aria-label="Search leads"></label>
         <select id="fOwner" class="pick" aria-label="Recruiter"><option value="me">My leads</option><option value="">All recruiters</option><option value="none">No recruiter</option>${S.me.people.filter((p) => p.id !== S.me.id && p.role !== 'dispatcher').map((p) => `<option value="${p.id}">${esc(p.name)}${p.active ? '' : ' (no access)'}</option>`).join('')}</select>
         <button type="button" class="pick morebtn" id="moreBtn" data-act="leadMore" aria-expanded="false">More filters</button>
-        <button type="button" class="linkbtn" id="resetF" data-act="clearFilters" hidden>Reset to my leads</button>
+        <button type="button" class="linkbtn" id="resetF" data-act="clearFilters" hidden>${S.me.role === 'admin' ? 'Reset the filters' : 'Reset to my leads'}</button>
         <div class="morefil" id="moreFil" hidden>
         <select id="fView" class="pick" aria-label="Follow-up"></select>
         <select id="fStage" class="pick" aria-label="Exact status"></select>
@@ -592,7 +592,7 @@
       }).catch(() => {});
     }
     const ldr = document.getElementById('leadDrafts'); if (ldr) App.draftsBox(ldr, 'driverId=' + d.id);
-    const dp = document.getElementById('dprof'); if (dp && App.profileCard) App.profileCard(d.id, dp, d.status === 'Hired' || d.status === 'Onboarding');
+    const dp = document.getElementById('dprof'); if (dp && App.profileCard && S.me.role !== 'member') App.profileCard(d.id, dp, d.status === 'Hired' || d.status === 'Onboarding');
     const sf = $('#stepForm'); if (sf) sf.onsubmit = async (e) => { e.preventDefault(); const v = sf.label.value.trim(); if (!v) return; try { await api(`/api/drivers/${d.id}/checklist`, { method: 'POST', body: { label: v } }); toast('Step added'); again(); } catch (err) { fail(err); } };
   }
   const again = () => redraw(() => viewDriver(cur.driver.id));

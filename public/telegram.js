@@ -132,7 +132,7 @@
       const sgRow = App._sgRow = (g) => `<div class="sgrow"><select name="chatId" aria-label="Group"><option value="">Pick a group…</option>${dk.groups.map((x) => `<option value="${x.chat_id}" ${String(g.chatId || '') === x.chat_id ? 'selected' : ''}>${esc(x.title || 'Group')}${x.kind === 'management' ? ' (management)' : ''}</option>`).join('')}</select>
         <span class="cos">${dk.companies.map((co) => `<label class="pchip"><input type="checkbox" name="co" value="${co.id}" ${(g.companies || []).map(Number).includes(co.id) ? 'checked' : ''}> ${esc(co.name)}</label>`).join('') || '<span class="small mut">No companies yet</span>'}</span>
         <button type="button" class="linkbtn danger" data-act="deskDelGroup">Remove</button></div>`;
-      body = `<section class="card deskcfg"><h3>Shifts ${dk.now ? `<span class="small mut">· on shift now: <b>${esc(dk.now)}</b></span>` : ''}</h3>
+      const setup = `<details class="card deskcfg fold" ${D.on ? '' : 'open'}><summary><h3>Shifts, groups and levels ${dk.now ? `<span class="small mut">· on shift now: <b>${esc(dk.now)}</b></span>` : ''}</h3><span class="small mut">Set-up</span></summary>
         <p class="hint">The bot reads the working drivers' groups and checks in with the dispatcher on shift, one to one in a private chat with the bot: a driver resting until a time ("Got it? No calls until then", then a check at that time), a driver who needs a load ("send me the best option you see now and why"), a question nobody answered. Each question goes to the dispatchers of its level (Dispatcher levels, below); the truck's own dispatcher first when he is on shift and his level is high enough. No answer in time: the level up, then the admins. Nothing is written in the driver groups.</p>
         <form id="deskForm"><div class="deskrow"><label class="chk"><input type="checkbox" name="on" ${D.on ? 'checked' : ''}> On</label>
           <label class="fld sm">Ask<select name="where"><option value="private" ${D.where !== 'group' ? 'selected' : ''}>In a private chat with the bot</option><option value="shift" ${D.where === 'shift' ? 'selected' : ''}>In the shift's Telegram group (tagging him)</option><option value="group" ${D.where === 'group' ? 'selected' : ''}>In the driver's group (tagging him)</option></select></label>
@@ -146,14 +146,14 @@
         <div class="deskrow"><label class="fld">Booking list locations (commas)<input name="hubs" value="${esc((D.hubs || []).join(', '))}"></label>
           <label class="chk"><input type="checkbox" name="rBoard" ${D.routines && D.routines.board === false ? '' : 'checked'}> Remind the shift to post the list after <input type="number" name="rBoardMin" min="10" max="240" value="${(D.routines || {}).boardMin || 45}" style="width:64px"> min</label>
           <label class="chk"><input type="checkbox" name="rNotes" ${D.routines && D.routines.notes === false ? '' : 'checked'}> Remind about update notes <input type="number" name="rNotesMin" min="10" max="180" value="${(D.routines || {}).notesMin || 45}" style="width:64px"> min before the shift ends</label></div>
-        ${levelsHtml}<div class="tgsave"><button class="btn primary">Save</button></div></form></section>${boardHtml}${notesHtml}${termsHtml}
-        ${dk.speed.length ? `<section class="card"><h3>How fast they answer the bot, 30 days</h3><table class="mini"><thead><tr><th>Dispatcher</th><th class="n">Asked</th><th class="n">Answered</th><th class="n">Half within</th></tr></thead><tbody>${dk.speed.map((x) => `<tr><td>${esc(x.name)}</td><td class="n">${x.asked}</td><td class="n">${x.answered}</td><td class="n">${x.med === null ? '—' : x.med + ' min'}</td></tr>`).join('')}</tbody></table></section>` : ''}
+        ${levelsHtml}<div class="tgsave"><button class="btn primary">Save</button></div></form></details>`;
+      body = `${setup}${boardHtml}${dk.speed.length ? `<section class="card"><h3>How fast they answer the bot, 30 days</h3><table class="mini"><thead><tr><th>Dispatcher</th><th class="n">Asked</th><th class="n">Answered</th><th class="n">Half within</th></tr></thead><tbody>${dk.speed.map((x) => `<tr><td>${esc(x.name)}</td><td class="n">${x.asked}</td><td class="n">${x.answered}</td><td class="n">${x.med === null ? '—' : x.med + ' min'}</td></tr>`).join('')}</tbody></table></section>` : ''}
         <section class="card"><h3>What the bot asked, last 7 days <span class="cnt">${dk.checks.length}</span></h3>${dk.checks.length ? `<div class="sheet"><table class="tgt"><thead><tr><th>When</th><th>Driver</th><th>What</th><th>Asked</th><th>Answer</th></tr></thead><tbody>
           ${dk.checks.map((c) => { const st = STATE[c.state] || [c.state, '']; const m = mins(c.asked_at, c.answered_at);
             return `<tr><td class="nowrap small">${esc(when(c.created_at))}</td><td>${c.driver_id ? `<a href="#/active/${c.driver_id}">${esc(c.driver)}</a>` : ''} <a class="small" href="#/telegram/${c.chat_id}">group</a></td>
               <td>${c.level ? LV(c.level) + ' ' : ''}${esc(KIND[c.kind] || c.kind)}${c.until_text ? ' <b>' + esc(c.until_text) + '</b>' : ''}${c.place ? ' · ' + esc(c.place) : ''}${c.quote ? `<div class="small mut">"${esc(c.quote)}"</div>` : ''}${c.ask ? `<div class="small">${esc(c.ask)}</div>` : ''}</td>
               <td class="small">${esc(c.asked || 'nobody on shift')}${c.escalated ? ' <span class="dtag warn">asked the level up</span>' : ''}</td>
-              <td><span class="${st[1]}">${esc(st[0])}</span>${c.answered_by ? ` <span class="small mut">${esc(c.answered_by)}${m !== null ? `, ${m} min` : ''}</span>` : ''}${c.answer ? `<div class="small">${esc(c.answer)}</div>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="hint">Nothing yet. The bot asks when a working driver\'s group shows something to confirm.</p>'}</section>`;
+              <td><span class="${st[1]}">${esc(st[0])}</span>${c.answered_by ? ` <span class="small mut">${esc(c.answered_by)}${m !== null ? `, ${m} min` : ''}</span>` : ''}${c.answer ? `<div class="small">${esc(c.answer)}</div>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="hint">Nothing yet. The bot asks when a working driver\'s group shows something to confirm.</p>'}</section>${notesHtml}${termsHtml}`;
     } else if (tab === 'all' && admin) {
       // every group the bot is in: not connected first, then connected; type and driver changed right here
       const [ag, dopt] = await Promise.all([api('/api/tg/all-groups'), api('/api/tg/driver-options')]); if (!live()) return;
@@ -274,7 +274,7 @@
         <label class="fld sm">Daily summary at<input type="text" name="summaryAt" value="${esc(t.summaryAt)}" placeholder="21:00"></label>
         <div class="tgsave"><button class="btn primary">Save</button></div></form></section>`;
     } else body = howHtml();
-    view.innerHTML = header(tab === 'desk' && location.hash.startsWith('#/shifts') ? 'shifts' : 'telegram') + `<main>${App.pageHead('Telegram manager', 'Each driver has a dispatch, an ELD and an accounting group. The bot reads every message, helps where it can, and keeps the team informed.', '<button type="button" class="btn plain" data-act="tgMe">Connect my Telegram</button>')}
+    view.innerHTML = header(tab === 'desk' && location.hash.startsWith('#/shifts') ? 'shifts' : 'telegram') + `<main>${App.pageHead(location.hash.startsWith('#/shifts') ? 'Shift desk' : 'Telegram manager', location.hash.startsWith('#/shifts') ? 'The booking list, what the bot asked the shift, and the end-of-shift notes.' : 'Each driver has a dispatch, an ELD and an accounting group. The bot reads every message, helps where it can, and keeps the team informed.', '<button type="button" class="btn plain" data-act="tgMe">Connect my Telegram</button>')}
       ${st.on ? status : setupCard(st)}${tabs}${body}</main>`;
     const f = document.getElementById('tgForm');
     if (f) f.onsubmit = async (e) => { e.preventDefault(); const d = new FormData(f);
@@ -527,7 +527,7 @@
       ${r.ai && r.groups ? `<div class="drow"><button type="button" class="btn plain sm" data-act="wkBuild">${w.none ? 'Write this week now' : 'Write it again'}</button></div>` : r.ai ? '' : '<p class="hint">AI is off: add ANTHROPIC_API_KEY on Railway.</p>'}`;
   }
   async function weekCard(driverId, host) {
-    let r; try { r = await api(`/api/drivers/${driverId}/weeks`); } catch (e) { return; }
+    let r; try { r = await api(`/api/drivers/${driverId}/weeks`); } catch (e) { host.remove(); return; } // not for dispatchers
     if (!host.isConnected) return;
     host._r = r; host.dataset.driver = driverId;
     if (!host._sel || !r.weeks.some((x) => x.week === host._sel)) host._sel = (r.weeks.find((x) => !x.none) || r.weeks[0]).week; // the latest week that is written

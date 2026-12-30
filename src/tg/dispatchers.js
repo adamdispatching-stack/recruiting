@@ -77,5 +77,5 @@ async function tick() {
     AND (p.profile_at IS NULL OR (p.profile_at < now() - interval '3 days' AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > p.profile_at) >= 10))`, [MIN_MSGS])).rows;
   for (const d of due) await build(d.tg_id).catch((e) => console.error('tg dispatcher', e.message));
 }
-function start() { setInterval(() => tick().catch((e) => console.error('dispatcher tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('dispatcher tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
 module.exports = { start, tick, build, stats, statsText, refsOf };

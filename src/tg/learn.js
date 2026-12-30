@@ -237,5 +237,5 @@ async function tick() {
   const first = (await q(`INSERT INTO tg_state (key, value) VALUES ($1, '{}'::jsonb) ON CONFLICT (key) DO NOTHING RETURNING key`, ['review:' + week])).rows[0];
   if (first) await review().catch((e) => console.error('learn review', e.message));
 }
-function start() { setInterval(() => tick().catch((e) => console.error('learn tick', e.message)), +process.env.TG_LEARN_MS || 10 * 60000); }
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('learn tick', e.message)), +process.env.TG_LEARN_MS || 10 * 60000); }
 module.exports = { graderTrust, auditQueue, audit, flag, resolvePredictions, predictionStats, watchSkills, start, tick, skills, mayAnswerAlone, record, markReplies, outcomeStats, choose, typical, activeHours, goodTime, teamStats, teamAnswered, material, review, decide, HUMAN_ONLY, BAR, SAMPLE };
