@@ -34,7 +34,7 @@ const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (
 // minutes later, so a wrong click in the status menu can be undone before anyone is told. Scores are never sent.
 const TELL_DELAY = () => Math.max(1, +process.env.HIRE_TELL_DELAY_S || 300);
 const firstName = (a) => String((a.contact || {}).name || '').split(' ')[0].replace(/[<>&]/g, '');
-const passText = (a) => `🎉 ${firstName(a) ? firstName(a) + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.MINUTES} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, type your code at ${require('./tg/hire').site()}/apply\n\nIt can be taken once, so start when you have quiet time.`;
+const passText = (a) => `🎉 ${firstName(a) ? firstName(a) + ', you' : 'You'} passed stage 1.\n\n<b>Stage 2</b> is a short test on a computer, about ${H2.MINUTES} minutes. Open the same link I sent you above, this time on a computer or laptop with a keyboard and a mouse (a phone will not work). If you lost the link, send /start job here and I will give you a new one.\n\nIt can be taken once, so start when you have quiet time.`;
 const noText = (a) => `Hello${firstName(a) ? ' ' + firstName(a) : ''}! Thank you for your time and for applying. After reviewing all applications, we will not move forward with yours this time. We wish you good luck.`;
 // which message this applicant's current status calls for, if they have not had it yet
 const tellKind = (a) => (!a.submitted_at ? null : a.status === 'Shortlisted' && stage2State(a) === 'open' && !(a.intake || {}).stage2Told ? 'pass' : a.status === 'Not selected' && !(a.intake || {}).noTold ? 'no' : null);
@@ -72,6 +72,7 @@ async function invited(req, res, { forWrite = false, max = 40000 } = {}) {
   if (+req.headers['content-length'] > max) { res.status(413).json({ error: 'That is too much text. Shorten your answers.' }); return null; } // an application is a few thousand characters
   const w = where((req.body || {}).key);
   const r = w ? (await q(`SELECT i.*, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id WHERE i.${w[0]} = $1`, [w[1]])).rows[0] : null;
+  if (!r && /^\s*DH[-\s]?\d{3,7}\s*$/i.test(String((req.body || {}).key || ''))) { wrong(req.ip); res.status(404).json({ error: 'That is your reference number, not the code. The code has 10 letters and numbers, like ABCDE-FGHJK, and is in the message with your link. Lost it? Send /start job to the bot in Telegram, or ask the recruiter.', code: 'invalid' }); return null; }
   if (!r) { wrong(req.ip); res.status(404).json({ error: 'This link or code is not valid. Check it, or ask the recruiter for a new one.', code: 'invalid' }); return null; }
   if (r.state === 'revoked') { res.status(410).json({ error: 'This invitation was cancelled. Ask the recruiter for a new one.', code: 'revoked' }); return null; }
   if (r.state === 'expired') { res.status(410).json({ error: 'This invitation has expired. Ask the recruiter for a new one.', code: 'expired' }); return null; }
@@ -429,6 +430,7 @@ module.exports = (app) => {
 };
 module.exports.aiScore = aiScore;
 module.exports.start = () => { setInterval(() => tellDue().catch((e) => console.error('hire tell', e.message)), +process.env.HIRE_TELL_TICK_MS || 30000); };
+module.exports.stage2State = stage2State;
 module.exports.newCode = newCode;
 module.exports.hashCode = hashCode;
 module.exports.showCode = showCode;

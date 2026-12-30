@@ -51,9 +51,14 @@ async function begin(m) {
 
 // asked again after registering: the state of the application, or a fresh link while it is still open
 async function again(r, chatId) {
-  const i = r.invite_id ? (await q(`SELECT i.*, a.id app_id, a.submitted_at, a.status, a.stage2_at FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id WHERE i.id = $1`, [r.invite_id])).rows[0] : null;
+  const i = r.invite_id ? (await q(`SELECT i.*, a.id app_id, a.submitted_at, a.status, a.stage2_at, a.stage2_starts, a.stage2_started_at, a.intake FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id WHERE i.id = $1`, [r.invite_id])).rows[0] : null;
   if (!i || i.revoked_at) return say(chatId, 'This application is closed. Thank you for your interest.');
-  if (i.submitted_at) return say(chatId, `You have already applied. Your reference number is <b>DH-${String(i.app_id).padStart(4, '0')}</b>. I will write to you here about the next step.`);
+  if (i.submitted_at) {
+    const s2 = (i.intake || {}).stage2Told ? api().stage2State(i) : 'wait'; // nobody hears they passed from here: only after the recruiter's message went out
+    if (s2 === 'blocked') return say(chatId, 'The computer test was already started twice, so it is closed for now. If something went wrong, write to the recruiter here.');
+    if (s2 === 'open') return stage2Link(r, i, chatId);
+    return say(chatId, `You have already applied. Your reference number is <b>DH-${String(i.app_id).padStart(4, '0')}</b> (it is not a code for the test). I will write to you here about the next step.`);
+  }
   if (new Date(i.expires_at) <= new Date()) return say(chatId, 'Your invitation has ended, so the test can no longer be opened. If the recruiter opens it again, send /start job and I will give you a new link.');
   const n = +(r.data || {}).links || 1;
   if (n >= 6) return say(chatId, 'You have asked for a new link several times already. Use the last link I sent you above.');
@@ -62,6 +67,19 @@ async function again(r, chatId) {
   await move(r.tg_id, 'done', { ...r.data, links: n + 1 });
   await say(chatId, linkText(token, code, i.expires_at, true));
   if (i.app_id) await keep(i.app_id, 'bot', 'Asked again and got a new link to the test (the old one stopped working).');
+}
+
+// passed stage 1 but lost the link: a fresh one for the computer test. While the test may be running in a browser the
+// link stays as it is, or the results could not be sent in.
+async function stage2Link(r, i, chatId) {
+  if (i.stage2_starts && Date.now() - new Date(i.stage2_started_at) < 60 * 60000) return say(chatId, 'You started the computer test a short time ago. Go on in the same browser window. If that window is closed, open the same link again, or send /start job an hour after you started and I will give you a new link.');
+  const n = +(r.data || {}).links2 || 0;
+  if (n >= 5) return say(chatId, 'You have asked for a new link several times already. Use the last link I sent you above, or write to the recruiter here.');
+  const token = db.token(), code = api().newCode();
+  await q(`UPDATE hire_invites SET token_hash = $2, code_hash = $3 WHERE id = $1`, [i.id, sha(token), api().hashCode(code)]);
+  await move(r.tg_id, 'done', { ...r.data, links2: n + 1 });
+  await say(chatId, `Here is a new link for <b>stage 2</b>, the computer test. The old link and code no longer work.\n\n${site()}/apply#${token}\n\nOpen it on a computer or laptop with a keyboard and a mouse (a phone will not work). Or go to ${site()}/apply there and type this code: <code>${api().showCode(code)}</code>\n\nIt can be taken once, so start when you have quiet time.`);
+  await keep(i.app_id, 'bot', 'Asked again and got a new link to the computer test (the old one stopped working).');
 }
 
 // both answers are in: the invitation, and the application with the name and phone already in it
@@ -117,6 +135,10 @@ async function privateMessage(m, me) {
     const app = r.invite_id ? (await q(`SELECT id, contact FROM hire_apps WHERE invite_id = $1`, [r.invite_id])).rows[0] : null;
     if (!app) return false;
     if (text && '+' + text.replace(/\D/g, '') === (r.data || {}).phone) return true; // the phone number sent twice while registering
+    if (/^\s*DH[-\s]?\d{3,7}\s*$/i.test(text)) { // the reference number, sent as if it were the code
+      await keep(app.id, 'in', text.trim()); await say(m.chat.id, 'That is your reference number, not the code. The code has 10 letters and numbers, like ABCDE-FGHJK, and is in the message with your link above. If you cannot find it, send /start job.');
+      await keep(app.id, 'bot', 'Told them this is the reference number, not the code, and how to get a new link.'); return true;
+    }
     const what = text || m.caption || '';
     const kind = m.voice ? 'a voice message' : m.photo ? 'a photo' : m.document ? 'a file' : m.video || m.video_note ? 'a video' : m.sticker ? 'a sticker' : '';
     await keep(app.id, 'in', [what, kind ? `(sent ${kind}, which the website does not show)` : ''].filter(Boolean).join(' ') || '(an empty message)');

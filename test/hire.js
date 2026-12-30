@@ -306,7 +306,21 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     await A('/api/hire/apps/' + bek.id, { method: 'PATCH', body: { status: 'Shortlisted' } });
     r = await A(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' }); t = await reply(701);
     ok(r.status === 200 && r.app.intake.stage2Told && /passed stage 1/.test(t.text) && /computer/.test(t.text), 'one click and the bot tells them the computer test is open');
-    tgSay(701, '/start job'); t = await reply(701); ok(/already applied/.test(t.text) && !/apply#/.test(t.text), 'registering again after applying gives no second application');
+    // lost the link after passing stage 1
+    const openKey = (key) => N('/api/apply/open', { method: 'POST', body: { key } });
+    r = await openKey('DH-8813'); ok(r.status === 404 && /reference number, not the code/.test(r.error), 'the page says that a DH number is not the code');
+    tgSay(701, 'DH-8813'); t = await reply(701); ok(/reference number, not the code/.test(t.text) && /start job/.test(t.text), 'the bot says it too, and how to get a new link');
+    tgSay(701, '/start job'); t = await reply(701); const link3 = (/apply#([\w-]{30,})/.exec(t.text) || [])[1], code3 = (/<code>([A-Z0-9-]+)<\/code>/.exec(t.text) || [])[1];
+    r = await openKey(link3); const byCode = await openKey(code3);
+    ok(!!link3 && r.submitted && r.receipt.stage2 === 'open' && byCode.receipt.stage2 === 'open' && (await openKey(link2)).status === 404 && (await pg.query('SELECT count(*)::int n FROM hire_apps WHERE invite_id = (SELECT invite_id FROM hire_tg WHERE tg_id = 701)')).rows[0].n === 1, 'after passing stage 1, asking again gives a new link and code for the computer test, and no second application');
+    await N('/api/apply/stage2/start', { method: 'POST', body: { key: link3 } });
+    tgSay(701, '/start job'); t = await reply(701); ok(!/apply#/.test(t.text) && /same browser window/.test(t.text) && (await openKey(link3)).receipt.stage2 === 'open', 'while the test is running the link is not changed');
+    await N('/api/apply/stage2/start', { method: 'POST', body: { key: link3 } });
+    tgSay(701, '/start job'); t = await reply(701); ok(!/apply#/.test(t.text) && /started twice/.test(t.text), 'no way around the two starts');
+    await A('/api/hire/apps/' + bek.id, { method: 'PATCH', body: { stage2Again: true } });
+    await pg.query(`UPDATE hire_apps SET intake = intake - 'stage2Told' WHERE id = $1`, [bek.id]);
+    tgSay(701, '/start job'); t = await reply(701); ok(/already applied/.test(t.text) && !/apply#/.test(t.text), 'before they were told they passed, the bot gives no link and does not give it away');
+    await pg.query(`UPDATE hire_apps SET intake = intake || '{"stage2Told":"2026-01-01"}' WHERE id = $1`, [bek.id]);
     tgSay(702, '/start job'); await reply(702); tgSay(702, 'Second Person'); await reply(702); tgSay(702, '/cancel'); t = await reply(702);
     ok(/Stopped/.test(t.text) && (await pg.query('SELECT count(*)::int n FROM hire_tg WHERE tg_id = 702')).rows[0].n === 0, '/cancel drops an unfinished registration');
     // ---------- the bot tells them after a status change, a few minutes later ----------
