@@ -18,7 +18,7 @@ const q = db.q;
   await say(DRV, 2, 'Gina', 1);     // the newest message anywhere is in a driver's group
 
   let r = await ext('/api/ext/tg/recent-chat');
-  ok(r.chatId === String(RITA) && r.title === 'Rita', 'with no management group, the alerts go to the private chat of who wrote to the bot, not to the driver\'s group with the newest message');
+  ok(!r.chatId, 'with no management group and no admin on Telegram, no chat is offered: not the driver\'s group with the newest message, and not whoever wrote to the bot privately (it may be an applicant)');
 
   await q(`INSERT INTO tg_chats (chat_id, title, kind, active, linked_at) VALUES ($1, 'FleetHire Management', 'management', true, now())`, [MGMT]);
   r = await ext('/api/ext/tg/recent-chat');

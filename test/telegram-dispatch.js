@@ -180,7 +180,11 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   ok(pf.profile && pf.profile.reliability === 'high' && !/no pins/.test(pf.profile.summary) && pf.pins === 'No night driving.', 'the profile is built, with the team\'s own notes');
   ok(/Wake-up call at 7 AM/.test(pf.text) && /NYC loads/.test(pf.text) && /No night driving/.test(pf.text), 'a text to hand to a new dispatcher');
   n = tg.sent.length; push({ message: { message_id: mid++, from: RITA, chat: { id: 11, type: 'private', first_name: 'Rita' }, date: Math.floor(Date.now() / 1000), text: '/driver Hank' } });
-  ok(await until(() => sentSince(n).some((m) => m.chat_id === 11 && /Hank Hired/.test(m.text) && /Wake-up call at 7 AM/.test(m.text))), '/driver Hank in a private chat: the profile, only to the team');
+  ok(await until(() => sentSince(n).some((m) => m.chat_id === 11 && /No driver by that name/.test(m.text))), '/driver Hank from a recruiter: nothing, he is already hired (as on the website)');
+  await web('/api/users/' + rita, { method: 'PATCH', body: { role: 'dispatcher' } });
+  n = tg.sent.length; push({ message: { message_id: mid++, from: RITA, chat: { id: 11, type: 'private', first_name: 'Rita' }, date: Math.floor(Date.now() / 1000), text: '/driver Hank' } });
+  ok(await until(() => sentSince(n).some((m) => m.chat_id === 11 && /Hank Hired/.test(m.text) && /Wake-up call at 7 AM/.test(m.text))), '/driver Hank in a private chat: the profile, only to those who work with him');
+  await web('/api/users/' + rita, { method: 'PATCH', body: { role: 'member' } });
   n = tg.sent.length; push({ message: { message_id: mid++, from: STRANGER, chat: { id: 99, type: 'private', first_name: 'Some' }, date: Math.floor(Date.now() / 1000), text: '/driver Hank' } });
   ok(await until(() => sentSince(n).some((m) => m.chat_id === 99 && /Only our team/.test(m.text))), 'not to strangers');
   ok(!tg.sent.some((m) => m.chat_id === DCHAT.id && /Reliability/.test(m.text)), 'the profile is never posted in the driver\'s group');

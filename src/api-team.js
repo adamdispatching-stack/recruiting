@@ -31,7 +31,7 @@ async function teamStats(r, userId = null) {
       FROM status_log WHERE user_id = u.id AND at >= $1 AND at < $2) f ON TRUE
     LEFT JOIN LATERAL (SELECT count(DISTINCT s.driver_id) FILTER (WHERE s.to_status = 'Onboarding')::int onboarded, count(DISTINCT s.driver_id) FILTER (WHERE s.to_status = 'Hired')::int hired
       FROM status_log s JOIN drivers d ON d.id = s.driver_id WHERE d.owner_id = u.id AND s.at >= $1 AND s.at < $2) w ON TRUE
-    LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE status = ANY($5::text[]))::int owned, count(*) FILTER (WHERE follow_up IS NOT NULL AND follow_up <= $6::date)::int due,
+    LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE status = ANY($5::text[]))::int owned, count(*) FILTER (WHERE follow_up IS NOT NULL AND follow_up <= $6::date AND NOT parked)::int due,
         count(*) FILTER (WHERE status = ANY($5::text[]) AND follow_up IS NULL AND updated_at < now() - make_interval(days => $7::int))::int cold,
         count(*) FILTER (WHERE COALESCE(assigned_at, lead_at, created_at) >= $1 AND COALESCE(assigned_at, lead_at, created_at) < $2 AND status <> 'Invited')::int received
       FROM drivers WHERE owner_id = u.id) o ON TRUE
@@ -208,7 +208,7 @@ module.exports = (app) => {
       const [stats] = await teamStats(day, u.id);
       // call-backs drivers asked for (today, or late) come first, by time; then follow-ups that are due
       const calls = await q(`SELECT id, name, status, phones, follow_up, mode, location, callback_at, callback_said, callback_tz, callback_state, (SELECT ${lib.NOTE_TEXT} FROM notes n WHERE n.driver_id = d.id ORDER BY n.updated_at DESC LIMIT 1) last_note
-        FROM drivers d WHERE d.owner_id = $1 AND ((d.follow_up IS NOT NULL AND d.follow_up <= $2::date) OR (d.callback_state = 'due' AND (d.callback_at AT TIME ZONE $3)::date <= $2::date))
+        FROM drivers d WHERE d.owner_id = $1 AND NOT d.parked AND ((d.follow_up IS NOT NULL AND d.follow_up <= $2::date) OR (d.callback_state = 'due' AND (d.callback_at AT TIME ZONE $3)::date <= $2::date))
         ORDER BY (d.callback_state = 'due') DESC, d.callback_at, d.follow_up, d.updated_at DESC LIMIT 40`, [u.id, day.today, db.settings.tz]);
       const cold = await q(`SELECT id, name, status, phones, updated_at FROM drivers d WHERE d.owner_id = $1 AND d.status = ANY($2::text[]) AND d.follow_up IS NULL AND d.updated_at < now() - make_interval(days => $3::int) ORDER BY d.updated_at LIMIT 15`, [u.id, db.ACTIVE, db.COLD_DAYS]);
       // new drivers with a phone number that nobody has talked to: those of the last 3 days first (the longest wait on top), then older ones, the newest first. One tried today is back tomorrow.
@@ -230,7 +230,7 @@ module.exports = (app) => {
         onboarding: onb.rows.map((d) => ({ id: d.id, name: d.name, expectedArrival: d.expected_arrival, arrivedOn: d.arrived_on, total: d.total, done: d.done })) });
     }
     const att = (await q(`SELECT
-        (SELECT count(*) FROM drivers WHERE follow_up IS NOT NULL AND follow_up <= t.today)::int due,
+        (SELECT count(*) FROM drivers WHERE NOT parked AND follow_up IS NOT NULL AND follow_up <= t.today)::int due,
         (SELECT count(*) FROM drivers d WHERE ${lib.unownedSql()} AND status = ANY($2::text[]))::int unassigned,
         (SELECT count(*) FROM drivers WHERE status = ANY($2::text[]) AND follow_up IS NULL AND updated_at < now() - make_interval(days => $3::int))::int cold,
         (SELECT count(*) FROM drivers d JOIN onboarding o ON o.driver_id = d.id WHERE d.status = 'Onboarding' AND o.arrived_on IS NULL AND o.expected_arrival BETWEEN t.today AND t.today + 7)::int arriving,

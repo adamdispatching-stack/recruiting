@@ -208,7 +208,8 @@ async function link(m, code, who) {
   await linkChat(m.chat.id, L.kind, L.driver_id, L.user_id, who);
 }
 // "register dispatch", "register eld John Smith": the team registers a group from Telegram
-const isStaff = (p) => p && (p.role === 'staff' || !!p.user_id);
+// our team: marked as staff or signed up on the website, and not somebody whose access was removed there
+const isStaff = (p) => !!p && !(p.user_id && require('../lib').isGone(p.user_id)) && (p.role === 'staff' || !!p.user_id);
 const KIND_WORD = { shift: 'shift', management: 'management', team: 'management', manager: 'management', managers: 'management', office: 'management', dispatch: 'dispatch', updates: 'dispatch', onboarding: 'dispatch', eld: 'eld', accounting: 'accounting', acct: 'accounting', accounts: 'accounting' };
 // The group's title: "John Smith 215-555-0144", "John Smith ELD", "Accounting - John Smith"
 // Cyrillic letters that look like Latin ones (a title typed on a Russian keyboard: "ЕLD", "АCCOUNTING")
@@ -406,7 +407,10 @@ async function driverCard(m, name, who) {
   if (!isStaff(who)) return send(m.chat.id, 'Only our team can see driver profiles.');
   const words = String(name || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return send(m.chat.id, 'Send <code>/driver Name</code>.');
-  const d = (await q(`SELECT d.id, d.name FROM drivers d WHERE ${words.map((_, i) => `d.name ILIKE $${i + 1}`).join(' AND ')} ORDER BY (d.status = 'Hired') DESC, d.updated_at DESC LIMIT 1`, words.map((x) => `%${x}%`))).rows[0];
+  // a recruiter sees here what he sees on the website: nobody already hired, and only his own leads when that is set
+  const u = who.user_id ? (await q(`SELECT id, role FROM users WHERE id = $1`, [who.user_id])).rows[0] : null, lib = require('../lib');
+  const scope = u ? `${lib.groupScopeSql(u)}${lib.seesAll(u) ? '' : ` AND (d.owner_id = ${+u.id} OR ${lib.unownedSql()})`}` : '';
+  const d = (await q(`SELECT d.id, d.name FROM drivers d WHERE ${words.map((_, i) => `d.name ILIKE $${i + 1}`).join(' AND ')}${scope} ORDER BY (d.status = 'Hired') DESC, d.updated_at DESC LIMIT 1`, words.map((x) => `%${x}%`))).rows[0];
   if (!d) return send(m.chat.id, 'No driver by that name.');
   const text = handlers.profileText ? await handlers.profileText(d.id) : null;
   return send(m.chat.id, text || `No profile yet for <b>${esc(d.name)}</b>. It builds up from the driver's groups.`);

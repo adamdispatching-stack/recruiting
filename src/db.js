@@ -13,7 +13,13 @@ const pool = new Pool({
 });
 const q = (text, params) => pool.query(text, params);
 
+// Two copies starting at the same moment (a deploy) change the tables one after the other, never both at once
 async function migrate() {
+  const c = await pool.connect();
+  try { await c.query(`SELECT pg_advisory_lock(hashtext(current_schema() || ':migrate'))`); return await migrateNow(); }
+  finally { await c.query(`SELECT pg_advisory_unlock(hashtext(current_schema() || ':migrate'))`).catch(() => {}); c.release(); }
+}
+async function migrateNow() {
   await q(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
@@ -605,6 +611,13 @@ async function migrate() {
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS callback_key TEXT;
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS callback_state TEXT;
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS callback_reminded SMALLINT NOT NULL DEFAULT 0;
+    -- two leads a person has looked at and said "not the same driver" (a = b: this one lead was checked and is one person)
+    CREATE TABLE IF NOT EXISTS driver_apart (a INT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE, b INT NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+      by_id INT REFERENCES users(id) ON DELETE SET NULL, at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (a, b));
+    -- a message for Indeed: which take of it is the valid one, when Send was about to be pressed
+    ALTER TABLE indeed_outbox ADD COLUMN IF NOT EXISTS claim_token TEXT;
+    ALTER TABLE indeed_outbox ADD COLUMN IF NOT EXISTS safe_claim BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE indeed_outbox ADD COLUMN IF NOT EXISTS pressed_at TIMESTAMPTZ;
     CREATE INDEX IF NOT EXISTS drivers_callback ON drivers(callback_at) WHERE callback_state = 'due';   -- times a lead was moved from an away recruiter
     CREATE INDEX IF NOT EXISTS activity_driver ON activity(driver_id, type) WHERE driver_id IS NOT NULL;
     ALTER TABLE trucks ADD COLUMN IF NOT EXISTS odometer INT;                 -- the latest mileage we know
@@ -923,7 +936,8 @@ async function migrate() {
     await q(`INSERT INTO settings (key, value) VALUES ('upgrades', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(up)]);
   }
   await loadSettings();
-  await addWorkedAt(pool);
+  await addWorkedAt(pool); await addParked(pool);
+  await q(`ALTER TABLE drivers ADD COLUMN IF NOT EXISTS hand JSONB`); // what a person corrected by hand: { fields: [...], gone: [phones and emails taken off] }
 }
 
 // ---------- settings (kept in memory, saved in the database) ----------
@@ -1012,6 +1026,7 @@ const DEFAULTS = {
     pay: "Probation: 1 month\n1st month after probation: $150\n2nd month: $250\n3rd month: $350\nAfter 3 months: + 0.25% on top\nYour pay grows with the loads you book and with how well you solve and prevent problems.",
     terms: "We put real time into training every new person, so we ask you to plan on staying with us for at least 6 months.\nIf someone leaves earlier than that, a $250 training fee applies.",
     about: "We started about 3 years ago with 2 trucks, offering dispatch services. Today we manage 30+ trucks and work with 13 companies, each with its own Amazon load board, email and phone system. Some companies run 1 truck, others up to 8.\n\nWe mainly run local, short loads on the East Coast. Drivers usually complete 3 to 4 loads per day. Loads are booked in advance, and drivers must meet pickup and delivery times exactly: even a one-minute delay is a problem.\n\nThis is more than a dispatch role. It also covers fleet support (breakdowns, roadside assistance, maintenance), driver relations (keeping drivers motivated and solving issues before they leave), operations across several companies, boards and trucks, and onboarding new drivers.\n\nWe may pay less at the start than some larger companies. In return you learn everything from A to Z: dispatch, fleet, driver management and operations. We train you, guide you and give you the opportunity to grow. We expect responsibility, initiative and full commitment.\n\nWe are looking for: strong communication skills, a quick learner with a proactive attitude, someone reliable who works well in a team." },
+  coachNudge: '', // the week the Monday coaching reminder went out
   hours: { week: [null, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, { s: '09:00', e: '18:00' }, null], minMinutes: 30, grace: 15, idleMinutes: 15, idleAlert: 60 }
 };
 const settings = { ...DEFAULTS };
@@ -1114,6 +1129,25 @@ async function addWorkedAt(c) {
       OR id IN (SELECT a.driver_id FROM activity a JOIN drivers d ON d.id = a.driver_id
         WHERE a.type IN ('edit', 'status') AND (d.owner_id IS NULL OR a.user_id = d.owner_id) AND (d.assigned_at IS NULL OR a.at >= d.assigned_at));`);
 }
+// A closed lead (hired, or lost) leaves the recruiting call lists: what was planned for him before is "parked", not deleted.
+// Opening the lead again brings it back, and a date set after he was closed counts as usual. Kept in the database itself,
+// so every way of changing a status (website, Chrome, Telegram, import) follows the same rule.
+async function addParked(c) {
+  const had = (await c.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'drivers' AND column_name = 'parked'`)).rows[0];
+  const closed = [...LOST, 'Hired'].map((s) => `'${s}'`).join(', ');
+  await c.query(`${had ? '' : `ALTER TABLE drivers ADD COLUMN parked BOOLEAN NOT NULL DEFAULT FALSE;
+    UPDATE drivers SET parked = TRUE WHERE status IN (${closed}) AND ((follow_up IS NOT NULL AND follow_up <= current_date) OR (callback_state = 'due' AND callback_at < now()));`}
+    CREATE OR REPLACE FUNCTION drivers_park() RETURNS trigger AS $f$
+    BEGIN
+      IF (NEW.follow_up IS NOT NULL AND NEW.follow_up IS DISTINCT FROM OLD.follow_up) OR (NEW.callback_state = 'due' AND NEW.callback_at IS DISTINCT FROM OLD.callback_at) THEN NEW.parked := FALSE;
+      ELSIF NEW.status IN (${closed}) AND OLD.status NOT IN (${closed}) THEN NEW.parked := TRUE;
+      ELSIF NEW.status NOT IN (${closed}) AND OLD.status IN (${closed}) THEN NEW.parked := FALSE;
+      END IF;
+      RETURN NEW;
+    END $f$ LANGUAGE plpgsql;
+    DROP TRIGGER IF EXISTS drivers_park ON drivers;
+    CREATE TRIGGER drivers_park BEFORE UPDATE OF status, follow_up, callback_at, callback_state ON drivers FOR EACH ROW EXECUTE FUNCTION drivers_park();`);
+}
 const COLD_DAYS = 3; // an active lead nobody has touched for this long is "going cold"
 const keyOf = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
 const digits = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return d.length === 10 ? d : null; };
@@ -1121,22 +1155,30 @@ const cidOf = (u) => { try { const c = new URL(u).searchParams.get('conversation
 const clean = (v) => (v === undefined || v === null || (typeof v === 'string' && !v.trim()) ? null : v);
 const isoOrNull = (v) => { if (!v) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); };
 
-// The same name is not always the same man: a different phone number AND a different chat (or email) is somebody else.
-const otherPerson = (d, p) => { const differs = (a, b) => (a || []).length > 0 && b.length > 0; // the lists have nothing in common: they were tried before the name
-  return differs(d.phones, p.phones) && (differs(d.conv_ids, p.convIds) || differs(d.emails, p.emails)); };
-// Find the same person, however they reached us: the Indeed chat, a phone, an email, then name + account.
+// Who is who. The proof, in this order: the Indeed chat, the lead's own number (the extension got it from us), a phone,
+// an email. A name alone never joins two records: it may be somebody else, and his status, notes and messages would end
+// up on the wrong driver. The one exception is a lead we know nothing about yet (no phone, no email, no chat) with the same
+// name in the same Indeed account, when there is exactly one: that is the driver we invited, now answering.
+const overlap = (a, b) => (a || []).some((x) => (b || []).includes(x));
+const words = (n) => keyOf(n).split(' ').filter((w) => w.length > 1);
 async function findDriver(c, p) {
-  const tries = [];
-  if (p.convIds.length) tries.push(['conv_ids && $1', [p.convIds]]);
-  if (p.phones.length) tries.push(['phones && $1', [p.phones]]);
-  if (p.emails.length) tries.push(['emails && $1', [p.emails]]);
-  if (p.nameKey && p.account) tries.push(['name_key = $1 AND (account = $2 OR account IS NULL)', [p.nameKey, p.account]]);
-  if (p.nameKey && !p.account) tries.push(['name_key = $1', [p.nameKey]]);
-  for (const [where, params] of tries) {
-    const byName = where.startsWith('name_key');
-    const r = await c.query(`SELECT * FROM drivers WHERE ${where} ORDER BY updated_at DESC LIMIT ${byName ? 5 : 1}`, params);
-    const hit = byName ? r.rows.find((x) => !otherPerson(x, p)) : r.rows[0];
-    if (hit) return hit;
+  const get = async (where, params) => (await c.query(`SELECT * FROM drivers WHERE ${where} ORDER BY (name_key = $2) DESC, updated_at DESC LIMIT 20`, [params, p.nameKey])).rows;
+  if (p.convIds.length) { const r = await get('conv_ids && $1::text[]', p.convIds); if (r[0]) return r[0]; }
+  if (p.crmId) { // the number must fit the driver: a wrong one never writes on a stranger's lead
+    const r = (await get('id = $1::int', p.crmId))[0];
+    if (r && (r.name_key === p.nameKey || overlap(r.phones, p.phones) || overlap(r.emails, p.emails))) return r;
+  }
+  // the same phone or email under another first name (a couple or two brothers with one phone) is two people: the new one
+  // gets a lead of his own and both are marked as maybe the same. "Mike" and "Mike T", "Dan" and "Daniel" are one.
+  const first = (n) => words(n)[0] || '', same1 = (a, b) => !!a && !!b && (a === b || (Math.min(a.length, b.length) >= 3 && (a.startsWith(b) || b.startsWith(a))));
+  const fits = (r) => r.name_key === p.nameKey || same1(first(r.name), first(p.nameKey));
+  for (const [where, v] of [['phones && $1::text[]', p.phones], ['emails && $1::text[]', p.emails]]) {
+    if (!v.length) continue;
+    const r = (await get(where, v)).filter(fits); if (r[0]) return r[0];
+  }
+  if (p.nameKey && p.account) {
+    const r = (await c.query(`SELECT * FROM drivers WHERE name_key = $1 AND account = $2 ORDER BY id LIMIT 3`, [p.nameKey, p.account])).rows;
+    if (r.length === 1 && !r[0].phones.length && !r[0].emails.length && !r[0].conv_ids.length) return r[0];
   }
   return null;
 }
@@ -1147,10 +1189,10 @@ async function findDriver(c, p) {
 async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
   const name = clean(rec.name); if (!name) return null;
   const p = {
-    nameKey: keyOf(name), account: clean(rec.account),
+    nameKey: keyOf(name), account: clean(rec.account), crmId: Number.isInteger(+rec.crmId) && +rec.crmId > 0 && +rec.crmId < 2147483647 ? +rec.crmId : null,
     phones: [...new Set((rec.phones || []).map(digits).filter(Boolean))],
     emails: [...new Set((rec.emails || []).map((e) => String(e).toLowerCase().trim()).filter((e) => e.includes('@')))],
-    convIds: [cidOf(rec.conversationUrl)].filter(Boolean)
+    convIds: [...new Set([cidOf(rec.conversationUrl), ...(Array.isArray(rec.cids) ? rec.cids : []).map(String).filter((x) => x.length > 12 && x.length < 200 && !/\s/.test(x))].filter(Boolean))]
   };
   let d = await findDriver(c, p);
   if (!d) {
@@ -1160,12 +1202,16 @@ async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
     d = r.rows[0];
   }
   const set = {}; const fields = { location: 'location', zip: 'zip', mode: 'mode', job: 'job', account: 'account', aiSummary: 'ai_summary', redFlags: 'red_flags', transcript: 'transcript', conversationUrl: 'conversation_url', lastMessage: 'last_message', profileSummary: 'profile_summary', lastActive: 'last_active' };
-  for (const [k, col] of Object.entries(fields)) { const v = clean(rec[k]); if (v !== null && v !== d[col]) set[col] = String(v); }
+  // what a person corrected on the website stays: the extension still has the old value and would put it back
+  const hand = d.hand || {}, byHand1 = hand.fields || [], gone = hand.gone || [];
+  for (const [k, col] of Object.entries(fields)) { const v = clean(rec[k]); if (v !== null && v !== d[col] && !byHand1.includes(col)) set[col] = String(v); }
+  // the account and the chat link belong together: news from another account without its chat never moves this chat to that account
+  if (set.account && d.account && d.conversation_url && !cidOf(rec.conversationUrl)) delete set.account;
   // everything the extension finds comes from Indeed; how we first found someone is never overwritten
   if (!d.source) set.source = 'Indeed';
   const how = clean(rec.source); if (how && !d.source_detail && how !== 'Indeed') set.source_detail = String(how).slice(0, 200);
   for (const [k, col] of [['invitedAt', 'invited_at'], ['lastContactAt', 'last_contact_at']]) { const v = isoOrNull(rec[k]); if (v && (!d[col] || new Date(v) > new Date(d[col]))) set[col] = v; }
-  const phones = [...new Set([...d.phones, ...p.phones])], emails = [...new Set([...d.emails, ...p.emails])], conv = [...new Set([...d.conv_ids, ...p.convIds])];
+  const phones = [...new Set([...d.phones, ...p.phones.filter((x) => !gone.includes(x))])], emails = [...new Set([...d.emails, ...p.emails.filter((x) => !gone.includes(x))])], conv = [...new Set([...d.conv_ids, ...p.convIds])];
   if (phones.length !== d.phones.length) set.phones = phones;
   if (emails.length !== d.emails.length) set.emails = emails;
   if (conv.length !== d.conv_ids.length) set.conv_ids = conv;
@@ -1173,7 +1219,7 @@ async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
   const accts = d.accounts || [];
   if (p.account && !accts.includes(p.account)) set.accounts = [...accts, p.account];
   if (rec.answers && typeof rec.answers === 'object' && Object.keys(rec.answers).length) {
-    const merged = { ...d.answers, ...rec.answers };
+    const merged = { ...d.answers, ...Object.fromEntries(Object.entries(rec.answers).filter(([k]) => !byHand1.includes('answers.' + k))) };
     if (JSON.stringify(merged) !== JSON.stringify(d.answers)) set.answers = JSON.stringify(merged);
     // "2019 Freightliner Cascadia" from the chat fills the owner-operator's truck when nobody has yet
     const eq = clean(rec.answers.equipment);
@@ -1193,9 +1239,12 @@ async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
     const newer = !d.status_at || new Date(recAt) > new Date(d.status_at);
     const a = ROUTE.indexOf(st), b = ROUTE.indexOf(d.status);
     const forward = a >= 0 && b >= 0 ? a > b : newer;
-    if ((byHand && !d.status_locked) || (!d.status_locked && forward)) { if (byHand && st === 'Relay invite sent') set.worked_at = new Date().toISOString(); set.status = st; set.status_locked = byHand || LOCKING.includes(st); set.status_at = recAt; }
+    // two people chose a status by hand, one here and one in Chrome: the later choice stands, and the other side is told
+    const handAt = isoOrNull(rec.statusAt); const laterHand = byHand && d.status_locked && handAt && d.status_at && new Date(handAt) > new Date(d.status_at);
+    if (byHand && d.status_locked && !laterHand && opts.conflicts) opts.conflicts.push({ id: rec.id, crmId: d.id, field: 'status', kept: d.status, dropped: st, keptAt: d.status_at });
+    if ((byHand && !d.status_locked) || laterHand || (!d.status_locked && forward)) { if (byHand && st === 'Relay invite sent') set.worked_at = new Date().toISOString(); set.status = st; set.status_locked = byHand || LOCKING.includes(st); set.status_at = laterHand ? handAt : recAt; }
   }
-  if (rec.callbackAt) await require('./callback').fromExtension(c, d, rec);
+  const asked = rec.callbackAt ? await require('./callback').fromExtension(c, d, rec, opts.later) : false;
   if (d.relay_before === null && rec.answers && typeof rec.answers === 'object' && rec.answers.relay) { const v = relayFrom(rec.answers.relay); if (v !== null) set.relay_before = v; }
   // a lead nobody owns gets a recruiter: the next one in line when leads are shared evenly,
   // otherwise the recruiter this Chrome profile's key is set up for
@@ -1219,6 +1268,7 @@ async function mergeFromExtension(c, rec, sourceLabel, opts = {}) {
       // when it happened, not when it reached the website: an old backup must not look like this week's leads
       const firstReply = (Array.isArray(rec.events) ? rec.events : []).map((e) => (e && e.type === 'reply' ? isoOrNull(e.t) : null)).filter(Boolean).sort()[0];
       await statusChanged(c, d, set.status, { via: 'extension', at, leadAt: firstReply || at });
+      if (asked) await c.query(`UPDATE drivers SET parked = FALSE WHERE id = $1`, [d.id]); // he asked for this call in the same chat: it stands
     }
   }
   // tell the lead's recruiter what is new (the website's own edits are told elsewhere)

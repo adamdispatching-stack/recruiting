@@ -137,7 +137,7 @@ async function tick() {
   const teamChat = ((await require('./routes').chatOf('followups')) || {}).chatId || ((await q(`SELECT chat_id FROM tg_chats WHERE kind = 'management' AND active ORDER BY linked_at NULLS LAST LIMIT 1`)).rows[0] || {}).chat_id;
   const admins = (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows.map((r) => r.id);
   let teamSent = 0, driverSent = 0;
-  for (const d of await load()) {
+  for (const d of await load()) { let now = null; try { // one driver's trouble (a group the bot cannot write in) never stops the others
     const items = owed(d); const st = await state(d.id);
     // done: forget it (a new gap later starts fresh)
     const keys = items.map((i) => i.key);
@@ -159,7 +159,7 @@ async function tick() {
       if (side === 'driver' && !process.env.TG_NO_QUIET && !(await learn.goodTime(d.id, h))) continue; // when he is usually around
       if (lastOn(side) && hrs(lastOn(side)) < (side === 'team' ? 6 : 24)) continue;
       const it = items.find((x) => x.side === side && due(x, st[x.key])); if (!it) continue;
-      if (side === 'team' && teamSent >= 4) continue;
+      now = it.key; if (side === 'team' && teamSent >= 4) continue;
       if (side === 'team' && !(await require('../working').working(d.owner_id))) continue; // the recruiter is tagged only in their working hours: it waits
       if (side === 'driver' && driverSent >= 8) continue;
       // the wording: for the driver, the one that got more replies so far (tg/learn.js); for the team, the next one each time
@@ -182,7 +182,13 @@ async function tick() {
       await q(`INSERT INTO journey_asks (driver_id, key, count, last_at, msg_id) VALUES ($1, $2, 1, now(), $3) ON CONFLICT (driver_id, key) DO UPDATE SET count = journey_asks.count + 1, last_at = now(), snooze_until = NULL, msg_id = coalesce($3, journey_asks.msg_id)`, [d.id, it.key, msgId]);
       await bot.log('ask', `Follow-up (${side}): ${bot.stripHtml(it.text(n, first(d.name)))}`, { chatId: side === 'team' ? teamChat || null : d.group.chat_id, driverId: d.id }).catch(() => {});
     }
-  }
+  } catch (e) {
+    console.error('journey, one driver', d.id, e.message);
+    if (now) { // tried again later, not every 10 minutes, and written where the team can see it
+      await q(`INSERT INTO journey_asks (driver_id, key, count, last_at) VALUES ($1, $2, 0, now()) ON CONFLICT (driver_id, key) DO UPDATE SET last_at = now()`, [d.id, now]).catch(() => {});
+      await bot.log('held', `Follow-up not sent: ${String(e.message).slice(0, 160)}`, { chatId: d.group ? d.group.chat_id : null, driverId: d.id }).catch(() => {});
+    }
+  } }
 }
 
 // ---------- the team's answers: a button, or a reply in words ----------

@@ -87,6 +87,8 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   const info = await web('/api/ext/tg/info', { key });
   ok(info.botId === '999' && info.username === 'fleethire_test_bot', 'the extension can tell the website runs the same bot (bot id 999)');
   const ME = { id: 77, type: 'private', first_name: 'Adam' };
+  ok((await web('/api/ext/tg/messages?chat=77&latest=1', { key })).last === undefined && !(await web('/api/ext/tg/recent-chat', { key })).chatId, 'a private chat nobody vouched for is not read out and not offered');
+  await pg.query(`INSERT INTO tg_people (tg_id, name, user_id, role) VALUES (77, 'Adam', (SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1), 'staff') ON CONFLICT (tg_id) DO UPDATE SET user_id = EXCLUDED.user_id, role = 'staff'`); // the admin connected his Telegram on the website
   push({ message: { message_id: 5001, from: { id: 77, is_bot: false, first_name: 'Adam' }, chat: ME, date: Math.floor(Date.now() / 1000), text: 'old reply' } });
   await until(async () => (await web('/api/ext/tg/messages?chat=77&latest=1', { key })).last === 5001);
   push({ message: { message_id: 5002, from: { id: 77, is_bot: false, first_name: 'Adam' }, chat: ME, date: Math.floor(Date.now() / 1000), text: 'Tell him we can do Monday', reply_to_message: { message_id: 4000 } } });

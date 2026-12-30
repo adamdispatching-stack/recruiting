@@ -67,8 +67,12 @@ const personName = async (id) => { const r = await q(`SELECT name FROM users WHE
 
 module.exports = (app) => {
   // ---------- list ----------
-  // leads with the same name in another Indeed account (o is the other lead, d this one)
-  const SAME_NAME = (head) => `${head} FROM drivers o WHERE o.name_key = d.name_key AND o.id <> d.id AND o.account IS NOT NULL AND o.account <> coalesce(d.account, ''))`;
+  // other leads that may be this driver (o is the other lead, d this one): the same name, or a phone or email in common. Nobody
+  // is joined by name on their own; a person compares, and "Not the same driver" takes the pair off (driver_apart).
+  const MAYBE = `o.id <> d.id AND (o.name_key = d.name_key OR (o.phones && d.phones) OR (o.emails && d.emails)) AND NOT EXISTS (SELECT 1 FROM driver_apart x WHERE x.a = LEAST(o.id, d.id) AND x.b = GREATEST(o.id, d.id))`;
+  const SAME_NAME = (head, more = '') => `${head} FROM drivers o WHERE ${MAYBE}${more})`;
+  // one lead that holds two chats and two phone numbers: from before names were told apart, it may be two drivers
+  const MIXED = `(cardinality(d.conv_ids) > 1 AND cardinality(d.phones) > 1 AND cardinality(d.accounts) <= 1 AND NOT EXISTS (SELECT 1 FROM driver_apart x WHERE x.a = d.id AND x.b = d.id))`;
   app.get('/api/drivers', needUser, wrap(async (req, res) => {
     const { q: text = '', status = '', account = '', mode = '', due = '', today: dueToday = '', overdue = '', exclude = '', cold = '', working = '', owner = '', source = '', company = '', stage = '', multi = '', sort = 'updated', limit = '100', offset = '0' } = req.query;
     const where = []; const params = [];
@@ -76,7 +80,7 @@ module.exports = (app) => {
     const vis = visSql(req.user, params); if (vis) where.push(vis);
     if (account) where.push(`(d.account = ${P(account)} OR ${P(account)} = ANY(d.accounts))`);
     // in two or more Indeed accounts: the same person for sure (same phone, email or chat), or a lead with the same name in another account
-    if (multi === '1') where.push(`(cardinality(d.accounts) > 1 OR ${SAME_NAME('EXISTS (SELECT 1')})`);
+    if (multi === '1') where.push(`(cardinality(d.accounts) > 1 OR ${MIXED} OR ${SAME_NAME('EXISTS (SELECT 1')})`);
     if (mode) where.push(`d.mode = ${P(mode)}`);
     if (source) where.push(`d.source = ${P(source)}`);
     if (company === 'none') where.push('d.company_id IS NULL'); else if (+company) where.push(`d.company_id = ${P(+company)}`);
@@ -90,12 +94,13 @@ module.exports = (app) => {
       where.push(s + ')');
     }
     const dayP = P(await lib.today()); // one parameter for today, used by every date check below
-    const dueSql = `(d.follow_up IS NOT NULL AND d.follow_up <= ${dayP}::date)`;
+    const dueSql = `(NOT d.parked AND d.follow_up IS NOT NULL AND d.follow_up <= ${dayP}::date)`;
     // the work views: overdue = a follow-up date before today, or a call-back time missed by 30+ minutes;
     // due today = a follow-up date of today, or a call-back time today (and not overdue)
-    const cbOpen = `(d.callback_state = 'due' AND d.callback_at IS NOT NULL)`;
-    const overdueSql = `((d.follow_up IS NOT NULL AND d.follow_up < ${dayP}::date) OR (${cbOpen} AND d.callback_at < now() - interval '30 minutes'))`;
-    const todaySql = `(NOT ${overdueSql} AND ((d.follow_up IS NOT NULL AND d.follow_up = ${dayP}::date) OR (${cbOpen} AND (d.callback_at AT TIME ZONE ${P(db.settings.tz)}::text)::date = ${dayP}::date)))`;
+    // a closed lead's old follow-up is parked (db.js, drivers_park) and never counts here
+    const cbOpen = `(NOT d.parked AND d.callback_state = 'due' AND d.callback_at IS NOT NULL)`;
+    const overdueSql = `((NOT d.parked AND d.follow_up IS NOT NULL AND d.follow_up < ${dayP}::date) OR (${cbOpen} AND d.callback_at < now() - interval '30 minutes'))`;
+    const todaySql = `(NOT ${overdueSql} AND ((NOT d.parked AND d.follow_up IS NOT NULL AND d.follow_up = ${dayP}::date) OR (${cbOpen} AND (d.callback_at AT TIME ZONE ${P(db.settings.tz)}::text)::date = ${dayP}::date)))`;
     const workSql = `(d.status = ANY(${P(db.ACTIVE)}::text[]))`; // in progress: someone should be working these
     const coldSql = `(${workSql} AND d.follow_up IS NULL AND d.updated_at < now() - make_interval(days => ${P(db.COLD_DAYS)}::int))`;
     const base = where.length ? 'WHERE ' + where.join(' AND ') : '';
@@ -115,14 +120,15 @@ module.exports = (app) => {
       FROM drivers d ${w.length ? 'WHERE ' + w.join(' AND ') : ''}) x GROUP BY x.stage`, p2);
     if (db.STAGES.includes(stage)) w.push(`${db.stageSql()} = '${stage}'`); // one of five fixed words
     const sortSql = { assigned: 'coalesce(d.assigned_at, d.created_at) DESC', due: `${overdueSql} DESC, ${todaySql} DESC, coalesce(LEAST(d.follow_up::timestamptz, CASE WHEN ${cbOpen} THEN d.callback_at END), 'infinity') ASC, d.updated_at DESC`, updated: 'd.updated_at DESC', name: 'lower(d.name) ASC', followup: 'd.follow_up ASC NULLS LAST, d.updated_at DESC', created: 'd.created_at DESC' }[sort] || 'd.updated_at DESC';
-    const rows = await q(`SELECT d.*, ${db.stageSql()} stage, count(*) OVER() total_n, ${dueSql} is_due, ${coldSql} is_cold, ${todaySql} is_today, ${overdueSql} is_overdue, (SELECT count(*) FROM notes n WHERE n.driver_id = d.id) note_count, (SELECT count(*)::int FROM activity a WHERE a.driver_id = d.id AND a.type = 'open') opens, ${SAME_NAME('(SELECT count(*)::int')} same_name,
+    const seen = lib.seesAll(req.user) ? '' : ` AND (o.owner_id = ${+req.user.id} OR ${lib.unownedSql('o')})`; // only leads he may see are counted
+    const rows = await q(`SELECT d.*, ${db.stageSql()} stage, count(*) OVER() total_n, ${dueSql} is_due, ${coldSql} is_cold, ${todaySql} is_today, ${overdueSql} is_overdue, (SELECT count(*) FROM notes n WHERE n.driver_id = d.id) note_count, (SELECT count(*)::int FROM activity a WHERE a.driver_id = d.id AND a.type = 'open') opens, ${SAME_NAME('(SELECT count(*)::int', seen)} same_name, ${MIXED} mixed,
         (SELECT ${lib.NOTE_TEXT} FROM notes n WHERE n.driver_id = d.id ORDER BY n.updated_at DESC LIMIT 1) last_note
       FROM drivers d ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY ${sortSql}, d.id LIMIT ${Math.min(500, Math.max(1, +limit || 100))} OFFSET ${Math.max(0, +offset || 0)}`, p2);
     const pv = []; const v2 = visSql(req.user, pv);
     const accounts = await q(`SELECT DISTINCT account FROM drivers d WHERE account IS NOT NULL ${v2 ? 'AND ' + v2 : ''} ORDER BY 1`, pv);
     // the Telegram group of each lead on this page: the bot is in it (on), not an admin, or was removed
     const tgOf = rows.rows.length ? Object.fromEntries((await q(`SELECT DISTINCT ON (driver_id) driver_id, active, bot_admin FROM tg_chats WHERE kind = 'dispatch' AND driver_id = ANY($1::int[]) ORDER BY driver_id, active DESC, linked_at DESC NULLS LAST`, [rows.rows.map((d) => d.id)])).rows.map((x) => [x.driver_id, !x.active ? 'removed' : x.bot_admin ? 'on' : 'noadmin'])) : {};
-    res.json({ total: rows.rows[0] ? +rows.rows[0].total_n : 0, drivers: rows.rows.map((d) => ({ telegram: tgOf[d.id] || null, ...toClient(d), cold: d.is_cold, dueToday: d.is_today, overdue: d.is_overdue, opens: d.opens, sameName: d.same_name || 0 })), counts: counts.rows, stages: Object.fromEntries(db.STAGES.map((k) => [k, (stages.rows.find((x) => x.stage === k) || { n: 0 }).n])), accounts: accounts.rows.map((r) => r.account) });
+    res.json({ total: rows.rows[0] ? +rows.rows[0].total_n : 0, drivers: rows.rows.map((d) => ({ telegram: tgOf[d.id] || null, ...toClient(d), cold: d.is_cold, dueToday: d.is_today, overdue: d.is_overdue, opens: d.opens, sameName: d.same_name || 0, mixed: d.mixed })), counts: counts.rows, stages: Object.fromEntries(db.STAGES.map((k) => [k, (stages.rows.find((x) => x.stage === k) || { n: 0 }).n])), accounts: accounts.rows.map((r) => r.account) });
   }));
 
   // The number on Leads in the menu
@@ -155,11 +161,22 @@ module.exports = (app) => {
   }));
 
   // ---------- one driver ----------
-  // other leads with this lead's name that sit in another Indeed account: maybe the same person, nothing to prove it
+  // other leads that may be this driver, and whether this lead itself may be two drivers
   app.get('/api/drivers/:id/same-name', needUser, wrap(async (req, res) => {
     const d = await loadDriver(req, res); if (!d) return;
-    const r = await q(`SELECT o.id, o.name, o.account, o.status, o.location FROM drivers o WHERE o.name_key = $1 AND o.id <> $2 AND o.account IS NOT NULL AND o.account <> coalesce($3, '') ORDER BY o.updated_at DESC LIMIT 10`, [d.name_key, d.id, d.account]);
-    res.json({ leads: r.rows });
+    const params = [d.id]; const vis = visSql(req.user, params, 'o'); // only leads this person may see
+    const r = await q(`SELECT o.id, o.name, o.account, o.status, o.location, o.phones, (o.phones && d.phones OR o.emails && d.emails) sure FROM drivers d JOIN drivers o ON ${MAYBE} WHERE d.id = $1 ${vis ? 'AND ' + vis : ''} ORDER BY o.updated_at DESC LIMIT 10`, params);
+    const mixed = (await q(`SELECT ${MIXED} m FROM drivers d WHERE d.id = $1`, [d.id])).rows[0].m;
+    res.json({ leads: r.rows, mixed: mixed ? { chats: d.conv_ids.length, phones: d.phones } : null });
+  }));
+  // A person compared two leads: not the same driver. With no other lead: this one lead was checked, it is one driver.
+  app.post('/api/drivers/:id/not-same', needUser, wrap(async (req, res) => {
+    const d = await loadDriver(req, res); if (!d) return;
+    const o = +(req.body || {}).otherId || d.id;
+    if (o !== d.id && !(await q(`SELECT 1 FROM drivers WHERE id = $1`, [o])).rows[0]) return res.status(404).json({ error: 'Driver not found' });
+    await q(`INSERT INTO driver_apart (a, b, by_id) VALUES (LEAST($1::int, $2::int), GREATEST($1::int, $2::int), $3) ON CONFLICT DO NOTHING`, [d.id, o, req.user.id]);
+    await history(d.id, o === d.id ? 'Checked: this lead is one driver' : `Checked: not the same driver as lead ${o}`, req.user.name);
+    res.json({ ok: true });
   }));
   app.get('/api/drivers/:id', needUser, wrap(async (req, res) => {
     const d = await loadDriver(req, res); if (!d) return;
@@ -352,6 +369,14 @@ module.exports = (app) => {
     if (Array.isArray(b.phones)) { const v = cleanPhones(b.phones); if (v.join() !== cur.phones.join()) { set.phones = v; edited = true; } }
     if (Array.isArray(b.emails)) { const v = cleanEmails(b.emails); if (v.join() !== cur.emails.join()) { set.emails = v; edited = true; } }
     if (b.answers && typeof b.answers === 'object') set.answers = JSON.stringify(b.answers);
+    { // remembered as corrected by a person, so the next news from the extension does not undo it
+      const old = cur.hand || {}, was = cur.answers || {}, f = new Set(old.fields || []); let gone = old.gone || [];
+      for (const col of ['location', 'zip', 'mode', 'ai_summary', 'red_flags']) if (col in set) f.add(col);
+      if (set.answers !== undefined) for (const k of new Set([...Object.keys(was), ...Object.keys(b.answers)])) if (JSON.stringify(was[k]) !== JSON.stringify(b.answers[k])) f.add('answers.' + k);
+      for (const k of ['phones', 'emails']) if (set[k]) gone = [...new Set([...gone, ...cur[k].filter((x) => !set[k].includes(x))])].filter((x) => !set[k].includes(x));
+      const now = { fields: [...f].sort(), gone: gone.slice(-40) };
+      if (JSON.stringify(now) !== JSON.stringify({ fields: old.fields || [], gone: old.gone || [] })) set.hand = JSON.stringify(now);
+    }
     if (b.lostReason !== undefined) { const v = LOST_REASONS.includes(b.lostReason) ? b.lostReason : null; if (v !== cur.lost_reason) { set.lost_reason = v; if (v) log.push(['edit', `Reason: ${v}`]); } }
     if (b.lostNote !== undefined) { const v = String(b.lostNote || '').trim().slice(0, 500) || null; if (v !== cur.lost_note) { set.lost_note = v; if (v) log.push(['edit', `Why: ${v}`]); } }
     // setting a lost status on the website needs a reason; "Other" also needs a few words
@@ -434,9 +459,9 @@ module.exports = (app) => {
     const r = await q(`INSERT INTO notes (driver_id, user_id, body, kind, outcome) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [d.id, req.user.id, body, kind, outcome]);
     await touch(d.id, !!kind);
     if (!kind || outcome === 'Talked') await db.markWorked(db.pool, d.id, req.user.id); // no answer, voicemail or a text sent: still new
-    if (kind === 'call') await require('./callback').onCall(db.pool, d.id, req.user.name);
+    if (kind === 'call') await require('./callback').onCall(db.pool, d.id, req.user.name, outcome === 'Talked');
     // a follow-up that was due is dealt with: talked, it is done; not reached, it comes back tomorrow
-    if (kind) await q(`UPDATE drivers SET follow_up = CASE WHEN $2 THEN NULL ELSE (now() AT TIME ZONE $3)::date + 1 END WHERE id = $1 AND follow_up <= (now() AT TIME ZONE $3)::date AND coalesce(callback_state, '') <> 'due'`, [d.id, outcome === 'Talked', db.settings.tz]);
+    if (kind) await q(`UPDATE drivers SET follow_up = CASE WHEN $2 THEN NULL ELSE (now() AT TIME ZONE $3)::date + 1 END WHERE id = $1 AND follow_up <= (now() AT TIME ZONE $3)::date AND coalesce(callback_state, '') <> 'due' AND NOT parked`, [d.id, outcome === 'Talked', db.settings.tz]);
     await coach.callLogged(req.user.id, d.id);
     if (kind) await act(req.user, 'contact', d, `${CONTACT_WORD[kind]}, ${outcome.toLowerCase()}${body ? ': ' + body.slice(0, 140) : ''}`);
     else await act(req.user, 'note', d, body.slice(0, 140));

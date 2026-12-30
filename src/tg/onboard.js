@@ -382,10 +382,23 @@ async function tick() {
     }
   }
 }
+const UNSURE = 'Telegram did not answer in time, so the message may have gone out. Look in the group before you send it again';
+const refused = (e) => !!e.code || !!e.retry;
 // An answer written on the website: the bot posts it in the group and learns it
 // a reply the bot wrote, sent from the website (as written or changed). A changed one is also learned (to approve in Knowledge)
+async function postDraft(dr, text, user) {
+  // taken first: two people (or two clicks) never send it twice
+  if (!(await q(`UPDATE tg_drafts SET state = 'sending', sent_by = $2, decided_at = now() WHERE id = $1 AND state = 'open' RETURNING id`, [dr.id, user.name])).rows[0]) throw Object.assign(new Error('Somebody just sent or closed this reply'), { taken: true });
+  let sent;
+  try { sent = await send(dr.chat_id, esc(text), { replyTo: dr.msg_id || undefined, human: true }); } catch (e) {
+    const no = refused(e); // a clear no from Telegram: it waits again. Anything else may have arrived, so it is not offered a second time
+    await q(`UPDATE tg_drafts SET state = $2 WHERE id = $1 AND state = 'sending'`, [dr.id, no ? 'open' : 'uncertain']);
+    if (!no) throw Object.assign(new Error(UNSURE), { unsure: true }); throw e;
+  }
+  return sent;
+}
 async function sendDraft(dr, text, user) {
-  const sent = await send(dr.chat_id, esc(text), { replyTo: dr.msg_id || undefined, human: true });
+  const sent = await postDraft(dr, text, user);
   const edited = text.trim() !== String(dr.draft).trim();
   await q(`UPDATE tg_drafts SET state = 'sent', sent_text = $2, sent_by = $3, decided_at = now() WHERE id = $1`, [dr.id, text.slice(0, 1500), user.name]);
   grade(dr, text).catch((e) => console.error('self-grade', e.message)); // sent as written = right; changed = the AI compares
@@ -402,11 +415,15 @@ async function sendDraft(dr, text, user) {
 }
 async function answerFromWebsite(qid, answer, user) {
   const qn = (await q(`SELECT * FROM tg_questions WHERE id = $1`, [qid])).rows[0]; if (!qn) return null;
-  await send(qn.chat_id, `${esc(answer)}\n<i>(${esc(user.name)})</i>`, { replyTo: qn.msg_id, human: true });
+  if (!(await q(`UPDATE tg_questions SET answer = $2, answered_by = $3, answered_at = now() WHERE id = $1 AND answer IS NULL RETURNING id`, [qid, String(answer).slice(0, 1500), user.name])).rows[0]) return null;
+  try { await send(qn.chat_id, `${esc(answer)}\n<i>(${esc(user.name)})</i>`, { replyTo: qn.msg_id, human: true }); } catch (e) {
+    if (!refused(e)) throw new Error(UNSURE);
+    await q(`UPDATE tg_questions SET answer = NULL, answered_by = NULL, answered_at = NULL WHERE id = $1`, [qid]); throw new Error('Telegram did not take it: ' + e.message);
+  }
   const k = (await q(`SELECT kind FROM tg_chats WHERE chat_id = $1`, [qn.chat_id])).rows[0];
   await learn(qn, answer, user.name, k && k.kind === 'accounting' ? 'accounting' : 'general');
   return true;
 }
 function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('onb tick', e.message)), +process.env.TG_TICK_MS || 60000); }
 bot.handlers.dispatch = { begin, onButton, onMessage, status, setMode };
-module.exports = { teamSaid, savePaper, quietPaper, grade, sendDraft, draft, start, tick, caseOf, setMode, MODES, answerFromWebsite, qa, learnFrom, tell, companyFacts, REPORT, RESULT };
+module.exports = { postDraft, teamSaid, savePaper, quietPaper, grade, sendDraft, draft, start, tick, caseOf, setMode, MODES, answerFromWebsite, qa, learnFrom, tell, companyFacts, REPORT, RESULT };

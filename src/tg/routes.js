@@ -17,7 +17,9 @@ async function allowed(chatId, { priv = true } = {}) {
   if (!/^-?\d+$/.test(String(chatId || ''))) return null;
   if (+chatId > 0) {
     if (!priv) return null;
-    const p = (await q(`SELECT name FROM tg_people WHERE tg_id = $1`, [chatId])).rows[0];
+    // one of us: someone who connected their Telegram to a website account that still works, or whom an admin marked as staff
+    const p = (await q(`SELECT coalesce(u.name, p.name) AS name FROM tg_people p LEFT JOIN users u ON u.id = p.user_id WHERE p.tg_id = $1 AND p.driver_id IS NULL AND coalesce(p.role, 'staff') <> 'driver' AND (u.active OR (p.user_id IS NULL AND p.role IN ('staff', 'dispatch')))`, [chatId])).rows[0];
+    if (!p) return null;
     return { chatId: String(chatId), title: (p && p.name) || 'Private chat', priv: true };
   }
   const c = (await q(`SELECT title, kind, driver_id, active FROM tg_chats WHERE chat_id = $1`, [chatId])).rows[0];

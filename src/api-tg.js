@@ -196,7 +196,9 @@ module.exports = (app) => {
     await bot.log('connect', c ? `${req.user.name} set where "${k.label}" go: ${c.title}` : `${req.user.name} set "${k.label}" back to the default`, { chatId: c && +c.chatId < 0 ? c.chatId : null, driverId: null, who: req.user.name });
     res.json({ ok: true });
   }));
-  app.get('/api/tg/driver-options', needUser, wrap(async (req, res) => res.json({ drivers: (await q(`SELECT id, name, status FROM drivers WHERE status IN ('Hired', 'Onboarding') OR updated_at > now() - interval '60 days' ORDER BY (status = 'Hired') DESC, (status = 'Onboarding') DESC, name LIMIT 600`)).rows })));
+  // the drivers a person may pick from: a recruiter only his own (when that is set) and nobody already hired
+  const optScope = (u) => `${lib.groupScopeSql(u)}${lib.seesAll(u) ? '' : ` AND (d.owner_id = ${+u.id} OR ${lib.unownedSql()})`}`;
+  app.get('/api/tg/driver-options', needUser, wrap(async (req, res) => res.json({ drivers: (await q(`SELECT id, name, status FROM drivers d WHERE (status IN ('Hired', 'Onboarding') OR updated_at > now() - interval '60 days')${optScope(req.user)} ORDER BY (status = 'Hired') DESC, (status = 'Onboarding') DESC, name LIMIT 600`)).rows })));
   app.patch('/api/tg/chats/:id/link', needUser, needAdmin, wrap(async (req, res) => {
     const c = await loadChat(req, res); if (!c) return;
     const kind = String((req.body || {}).kind || ''); const driverId = +(req.body || {}).driverId || c.driver_id;
@@ -236,17 +238,17 @@ module.exports = (app) => {
   app.get('/api/tg/questions', needUser, wrap(async (req, res) => {
     const params = []; const vis = visSql(req.user, params);
     const r = (await q(`SELECT x.id, x.chat_id, x.text, x.asked_at, d.id driver_id, d.name driver FROM tg_questions x JOIN drivers d ON d.id = x.driver_id
-      WHERE x.answer IS NULL AND x.asked_at > now() - interval '7 days' ${vis ? 'AND ' + vis : ''} ORDER BY x.asked_at DESC LIMIT 100`, params)).rows;
+      WHERE x.answer IS NULL AND x.asked_at > now() - interval '7 days' ${vis ? 'AND ' + vis : ''}${lib.groupScopeSql(req.user)} ORDER BY x.asked_at DESC LIMIT 100`, params)).rows;
     res.json({ questions: r });
   }));
   app.post('/api/tg/questions/:id/answer', needUser, wrap(async (req, res) => {
     const x = (await q(`SELECT * FROM tg_questions WHERE id = $1`, [+req.params.id || 0])).rows[0];
     if (!x) return res.status(404).json({ error: 'Question not found' });
-    if (!(await loadDriver(req, res, x.driver_id))) return;
+    if (!(await lib.loadGroupDriver(req, res, x.driver_id))) return;
     if (x.answer) return res.status(400).json({ error: `${x.answered_by} already answered it` });
     const a = String((req.body || {}).answer || '').trim().slice(0, 1500); if (!a) return res.status(400).json({ error: 'Write the answer' });
     if (!bot.state.me) return res.status(400).json({ error: 'The Telegram bot is not on' });
-    await onb.answerFromWebsite(x.id, a, req.user);
+    try { if (!(await onb.answerFromWebsite(x.id, a, req.user))) return res.status(409).json({ error: 'Somebody just answered it' }); } catch (e) { return res.status(502).json({ error: e.message }); }
     res.json({ ok: true });
   }));
   app.patch('/api/tg/reports/:id', needUser, wrap(async (req, res) => {
@@ -305,14 +307,14 @@ module.exports = (app) => {
 
   // ---------- the driver's profile for dispatchers ----------
   app.get('/api/drivers/:id/profile', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const p = (await q(`SELECT * FROM driver_profiles WHERE driver_id = $1`, [d.id])).rows[0];
     const notes = (await q(`SELECT kind, text, at FROM driver_notes WHERE driver_id = $1 ORDER BY at DESC LIMIT 40`, [d.id])).rows;
     const count = +(await q(`SELECT count(*)::int n FROM driver_notes WHERE driver_id = $1`, [d.id])).rows[0].n;
     res.json({ profile: p ? p.profile : null, pins: p ? p.pins : null, builtAt: p ? p.built_at : null, notes, notesCount: count, ai: ai.on(), text: await profile.profileText(d.id, false) });
   }));
   app.put('/api/drivers/:id/profile', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const pins = String((req.body || {}).pins || '').trim().slice(0, 3000) || null;
     await q(`INSERT INTO driver_profiles (driver_id, pins) VALUES ($1, $2) ON CONFLICT (driver_id) DO UPDATE SET pins = $2`, [d.id, pins]);
     await lib.history(d.id, pins ? 'Dispatcher notes updated' : 'Dispatcher notes cleared', req.user.name);
@@ -320,7 +322,7 @@ module.exports = (app) => {
   }));
   // ---------- the active driver's weeks in money (Sunday to Saturday), kept week by week ----------
   app.get('/api/drivers/:id/weeks', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     res.json(await weekly.weeks(d.id));
   }));
   // money matters still open in the last 8 weeks, every active driver; one is put away when somebody has settled it
@@ -338,7 +340,7 @@ module.exports = (app) => {
     res.json({ ok: true });
   }));
   app.post('/api/drivers/:id/weeks/build', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const day = String((req.body || {}).week || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || isNaN(new Date(day + 'T12:00:00Z'))) return res.status(400).json({ error: 'Which week?' });
     if (!ai.on()) return res.status(400).json({ error: 'AI is off: add ANTHROPIC_API_KEY on Railway' });
@@ -347,7 +349,7 @@ module.exports = (app) => {
     res.json({ ok: true, week: w });
   }));
   app.post('/api/drivers/:id/profile/build', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     if (!ai.on()) return res.status(400).json({ error: 'AI is off: add ANTHROPIC_API_KEY on Railway' });
     await profile.build(d.id);
     res.json({ ok: true });
@@ -363,7 +365,8 @@ module.exports = (app) => {
     const chat = req.query.chat ? String(req.query.chat) : null; const kinds = req.query.kinds ? String(req.query.kinds).split(',').filter(Boolean) : null;
     const before = req.query.before ? +req.query.before : null;
     // not an admin: only his drivers' groups (recruiters: not hired yet; dispatchers: working), never the shift desk (who was asked, who answered)
-    const scope = req.user.role === 'admin' ? '' : ` AND l.driver_id IS NOT NULL AND l.kind <> 'desk'${lib.groupScopeSql(req.user)}`;
+    const mine = lib.seesAll(req.user) ? '' : ` AND (d.owner_id = ${+req.user.id} OR ${lib.unownedSql()})`;
+    const scope = req.user.role === 'admin' ? '' : ` AND l.driver_id IS NOT NULL AND l.kind <> 'desk'${lib.groupScopeSql(req.user)}${mine}`;
     const r = await q(`SELECT l.id, l.at, l.chat_id, l.driver_id, l.kind, l.text, l.who, ch.title, d.name driver, d.status FROM tg_log l LEFT JOIN tg_chats ch ON ch.chat_id = l.chat_id LEFT JOIN drivers d ON d.id = l.driver_id
       WHERE ($1::bigint IS NULL OR l.chat_id = $1) AND ($2::text[] IS NULL OR l.kind = ANY($2)) AND ($3::int IS NULL OR l.id < $3)${scope} ORDER BY l.id DESC LIMIT 100`, [chat, kinds, before]);
     const counts = (await q(`SELECT l.kind, count(*)::int n FROM tg_log l LEFT JOIN drivers d ON d.id = l.driver_id WHERE l.at > now() - interval '7 days' AND ($1::bigint IS NULL OR l.chat_id = $1)${scope} GROUP BY l.kind`, [chat])).rows;
@@ -373,12 +376,12 @@ module.exports = (app) => {
   // ---------- the dispatch autopilot: how far the bot is with learning dispatching and updates ----------
   // replies the bot wrote for drivers in onboarding, waiting for someone to send them (Watch and learn)
   const draftOk = async (req, res, id) => { const dr = (await q(`SELECT * FROM tg_drafts WHERE id = $1`, [+id || 0])).rows[0]; if (!dr) { res.status(404).json({ error: 'Not found' }); return null; }
-    if (dr.driver_id && !(await lib.loadDriver(req, res, dr.driver_id))) return null; return dr; };
+    if (dr.driver_id && !(await lib.loadGroupDriver(req, res, dr.driver_id))) return null; return dr; };
   app.get('/api/tg/drafts', needUser, wrap(async (req, res) => {
     const params = []; const w = [`x.state = 'open'`, `x.created_at > now() - interval '3 days'`];
     if (req.query.driverId) { params.push(+req.query.driverId); w.push(`x.driver_id = $${params.length}`); }
     if (req.query.chatId) { params.push(String(req.query.chatId)); w.push(`x.chat_id = $${params.length}::bigint`); }
-    const vis = visSql(req.user, params); if (vis) w.push(vis);
+    const vis = visSql(req.user, params); if (vis) w.push(vis); w.push('true' + lib.groupScopeSql(req.user));
     const drafts = (await q(`SELECT x.id, x.chat_id::text chat_id, x.driver_id, x.driver_text, x.draft, x.kind, x.created_at, d.name FROM tg_drafts x LEFT JOIN drivers d ON d.id = x.driver_id WHERE ${w.join(' AND ')} ORDER BY x.created_at DESC LIMIT 50`, params)).rows;
     const st = (await q(`SELECT count(*) FILTER (WHERE state = 'sent' AND sent_text = draft)::int as_is, count(*) FILTER (WHERE state = 'sent' AND sent_text <> draft)::int changed,
       count(*) FILTER (WHERE state = 'dismissed')::int not_needed, count(*) FILTER (WHERE state = 'answered')::int team FROM tg_drafts WHERE created_at > now() - interval '30 days'`)).rows[0];
@@ -388,7 +391,7 @@ module.exports = (app) => {
     const dr = await draftOk(req, res, req.params.id); if (!dr) return;
     if (dr.state !== 'open') return res.status(400).json({ error: dr.state === 'sent' ? 'Already sent' : 'This reply is no longer waiting' });
     const text = String((req.body || {}).text || dr.draft).trim().slice(0, 1500); if (!text) return res.status(400).json({ error: 'Write the reply first' });
-    try { await require('./tg/onboard').sendDraft(dr, text, req.user); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
+    try { await require('./tg/onboard').sendDraft(dr, text, req.user); } catch (e) { return res.status(e.taken ? 409 : 502).json({ error: e.taken || e.unsure ? e.message : 'Telegram did not take it: ' + e.message }); }
     await lib.history(dr.driver_id, `Sent in Telegram: "${text.slice(0, 200)}"`, req.user.name, 'telegram').catch(() => {});
     res.json({ ok: true });
   }));
@@ -476,13 +479,14 @@ module.exports = (app) => {
   }));
   // ---------- waiting for someone to connect their Telegram ----------
   app.get('/api/tg/waiting', needUser, wrap(async (req, res) => {
-    const r = await q(`SELECT w.*, ch.title, ch.invite_link, ch.member_count, d.name driver, d.status FROM tg_waiting w JOIN tg_chats ch ON ch.chat_id = w.chat_id LEFT JOIN drivers d ON d.id = w.driver_id
+    const r = await q(`SELECT w.*, ch.title, ch.invite_link, ch.member_count, d.name driver, d.status, d.owner_id FROM tg_waiting w JOIN tg_chats ch ON ch.chat_id = w.chat_id LEFT JOIN drivers d ON d.id = w.driver_id
       WHERE w.done_at IS NULL AND ch.active ORDER BY w.created_at DESC`);
-    const out = [];
+    const out = []; const may = (id) => q(`SELECT id FROM drivers d WHERE id = ANY($1::int[])${optScope(req.user)}`, [id]).then((x) => new Set(x.rows.map((y) => y.id)));
     for (const w of r.rows) {
-      const f = await bot.findDrivers(bot.titleInfo(w.title));
+      if (w.driver_id && !(await may([w.driver_id])).has(w.driver_id)) continue; // a driver he may not see
+      const f0 = await bot.findDrivers(bot.titleInfo(w.title)), ok = await may(f0.list.map((d) => d.id)), f = { ...f0, list: f0.list.filter((d) => ok.has(d.id)) };
       // everyone else working with us, so any driver can be picked (active first for ELD / accounting groups)
-      const others = (await q(`SELECT id, name, status FROM drivers WHERE status IN ('Onboarding', 'Hired') AND left_on IS NULL AND NOT (id = ANY($1::int[])) ORDER BY (status = $2) DESC, name LIMIT 300`,
+      const others = (await q(`SELECT id, name, status FROM drivers d WHERE status IN ('Onboarding', 'Hired') AND left_on IS NULL AND NOT (id = ANY($1::int[]))${optScope(req.user)} ORDER BY (status = $2) DESC, name LIMIT 300`,
         [[...f.list.map((d) => d.id), w.driver_id || 0], (w.kind || 'dispatch') === 'dispatch' && !(w.member_count > 10) ? 'Onboarding' : 'Hired'])).rows;
       const ti = bot.titleInfo(w.title);
       out.push({ big: w.member_count > 10, members: w.member_count, newName: ti.name || null, newPhone: ti.phone || null, id: w.id, chatId: w.chat_id, title: w.title, who: w.who, what: w.what, kind: w.kind || bot.titleInfo(w.title).kind, driverId: w.driver_id, driver: w.driver, at: w.created_at, link: w.invite_link,
@@ -516,6 +520,7 @@ module.exports = (app) => {
     if (b.kind === 'management' || (!b.kind && !b.driverId && w.kind === 'management')) { await bot.linkTeam(w.chat_id, null, req.user.name); return res.json({ ok: true }); }
     const driverId = +b.driverId || w.driver_id; const kind = ['dispatch', 'eld', 'accounting'].includes(b.kind) ? b.kind : w.kind || 'dispatch';
     if (!driverId) return res.status(400).json({ error: 'Pick the driver' });
+    if (!(b.newDriver && b.driverId) && !(await lib.loadGroupDriver(req, res, driverId))) return;
     if (!bot.on()) return res.status(409).json({ error: 'The Telegram bot is not running' });
     await bot.linkChat(w.chat_id, kind, driverId, req.user.id, null, { by: req.user.name });
     const dn = (await q(`SELECT id, name FROM drivers WHERE id = $1`, [driverId])).rows[0];
@@ -548,13 +553,14 @@ module.exports = (app) => {
     out.alertChat = await alertChat();
     const chat = String(req.query.chat || '');
     if (/^-?\d+$/.test(chat)) {
+      out.allowed = !!(await require('./tg/routes').allowed(chat)); // ours for sure? if not, the extension stops its alerts there
       const c = (await q(`SELECT kind, driver_id, title FROM tg_chats WHERE chat_id = $1`, [chat])).rows[0];
       out.chat = { kind: c ? c.kind : null, title: c ? c.title : null, driverGroup: !!(c && (c.driver_id || ['dispatch', 'eld', 'accounting'].includes(c.kind))) };
     }
     res.json(out);
   }));
-  // The extension's alerts (job rotation, a driver needs you) are for the team, never for a driver: the management
-  // group, or failing that the private chat of whoever wrote to the bot last. A driver's group is never offered.
+  // The extension's alerts (job rotation, a driver needs you) are for the team, never for a driver: the chat an admin picked,
+  // the admin's own chat, or the management group. Nobody else is ever offered: whoever wrote to the bot last may be an applicant.
   const alertChat = async () => {
     // set by hand on the website (Telegram → All groups): that chat and no other
     const set = await require('./tg/routes').chatOf('recruiting');
@@ -564,11 +570,13 @@ module.exports = (app) => {
     if (adm) return { chatId: adm.chat_id, title: `${adm.title || 'Admin'} (private chat)`, routed: true };
     const g =(await q(`SELECT chat_id::text chat_id, title FROM tg_chats WHERE kind = 'management' AND active ORDER BY linked_at NULLS LAST LIMIT 1`)).rows[0];
     if (g) return { chatId: g.chat_id, title: g.title || 'Management group' };
-    const p = (await q(`SELECT m.chat_id::text chat_id, m.from_name FROM tg_messages m WHERE NOT m.is_bot AND m.chat_id > 0 ORDER BY m.at DESC LIMIT 1`)).rows[0];
-    return p ? { chatId: p.chat_id, title: p.from_name || 'Private chat' } : null;
+    return null;
   };
   app.get('/api/ext/tg/messages', lib.needKey, wrap(async (req, res) => {
     const chat = String(req.query.chat || ''); if (!/^-?\d+$/.test(chat)) return res.status(400).json({ error: 'Which chat?' });
+    // only the chat the alerts go to: an access key never opens other staff chats
+    const to = await alertChat();
+    if (!to || String(to.chatId) !== chat || !(await require('./tg/routes').allowed(chat))) return res.status(403).json({ error: 'This chat is not one of the team\'s, so its messages are not given out', notTeam: true });
     if (req.query.latest) return res.json({ last: +((await q(`SELECT max(msg_id) m FROM tg_messages WHERE chat_id = $1`, [chat])).rows[0].m || 0) });
     const r = (await q(`SELECT msg_id, text, reply_to FROM tg_messages WHERE chat_id = $1 AND msg_id > $2 AND NOT is_bot AND text IS NOT NULL ORDER BY msg_id LIMIT 50`, [chat, +req.query.after || 0])).rows;
     res.json({ msgs: r.map((m) => ({ msgId: +m.msg_id, text: m.text, replyTo: m.reply_to ? +m.reply_to : null })) });
@@ -581,7 +589,7 @@ module.exports = (app) => {
 
   // a driver's groups, and a code to link one
   app.get('/api/drivers/:id/tg', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const chats = (await q(`SELECT c.chat_id, c.title, c.kind, c.bot_admin, c.last_at, e.steps, e.wait, e.setup_done_at, e.stopped_at FROM tg_chats c LEFT JOIN eld_cases e ON e.chat_id = c.chat_id AND e.driver_id = c.driver_id WHERE c.driver_id = $1 AND c.active`, [d.id])).rows;
     const open = +(await q(`SELECT count(*)::int n FROM tg_questions WHERE driver_id = $1 AND answer IS NULL AND asked_at > now() - interval '7 days'`, [d.id])).rows[0].n;
     const oc = (await q(`SELECT mode, ai_status, ai_status_at FROM onb_cases WHERE driver_id = $1`, [d.id])).rows[0];
@@ -592,7 +600,7 @@ module.exports = (app) => {
   }));
   // ---------- the Telegram conversation on the lead page (like the Indeed one), and writing in it from the website ----------
   app.get('/api/drivers/:id/tg-chat', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const groups = (await q(`SELECT chat_id::text chat_id, title, kind, active FROM tg_chats WHERE driver_id = $1 AND kind IS NOT NULL ORDER BY active DESC, (kind = 'dispatch') DESC, linked_at DESC NULLS LAST`, [d.id])).rows;
     if (!groups.length) return res.json({ groups: [], msgs: [], canSend: false });
     const rows = (await q(`SELECT m.chat_id::text chat_id, m.msg_id, m.from_name, m.is_bot, m.text, m.media, m.media_note, m.at, p.role, p.driver_id, p.user_id, p.name person
@@ -608,7 +616,7 @@ module.exports = (app) => {
     res.json({ groups: groups.map((g) => ({ chatId: g.chat_id, title: g.title, kind: g.kind, active: g.active })), msgs, canSend: bot.on() && !!to.length, botOn: bot.on(), sendTo: to.map((g) => g.kind) });
   }));
   app.post('/api/drivers/:id/tg-chat', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const b = req.body || {}; const text = String(b.text || '').trim().slice(0, 3000); if (!text) return res.status(400).json({ error: 'Write the message first' });
     if (!bot.on()) return res.status(400).json({ error: 'The Telegram bot is not turned on' });
     const kind = ['dispatch', 'eld', 'accounting'].includes(b.kind) ? b.kind : 'dispatch';
@@ -625,12 +633,12 @@ module.exports = (app) => {
   // ---------- which Telegram account is the driver's: the people in the driver's groups who are not our team ----------
   const pick = (p) => ({ tgId: p.tgId, name: p.name, username: p.username, linked: p.linked, otherDriver: p.otherDriver, notDriver: p.notDriver, groups: p.groups, likelyTeam: p.likelyTeam, messages: p.messages, last: p.last });
   app.get('/api/drivers/:id/tg-people', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const c = (await whois.candidates([d.id]))[d.id];
     res.json({ people: c.people.map(pick), ask: whois.toAsk(c).map((p) => p.tgId) });
   }));
   app.post('/api/drivers/:id/tg-people', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const b = req.body || {}; const c = (await whois.candidates([d.id]))[d.id];
     const list = b.none ? whois.toAsk(c) : c.people.filter((p) => p.tgId === String(b.tgId));
     if (!list.length) return res.status(400).json({ error: b.none ? 'Nobody to rule out' : "That person is not in this driver's groups" });
@@ -652,7 +660,7 @@ module.exports = (app) => {
   }));
   // ---------- onboarding groups: how the bot works, what the AI saw done, and learning ----------
   app.patch('/api/drivers/:id/tg-mode', needUser, wrap(async (req, res) => {
-    const d = await loadDriver(req, res); if (!d) return;
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const onb = require('./tg/onboard'); const mode = (req.body || {}).mode;
     if (!onb.MODES[mode]) return res.status(400).json({ error: 'Pick watch, assist or run' });
     if (!(await q(`SELECT 1 FROM tg_chats WHERE driver_id = $1 AND kind = 'dispatch' AND active`, [d.id])).rows[0]) return res.status(400).json({ error: 'This driver has no dispatch (onboarding) group yet' });

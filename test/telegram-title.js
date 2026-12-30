@@ -379,7 +379,7 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   say(HANK, 'Got an offer from another company, thinking about it', HCHAT);
   const rkd = await until(async () => { const x = ((await web('/api/active')).drivers || []).find((d) => d.id === hank); return x && x.risk && x.risk.level === 'high' ? x : null; }, 15000);
   ok(rkd && rkd.risk.reasons.some((r) => /another offer/.test(r)), 'May leave: another offer (high)');
-  ok((await pg.query(`SELECT 1 FROM notices WHERE kind = 'leaving' AND text LIKE 'Hank Hired may leave%'`)).rows.length >= 1, 'his recruiter and the admins are told to call him');
+  ok(await until(async () => (await pg.query(`SELECT 1 FROM notices WHERE kind = 'leaving' AND text LIKE 'Hank Hired may leave%'`)).rows.length >= 1, 15000), 'his recruiter and the admins are told to call him');
   ok((await web('/api/active/' + hank + '/leaving-ok', { method: 'POST' })).ok && !(((await web('/api/active')).drivers.find((d) => d.id === hank) || {}).risk || { reasons: [] }).reasons.some((r) => /another offer/.test(r)), 'Talked to him: the signs are cleared');
   // the driver's word
   say(HANK, 'I will be at the receiver by 6 AM', HCHAT);

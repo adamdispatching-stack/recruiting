@@ -192,8 +192,11 @@ const sql = async (text, params) => {
   ok((await admin('/api/team/' + donId + '?period=30d')).body.series.length === 30, '30 days by day');
 
   console.log('\n# dashboards');
+  ok((await admin('/api/dashboard')).body.attention.due === 0, 'Frank is hired: his old follow-up no longer counts as due');
+  const dee = (await post(admin, '/api/drivers', { name: 'Dee Due', phone: '7175550188', source: 'Facebook', followUp: meA.today })).body.id;
+  const dueNow = (await admin('/api/dashboard')).body.attention.due; await admin('/api/drivers/' + dee, { method: 'DELETE' });
   const dash = (await admin('/api/dashboard')).body;
-  ok(dash.role === 'admin' && dash.attention.due >= 1 && dash.attention.emptyTrucks === 2 && dash.pipeline.length > 0 && dash.team.length === 3 && dash.feed.length > 5, 'admin dashboard has attention items, pipeline, team and feed');
+  ok(dash.role === 'admin' && dueNow >= 1 && dash.attention.emptyTrucks === 2 && dash.pipeline.length > 0 && dash.team.length === 3 && dash.feed.length > 5, 'admin dashboard has attention items, pipeline, team and feed');
   ok(dash.week.newLeads === 4 && dash.month.hired === 1 && dash.sources.find((s) => s.source === 'Facebook').won === 1 && dash.sources.find((s) => s.source === 'Indeed').leads === 2, `new leads, hires and sources counted (new ${dash.week.newLeads}, hired ${dash.month.hired})`);
   ok(dash.lost.some((x) => x.reason === 'Not qualified'), 'lost reasons counted');
   ok(!dash.feed.some((f) => f.type === 'open'), 'the main feed leaves out "opened a lead"');

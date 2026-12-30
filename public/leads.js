@@ -22,7 +22,8 @@
   // the same driver in two or three Indeed accounts: for sure (same phone, email or chat) or maybe (same name only)
   const multiTag = (d) => ((d.accounts || []).length > 1
     ? `<span class="multi xs" title="The same phone, email or chat came in through: ${esc(d.accounts.join(', '))}">${d.accounts.length} Indeed accounts</span>`
-    : d.sameName ? `<span class="multi maybe xs" title="A lead with the same name is in ${plural(d.sameName, 'other Indeed account')}. It may be the same person: open the lead to compare.">Same name in ${d.sameName} other</span>` : '');
+    : d.sameName ? `<span class="multi maybe xs" title="${plural(d.sameName, 'other lead')} with the same name, phone or email. It may be the same driver: open the lead to compare.">Maybe a duplicate</span>`
+      : d.mixed ? '<span class="multi maybe xs" title="This lead holds two Indeed chats and two phone numbers. It may be two drivers with one name: open it to check.">Check: maybe 2 drivers</span>' : '');
   async function load(more) {
     const v = list.view, st = list.status;
     const p = new URLSearchParams({ q: list.q, status: st === ACTIVE_STAGE ? '' : st, working: st === ACTIVE_STAGE ? 1 : '', stage: list.stage, account: list.account, mode: list.mode, multi: list.multi,
@@ -64,7 +65,7 @@
         <select id="fStage" class="pick" aria-label="Exact status"></select>
         <select id="fSource" class="pick" aria-label="Source"><option value="">All sources</option>${S.me.sources.map((s) => `<option>${esc(s)}</option>`).join('')}</select>
         <select id="fAcct" class="pick" aria-label="Indeed account" hidden></select>
-        <select id="fMulti" class="pick" aria-label="Number of Indeed accounts"><option value="">Any number of Indeed accounts</option><option value="1">In 2 or more Indeed accounts</option></select>
+        <select id="fMulti" class="pick" aria-label="Number of Indeed accounts"><option value="">Any number of Indeed accounts</option><option value="1">Several accounts or maybe duplicates</option></select>
         <select id="fMode" class="pick" aria-label="Driver type"><option value="">All types</option><option value="Company drivers">Company drivers</option><option value="Owner-operators">Owner operators</option></select>
         ${(S.me.companies || []).length ? `<select id="fCo" class="pick" aria-label="Company"><option value="">All companies</option>${S.me.companies.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="none">No company</option></select>` : ''}
         <label class="wvsort">Sort <select id="fSort" class="pick" aria-label="Sort"><option value="assigned">Newest assigned</option><option value="due">What's due first</option><option value="updated">Newest activity</option><option value="followup">Follow-up date</option><option value="name">Name A to Z</option><option value="created">Newest added</option></select></label></div></div></section><div id="bulk" class="bulk" hidden></div><div id="lst"></div></main>`;
@@ -169,9 +170,8 @@
         </tr>`;
     }).join('');
     const any = sum('n');
-    $('#lst').innerHTML = list.rows.length ? `<div class="sheet"><table class="leads wk"><colgroup>${admin ? '<col style="width:38px">' : ''}<col style="width:235px"><col style="width:170px"><col style="width:118px"><col style="width:${admin ? 165 : 140}px"><col style="width:150px"><col><col style="width:150px"></colgroup>
-        <thead><tr class="grp"><th colspan="${admin ? 5 : 4}" class="gw">Next up</th><th colspan="3" class="gd">Details</th></tr>
-          <tr>${admin ? '<th class="cb w"><input type="checkbox" id="selAll" aria-label="Select all shown"></th>' : ''}<th class="w">Driver</th><th class="w">Next action</th><th class="w">Due</th><th class="w wlast">Owner</th><th>Status</th><th>Notes</th><th>Source, company</th></tr></thead><tbody>${rows}</tbody></table></div>
+    $('#lst').innerHTML = list.rows.length ? `<div class="sheet"><table class="leads wk"><colgroup>${admin ? '<col style="width:38px">' : ''}<col style="width:235px"><col style="width:195px"><col style="width:90px"><col style="width:${admin ? 158 : 135}px"><col style="width:150px"><col><col style="width:165px"></colgroup>
+        <thead><tr>${admin ? '<th class="cb w"><input type="checkbox" id="selAll" aria-label="Select all shown"></th>' : ''}<th class="w">Driver</th><th class="w">Next action</th><th class="w">Due</th><th class="w wlast">Owner</th><th>Status</th><th>Notes</th><th>Source, company</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${list.rows.length < list.total ? `<button class="btn plain more" data-act="moreLeads">Show more (${list.total - list.rows.length} left)</button>` : ''}
         ${any < 5 && isDefault() ? addMoreArt() : ''}`
       : list.stage && STAGES.some(([k]) => k !== list.stage && list.stages[k]) ? `<div class="empty"><p>${list.q ? `Nothing in ${stageName(list.stage)} matches your search. Found in:` : list.stage === 'new' && isDefault() ? 'No new leads waiting. Carry on with:' : `Nothing in ${stageName(list.stage)}. There are leads in:`}</p>${STAGES.filter(([k]) => k !== list.stage && list.stages[k]).map(([k, l]) => `<button class="btn plain" data-act="leadStage" data-v="${k}">${l} (${list.stages[k]})</button>`).join(' ')}</div>`
@@ -478,9 +478,9 @@
       ? '' && `<label class="fld">Recruiter<select data-ch="owner" data-fk="owner"><option value="">Nobody yet</option>${S.me.people.filter((p) => p.active || p.id === d.ownerId).map((p) => `<option value="${p.id}" ${p.id === d.ownerId ? 'selected' : ''}>${esc(p.name)}${p.active ? '' : ' (no access)'}</option>`).join('')}</select></label>`
       : `<div class="fld">Recruiter<div class="ownerline">${d.ownerId && hasAccess(d.ownerId) ? `<b>${d.ownerId === S.me.id ? 'You' : esc(person(d.ownerId))}</b>`
         : `<span class="mut">${d.ownerId ? esc(person(d.ownerId)) + ', no access now' : 'Nobody yet'}. An admin assigns it.</span>`}</div></div>`;
-    const IM = { pending: ['wait', 'Indeed message waiting for Chrome'], sending: ['wait', 'Sending on Indeed…'], sent: ['ok', 'Indeed message sent'], failed: ['bad', 'Indeed message not sent'] };
+    const IM = { pending: ['wait', 'Indeed message waiting for Chrome'], sending: ['wait', 'Sending on Indeed…'], sent: ['ok', 'Indeed message sent'], failed: ['bad', 'Indeed message not sent'], uncertain: ['bad', 'This Indeed message may have gone out. Check the chat on Indeed'] };
     const imHtml = (n) => (r.indeedMsgs || []).filter((m) => m.noteId === n.id).map((m) => `<div class="imsg ${IM[m.status][0]}" data-im="${m.id}" title="${esc(m.text)}"><span>${IM[m.status][1]}${m.status === 'sent' && m.doneAt ? ', ' + esc(when(m.doneAt)) : ''}${m.status === 'failed' && m.error ? `: ${esc(m.error)}` : ''}</span>
-      ${m.status === 'failed' ? '<button type="button" class="linkbtn" data-act="imRetry">Try again</button>' : m.status === 'pending' ? '<button type="button" class="linkbtn" data-act="imStop">Don\'t send</button>' : ''}</div>`).join('');
+      ${m.status === 'uncertain' ? '<button type="button" class="linkbtn" data-act="imSent">It is there</button> <button type="button" class="linkbtn" data-act="imRetry">Not there, send again</button>' : m.status === 'failed' ? '<button type="button" class="linkbtn" data-act="imRetry">Try again</button>' : m.status === 'pending' ? '<button type="button" class="linkbtn" data-act="imStop">Don\'t send</button>' : ''}</div>`).join('');
     const noteHtml = (n) => `<li data-note="${n.id}"><div class="meta"><b>${esc(n.author)}</b>${n.kind ? `<span class="ck">${esc(CONTACT_TEXT(n))}</span>` : ''}${n.fromExtension ? '<span class="ext">from the extension</span>' : ''}<span class="grow">${esc(when(n.createdAt))}${n.updatedAt && new Date(n.updatedAt) - new Date(n.createdAt) > 60000 ? ', edited' : ''}</span>
       ${n.mine || admin ? '<button class="linkbtn" data-act="editNote">Edit</button><button class="linkbtn red" data-act="delNote">Delete</button>' : ''}</div><div class="body">${esc(n.body)}</div>${imHtml(n)}</li>`;
     const sourceLine = [d.source, d.sourceDetail].filter(Boolean).map(esc).join(', ');
@@ -560,7 +560,7 @@
           ${App.docsBox({ driverId: d.id, kinds: ['cdl', 'medical', 'other'], title: 'Driver papers', hint: 'The CDL and the medical card. Upload them here, or have them sent in his Telegram group: the bot looks at each picture and saves a CDL or medical card here by itself. In the ELD group, /info shares them with the truck papers.' })}
           <section class="card"><h3>Profile</h3><dl class="facts">
             ${[['Status', `${badge(d.status)}${d.statusLocked ? ' <span class="small mut">set by hand</span>' : ''}`], ['Company', App.coTag(d.companyId)], ['Driver type', esc(one(d.mode))],
-              ['CDL-A experience', d.expYears !== null && d.expYears !== undefined ? esc(plural(d.expYears, 'year')) : ''], ['Drove', esc(d.experience || '')], ['Ran Amazon Relay before', d.relayBefore === true ? 'Yes' : d.relayBefore === false ? 'No' : ''], ['Working period', esc(App.periodText(d))], ['Their truck', esc([d.truckYear, d.truckModel].filter(Boolean).join(' '))], ['Recruiter', esc(person(d.ownerId))], ['Found through', sourceLine], ['Job', esc(d.job)], [(d.accounts || []).length > 1 ? 'Indeed accounts' : 'Indeed account', (d.accounts || []).length > 1 ? `<span class="multi">${d.accounts.length} accounts</span> ${esc(d.accounts.join(', '))}` : esc(d.account)], ['Same name elsewhere', '<span id="sameName"></span>'], ['Added to the website', esc([when(d.createdAt), person(d.createdBy) ? 'by ' + person(d.createdBy) : ''].filter(Boolean).join(', '))], ['Became a lead', esc(when(d.leadAt))], ['Invited', esc(when(d.invitedAt))], ['Last contact', esc(when(d.lastContactAt))], ['Indeed profile', esc(d.profileSummary)]]
+              ['CDL-A experience', d.expYears !== null && d.expYears !== undefined ? esc(plural(d.expYears, 'year')) : ''], ['Drove', esc(d.experience || '')], ['Ran Amazon Relay before', d.relayBefore === true ? 'Yes' : d.relayBefore === false ? 'No' : ''], ['Working period', esc(App.periodText(d))], ['Their truck', esc([d.truckYear, d.truckModel].filter(Boolean).join(' '))], ['Recruiter', esc(person(d.ownerId))], ['Found through', sourceLine], ['Job', esc(d.job)], [(d.accounts || []).length > 1 ? 'Indeed accounts' : 'Indeed account', (d.accounts || []).length > 1 ? `<span class="multi">${d.accounts.length} accounts</span> ${esc(d.accounts.join(', '))}` : esc(d.account)], ['Maybe the same driver', '<span id="sameName"></span>'], ['Added to the website', esc([when(d.createdAt), person(d.createdBy) ? 'by ' + person(d.createdBy) : ''].filter(Boolean).join(', '))], ['Became a lead', esc(when(d.leadAt))], ['Invited', esc(when(d.invitedAt))], ['Last contact', esc(when(d.lastContactAt))], ['Indeed profile', esc(d.profileSummary)]]
               .concat(answerKeys.map((k) => [label(k), esc(a[k])])).filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}
           </dl></section>
           <section class="card"><h3>History</h3>${r.events.length ? `<ol class="tl">${r.events.map((e) => `<li><time>${esc(when(e.t))}${e.who ? `, ${esc(e.who)}` : ''}</time>${esc(e.text)}</li>`).join('')}</ol>` : '<p class="hint">No activity yet.</p>'}</section>
@@ -586,8 +586,9 @@
       const row = [sn.closest('dd'), sn.closest('dd') && sn.closest('dd').previousElementSibling].filter(Boolean);
       row.forEach((x) => { x.hidden = true; });
       api(`/api/drivers/${d.id}/same-name`).then((r) => {
-        if (!r.leads || !r.leads.length || !sn.isConnected) return;
-        sn.innerHTML = r.leads.map((o) => `<a href="#/driver/${o.id}">${esc(o.name)}</a> <span class="small mut">${esc([o.account, o.status, o.location].filter(Boolean).join(' · '))}</span>`).join('<br>');
+        if (!((r.leads || []).length || r.mixed) || !sn.isConnected) return;
+        sn.innerHTML = [...(r.mixed ? [`<span>This lead has ${r.mixed.chats} Indeed chats and ${r.mixed.phones.length} phone numbers. It may be two drivers with one name.</span> <button type="button" class="linkbtn" data-act="notSame">It is one driver</button>`] : []),
+          ...r.leads.map((o) => `<a href="#/driver/${o.id}">${esc(o.name)}</a> <span class="small mut">${esc([o.sure ? 'same phone or email' : 'same name only', o.account, o.status, o.location].filter(Boolean).join(' · '))}</span> <button type="button" class="linkbtn" data-act="notSame" data-id="${o.id}">Not the same driver</button>`)].join('<br>');
         row.forEach((x) => { x.hidden = false; });
       }).catch(() => {});
     }
@@ -668,7 +669,7 @@
   // the call-back the driver asked for
   function cbCard(d) {
     const cb = d.callback; const live = cb && cb.state === 'due';
-    if (!live) return `<div class="cbset"><button type="button" class="linkbtn" data-act="cbSet">📞 Set a call-back time</button>${cb && cb.state === 'missed' ? ` <span class="small mut">The last one (${esc(App.cbTime(cb))}) was missed.</span>` : ''}</div>`;
+    if (!live) return `<div class="cbset"><button type="button" class="linkbtn" data-act="cbSet">Set a call-back time</button>${cb && cb.state === 'missed' ? ` <span class="small mut">The last one (${esc(App.cbTime(cb))}) was missed.</span>` : ''}</div>`;
     const late = new Date(cb.at) < Date.now(); const his = cb.tz && cb.tz !== (S.me.tz || 'America/New_York') ? new Date(cb.at).toLocaleString('en-US', { timeZone: cb.tz, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : '';
     return `<div class="cbcard${late ? ' late' : ''}"><div class="cbt"><b>📞 Call back ${esc(App.cbTime(cb))}</b>${his ? `<span class="small"> · ${esc(his)} his time</span>` : ''}${late ? '<span class="latetag">late</span>' : ''}</div>
       ${cb.said ? `<div class="cbs">"${esc(cb.said)}"</div>` : ''}<div class="small mut">${cb.by === 'AI' ? 'The AI found it in the chat.' : `Set by ${esc(cb.by || 'the team')}.`} Logging a call marks it done. The recruiter is reminded 10 minutes before.</div>
@@ -698,6 +699,8 @@
   on('hire', () => { const left = cur.onboarding.items.filter((i) => !i.done).length; if (!left || confirm(`${plural(left, 'step')} still open. Mark as hired anyway?`)) patch({ status: 'Hired' }, 'Marked as hired'); });
   on('logContact', (b) => addNote({ kind: b.dataset.kind, outcome: b.dataset.outcome }));
   on('imRetry', async (b) => { await api('/api/indeed-outbox/' + b.closest('[data-im]').dataset.im, { method: 'POST', body: { action: 'retry' } }); toast('It goes out again from Chrome'); await again(); });
+  on('imSent', async (b) => { await api('/api/indeed-outbox/' + b.closest('[data-im]').dataset.im, { method: 'POST', body: { action: 'sent' } }); toast('Marked as sent'); await again(); });
+  on('notSame', async (b) => { await api(`/api/drivers/${cur.driver.id}/not-same`, { method: 'POST', body: { otherId: +b.dataset.id || undefined } }); toast('Noted'); await again(); });
   on('imStop', async (b) => { await api('/api/indeed-outbox/' + b.closest('[data-im]').dataset.im, { method: 'POST', body: { action: 'cancel' } }); toast('Not sent'); await again(); });
   on('editContact', () => { const f = $('#contactForm'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); });
   on('cancelContact', () => { $('#contactForm').hidden = true; });

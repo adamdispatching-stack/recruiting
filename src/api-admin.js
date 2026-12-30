@@ -169,7 +169,7 @@ module.exports = (app) => {
     if (!drivers.length) return res.status(400).json({ error: 'No drivers in this file. Use "Download a backup" on the extension\'s database page.' });
     const label = String((req.body || {}).label || 'import').slice(0, 60);
     const c = await db.pool.connect(); let n = 0;
-    try { await c.query('BEGIN'); for (const d of drivers) { if (await db.mergeFromExtension(c, d, label)) n++; } await c.query('COMMIT'); }
+    try { await c.query('BEGIN'); await c.query(`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':drivers-in'))`); for (const d of drivers) { if (await db.mergeFromExtension(c, d, label)) n++; } await c.query('COMMIT'); }
     catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     await act(req.user, 'admin', null, `Imported a backup (${n} drivers)`);
     res.json({ ok: true, merged: n });
@@ -185,17 +185,39 @@ module.exports = (app) => {
   app.post('/api/ext/push', needKey, wrap(async (req, res) => {
     const items = Array.isArray((req.body || {}).drivers) ? req.body.drivers.slice(0, 500) : [];
     // One record that cannot be saved must never hold back the others: each one gets its own savepoint.
-    const c = await db.pool.connect(); let n = 0; const failed = [];
+    const c = await db.pool.connect(); let n = 0; const failed = [], saved = [], conflicts = [], later = [];
     try {
       await c.query('BEGIN');
+      await c.query(`SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':drivers-in'))`); // two Chrome profiles bringing the same new driver at the same moment: one lead, not two
       for (const d of items) {
         await c.query('SAVEPOINT one');
-        try { if (await db.mergeFromExtension(c, d, req.key.name, { assignTo: req.key.assign_to, pick: db.settings.share.on ? () => share.pick(c) : null })) n++; await c.query('RELEASE SAVEPOINT one'); }
-        catch (e) { await c.query('ROLLBACK TO SAVEPOINT one'); failed.push({ id: d && d.id, name: d && String(d.name || '').slice(0, 80), error: e.message.slice(0, 160) }); console.error('ext push: could not save', d && d.name, e.message); }
+        const mine = conflicts.length, told = later.length;
+        try {
+          const id = await db.mergeFromExtension(c, d, req.key.name, { assignTo: req.key.assign_to, conflicts, later, pick: db.settings.share.on ? () => share.pick(c) : null });
+          await c.query('RELEASE SAVEPOINT one');
+          if (id) { n++; saved.push({ id: d.id, v: d.v, crmId: id, url: `/#/driver/${id}` }); } else failed.push({ id: d && d.id, name: '', error: 'This record has no name' });
+        } catch (e) {
+          await c.query('ROLLBACK TO SAVEPOINT one'); conflicts.length = mine; later.length = told;
+          failed.push({ id: d && d.id, name: d && String(d.name || '').slice(0, 80), error: e.message.slice(0, 160) }); console.error('ext push: could not save one record', e.code || '', e.message.slice(0, 200)); // (no driver's name in the log)
+        }
       }
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
-    res.json({ ok: true, merged: n, failed });
+    (async () => { for (const go of later) await go().catch((e) => console.error('ext push: telegram', e.message)); })(); // Telegram only after the save, holding nothing
+    // saved: exactly which version (v) of which record is in the database now, and which lead it became. Only that counts as sent.
+    res.json({ ok: true, merged: n, failed, saved, conflicts });
+  }));
+  // Which lead is which: for the records a Chrome profile sent before leads had a number there. By proof only (chat, phone, email).
+  app.post('/api/ext/whois', needKey, wrap(async (req, res) => {
+    const items = (Array.isArray((req.body || {}).drivers) ? req.body.drivers : []).slice(0, 500); const own = lib.keyScope(req.key); const ids = {};
+    const list = (v) => (Array.isArray(v) ? v : []).slice(0, 20).map(String);
+    for (const x of items) {
+      const cids = list(x.cids), phones = list(x.phones).map(db.digits).filter(Boolean), emails = list(x.emails).map((e) => e.toLowerCase().trim()).filter((e) => e.includes('@'));
+      const r = (await q(`SELECT id, conv_ids && $1::text[] chat FROM drivers d WHERE (conv_ids && $1::text[] OR ((phones && $2::text[] OR emails && $3::text[]) AND name_key = $4))
+        AND ($5::int IS NULL OR d.owner_id = $5::int OR ${lib.unownedSql()}) ORDER BY 2 DESC, id LIMIT 3`, [cids, phones, emails, db.keyOf(x.name), own])).rows;
+      const hit = r.filter((y) => y.chat).length ? r.filter((y) => y.chat) : r; if (hit.length === 1 && x.id) ids[x.id] = hit[0].id; // two leads fit: a person decides
+    }
+    res.json({ ids });
   }));
   // What changed on the website since the last pull: team notes, status set by hand, follow-ups, tags.
   app.get('/api/ext/pull', needKey, wrap(async (req, res) => {
@@ -204,7 +226,7 @@ module.exports = (app) => {
     const sinceIso = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$/.test(raw) && !isNaN(since) ? raw : isNaN(since) ? new Date(0).toISOString() : since.toISOString();
     const asked = new Date(Date.now() - 5000).toISOString(); // a little before the question: nothing saved meanwhile is skipped
     // with "recruiters see only their own leads" on, a profile set up for one recruiter gets that recruiter's leads only
-    const own = db.settings.visibility === 'own' && req.key.assign_to ? req.key.assign_to : null;
+    const own = lib.keyScope(req.key);
     const r = await q(`SELECT d.*, to_char(ch.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') changed_at, (SELECT string_agg(coalesce(u.name, 'Chrome ' || substr(n.source, 5)) || ', ' || to_char(n.created_at, 'Mon DD') || ': ' ||
           ${lib.NOTE_TEXT}, E'\\n' ORDER BY n.created_at DESC)
         FROM notes n LEFT JOIN users u ON u.id = n.user_id WHERE n.driver_id = d.id AND coalesce(n.source, '') <> $2) team_notes
@@ -216,17 +238,20 @@ module.exports = (app) => {
     // Drivers who are in more than one Indeed account, by name: for sure (one lead that came in through several accounts,
     // same phone, email or chat) or maybe (the same name in several accounts). The whole short list goes out with every
     // pull, so each Chrome profile can mark them on Indeed.
-    const shared = {};
-    const maybe = await q(`SELECT name_key, array_agg(DISTINCT account) accounts FROM drivers WHERE account IS NOT NULL AND name_key <> '' GROUP BY name_key HAVING count(DISTINCT account) > 1 LIMIT 3000`).catch(() => ({ rows: [] }));
+    const shared = {}; const mayOwn = `($1::int IS NULL OR d.owner_id = $1::int OR ${lib.unownedSql()})`;
+    const maybe = await q(`SELECT name_key, array_agg(DISTINCT account) accounts FROM drivers d WHERE account IS NOT NULL AND name_key <> '' AND ${mayOwn} GROUP BY name_key HAVING count(DISTINCT account) > 1 LIMIT 3000`, [own]).catch(() => ({ rows: [] }));
     for (const x of maybe.rows) shared[x.name_key] = { accounts: x.accounts, sure: false };
-    const sure = await q(`SELECT name_key, accounts FROM drivers WHERE cardinality(accounts) > 1 AND name_key <> '' LIMIT 3000`).catch(() => ({ rows: [] }));
-    for (const x of sure.rows) shared[x.name_key] = { accounts: [...new Set([...x.accounts, ...((shared[x.name_key] || {}).accounts || [])])], sure: true };
+    // for sure only while one lead has this name: with two, nobody can tell on Indeed which of them the chat belongs to
+    const sure = await q(`SELECT name_key, accounts, (SELECT count(*)::int FROM drivers o WHERE o.name_key = d.name_key) n FROM drivers d WHERE cardinality(accounts) > 1 AND name_key <> '' AND ${mayOwn} LIMIT 3000`, [own]).catch(() => ({ rows: [] }));
+    for (const x of sure.rows) shared[x.name_key] = { accounts: [...new Set([...x.accounts, ...((shared[x.name_key] || {}).accounts || [])])], sure: x.n === 1 };
     // Who the recruiter of each driver is, by name: shown on Indeed next to "Verified". The whole short list with every pull,
     // so a change of recruiter reaches every Chrome profile.
-    const owners = {};
-    const ow = await q(`SELECT d.name_key, u.name FROM drivers d JOIN users u ON u.id = d.owner_id WHERE u.active AND d.name_key <> '' AND ($1::int IS NULL OR d.owner_id = $1::int) ORDER BY d.id DESC LIMIT 8000`, [own]).catch(() => ({ rows: [] }));
-    for (const x of ow.rows) if (!owners[x.name_key]) owners[x.name_key] = x.name; // the newest first
-    res.json({ now: next, shared, owners, drivers: r.rows.map((d) => ({ name: d.name, phones: d.phones, emails: d.emails, account: d.account, status: d.status, statusLocked: d.status_locked, followUp: d.follow_up || null, tags: d.tags, teamNotes: d.team_notes || '', url: `/#/driver/${d.id}`, telegram: tg[d.id] || null })) });
+    // By lead number (ownerIds) for the extension that knows it, by name only when one recruiter has every lead of that name.
+    const owners = {}, ownerIds = {}, two = new Set();
+    const ow = await q(`SELECT d.id, d.name_key, u.name FROM drivers d JOIN users u ON u.id = d.owner_id WHERE u.active AND d.name_key <> '' AND ($1::int IS NULL OR d.owner_id = $1::int) ORDER BY d.id DESC LIMIT 8000`, [own]).catch(() => ({ rows: [] }));
+    for (const x of ow.rows) { ownerIds[x.id] = x.name; if (owners[x.name_key] && owners[x.name_key] !== x.name) two.add(x.name_key); owners[x.name_key] = x.name; }
+    two.forEach((k) => delete owners[k]);
+    res.json({ now: next, shared, owners, ownerIds, drivers: r.rows.map((d) => ({ id: d.id, convIds: d.conv_ids, statusAt: d.status_at, name: d.name, phones: d.phones, emails: d.emails, account: d.account, status: d.status, statusLocked: d.status_locked, followUp: d.follow_up || null, tags: d.tags, teamNotes: d.team_notes || '', url: `/#/driver/${d.id}`, telegram: tg[d.id] || null })) });
   }));
   // ---------- backups, data, errors (admins) ----------
   app.get('/api/admin/backup', needUser, needAdmin, wrap(async (req, res) => {

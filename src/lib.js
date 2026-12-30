@@ -36,15 +36,26 @@ const needAdmin = (req, res, next) => (req.user.role === 'admin' ? next() : res.
 const needKey = wrap(async (req, res, next) => {
   const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   if (!t) return res.status(401).json({ error: 'Missing access key' });
-  const r = await q(`UPDATE api_keys SET last_used_at = now() WHERE key_hash = $1 RETURNING *`, [sha(t)]);
+  const r = await q(`UPDATE api_keys k SET last_used_at = now() WHERE key_hash = $1 RETURNING k.*, (SELECT active FROM users WHERE id = k.user_id) maker_active, (SELECT active FROM users WHERE id = k.assign_to) assign_active`, [sha(t)]);
   if (!r.rows[0]) return res.status(401).json({ error: 'This access key is not valid. Create a new one on the website under Settings.' });
-  req.key = r.rows[0]; next();
+  req.key = r.rows[0];
+  // The key of somebody whose access was removed (made by them, or set up for them) shows nothing any more. It may still
+  // bring in what the applicants wrote, so nobody who applied is lost; those leads go to no recruiter.
+  if (req.key.maker_active === false || req.key.assign_active === false) {
+    if (!/^\/api\/ext\/(push|ai-usage)$/.test((req.baseUrl || '') + req.path)) return res.status(403).json({ error: 'This access key belongs to someone who no longer has access. An admin makes a new one on the website: Settings, Chrome profiles.', keyOff: true });
+    if (req.key.assign_active === false) req.key.assign_to = null;
+  }
+  next();
 });
+// Whose leads this key may see: with "recruiters see only their own leads" on, a key set up for a recruiter sees that
+// recruiter's leads and the ones nobody has. null = all.
+const keyScope = (key) => (db.settings.visibility === 'own' && key.assign_to ? key.assign_to : null);
 
 // ---------- who may see which leads ----------
 // People whose access was removed. Their leads count as up for grabs: listed as "no recruiter", and anyone may take them.
 const gone = new Set();
 async function loadGone() { gone.clear(); for (const r of (await q(`SELECT id FROM users WHERE NOT active`)).rows) gone.add(r.id); }
+const isGone = (userId) => gone.has(+userId);
 const unowned = (d) => !d.owner_id || gone.has(d.owner_id);
 const unownedSql = (alias = 'd') => `(${alias}.owner_id IS NULL OR ${alias}.owner_id IN (SELECT id FROM users WHERE NOT active))`;
 const seesAll = (u) => u.role === 'admin' || u.role === 'dispatcher' || db.settings.visibility !== 'own';
@@ -55,6 +66,12 @@ function visSql(u, params, alias = 'd') {
   return `(${alias}.owner_id = $${params.length} OR ${unownedSql(alias)})`;
 }
 const canSee = (u, d) => seesAll(u) || unowned(d) || d.owner_id === u.id;
+// The same, for what is said in the driver's Telegram groups: a recruiter's part ends when he is hired
+async function loadGroupDriver(req, res, id = req.params.id) {
+  const d = await loadDriver(req, res, id); if (!d) return null;
+  if (!groupScopeOk(req.user, d.status)) { res.status(404).json({ error: 'Not found' }); return null; }
+  return d;
+}
 async function loadDriver(req, res, id = req.params.id) {
   const d = (await q(`SELECT * FROM drivers WHERE id = $1`, [+id || 0])).rows[0];
   if (!d || !canSee(req.user, d)) { res.status(404).json({ error: 'Driver not found' }); return null; }
@@ -98,4 +115,4 @@ const validTz = (v) => { try { new Intl.DateTimeFormat('en-US', { timeZone: v })
 // Phones and tablets: their time on the site is not counted (activity is the website on a computer only).
 const MOBILE_UA = /Mobi|Android|iPhone|iPod|iPad|Windows Phone|webOS|BlackBerry|Opera Mini|IEMobile|Silk|Kindle/i;
 const isMobile = (req) => MOBILE_UA.test(String(req.headers['user-agent'] || '')) || req.headers['sec-ch-ua-mobile'] === '?1' || !!(req.body && req.body.mobile === true);
-module.exports = { groupScopeSql, groupScopeOk, isMobile, wrap, cookieOf, sessionUser, needUser, needAdmin, needKey, seesAll, visSql, canSee, loadGone, unowned, unownedSql, loadDriver, act, history, record, range, today, isDate, niceDate, validTz, PERIODS, NOTE_TEXT };
+module.exports = { groupScopeSql, groupScopeOk, isMobile, wrap, cookieOf, sessionUser, needUser, needAdmin, needKey, keyScope, seesAll, visSql, canSee, loadGone, isGone, unowned, unownedSql, loadDriver, loadGroupDriver, act, history, record, range, today, isDate, niceDate, validTz, PERIODS, NOTE_TEXT };

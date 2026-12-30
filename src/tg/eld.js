@@ -38,7 +38,7 @@ async function eldPeople(chatId) {
 }
 const eldTags = async (chatId) => { const p = await eldPeople(chatId); return p.length ? p.map(tag).join(' ') : 'ELD team'; };
 const driverTag = async (c) => { const p = await driverPerson(c.driver_id); return p ? tag(p) : `<b>${esc(c.name)}</b>`; };
-const isStaff = (who) => who && (who.role === 'staff' || !!who.user_id);
+const isStaff = (who) => bot.isStaff(who);
 const can = (who, side, driverId) => isStaff(who) || (side === 'driver' ? who.role === 'driver' && who.driver_id === driverId : who.role === 'eld');
 
 // ---------- the case ----------

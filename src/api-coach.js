@@ -24,7 +24,7 @@ async function planOf(userId, day) {
 }
 async function suggestions(userId, day) {
   return (await q(`SELECT id, name, status, follow_up::text follow_up, callback_at, callback_state FROM drivers d WHERE d.owner_id = $1 AND (
-      (d.callback_state = 'due' AND (d.callback_at AT TIME ZONE $3)::date <= $2::date) OR (d.follow_up IS NOT NULL AND d.follow_up <= $2::date) OR d.status = ANY($4::text[]))
+      (NOT d.parked AND d.callback_state = 'due' AND (d.callback_at AT TIME ZONE $3)::date <= $2::date) OR (NOT d.parked AND d.follow_up IS NOT NULL AND d.follow_up <= $2::date) OR d.status = ANY($4::text[]))
     ORDER BY (d.callback_state = 'due') DESC, d.callback_at, d.follow_up NULLS LAST, d.updated_at DESC LIMIT 30`, [userId, day, db.settings.tz, db.ACTIVE])).rows
     .map((d) => ({ id: d.id, name: d.name, status: d.status, followUp: d.follow_up, callback: d.callback_state === 'due' ? d.callback_at : null }));
 }
@@ -41,6 +41,8 @@ module.exports = (app) => {
     const items = (Array.isArray(b.items) ? b.items : []).filter((i) => i && ids.has(+i.driverId)).slice(0, 40)
       .map((i) => ({ driverId: +i.driverId, time: /^\d{2}:\d{2}$/.test(i.time || '') ? i.time : null }));
     const day = await today();
+    const had = ((await q(`SELECT items FROM day_plans WHERE user_id = $1 AND day = $2::date`, [req.user.id, day])).rows[0] || {}).items || [];
+    for (const i of items) if (had.some((h) => h.driverId === i.driverId && h.time === i.time && h.reminded)) i.reminded = true; // told already today
     await q(`INSERT INTO day_plans (user_id, day, goal, items) VALUES ($1, $2::date, $3, $4) ON CONFLICT (user_id, day) DO UPDATE SET goal = $3, items = $4`, [req.user.id, day, goal.slice(0, 300), JSON.stringify(items)]);
     await act(req.user, 'plan', null, `Plan for today: ${goal.slice(0, 120)}${items.length ? ` (${items.length} call${items.length > 1 ? 's' : ''})` : ''}`);
     res.json({ plan: await planOf(req.user.id, day) });
@@ -110,16 +112,16 @@ async function tick() {
   const tz = db.settings.tz; const day = await today();
   const now = new Date().toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
   for (const p of (await q(`SELECT * FROM day_plans WHERE day = $1::date`, [day])).rows) {
-    let changed = false; const items = p.items || [];
-    for (const i of items) {
-      if (!i.time || i.reminded || i.time > now) continue;
-      i.reminded = true; changed = true;
+    const was = JSON.stringify(p.items || []), items = p.items || [], due = items.filter((i) => i.time && !i.reminded && i.time <= now); if (!due.length) continue;
+    due.forEach((i) => { i.reminded = true; });
+    // marked first, and only when the plan is still the one read above: an edit made meanwhile stands, the next minute looks again
+    if (!(await q(`UPDATE day_plans SET items = $3 WHERE user_id = $1 AND day = $2 AND items = $4::jsonb RETURNING user_id`, [p.user_id, p.day, JSON.stringify(items), was])).rows[0]) continue;
+    for (const i of due) {
       const done = (await q(`SELECT 1 FROM activity WHERE user_id = $1 AND driver_id = $2 AND type IN ('contact', 'note') AND (at AT TIME ZONE $4)::date = $3::date LIMIT 1`, [p.user_id, i.driverId, day, tz])).rows[0];
       if (done) continue;
       const d = (await q(`SELECT name FROM drivers WHERE id = $1`, [i.driverId])).rows[0]; if (!d) continue;
       await db.notify(db.pool, p.user_id, 'plan', `Your plan: call ${d.name} at ${i.time}`, `#/driver/${i.driverId}`, { driverId: i.driverId });
     }
-    if (changed) await q(`UPDATE day_plans SET items = $3 WHERE user_id = $1 AND day = $2`, [p.user_id, p.day, JSON.stringify(items)]);
   }
   for (const c of (await q(`UPDATE call_starts c SET nudged_at = now() FROM drivers d WHERE d.id = c.driver_id AND c.logged_at IS NULL AND c.nudged_at IS NULL AND c.at < now() - interval '20 minutes' AND c.at > now() - interval '1 day' RETURNING c.user_id, c.driver_id, d.name`)).rows) {
     await db.notify(db.pool, c.user_id, 'call_log', `You called ${c.name}: log how the call went`, `#/driver/${c.driver_id}`, { driverId: c.driver_id });

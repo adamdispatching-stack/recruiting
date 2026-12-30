@@ -431,7 +431,7 @@ window.App = (() => {
   // ---------- sign-in ----------
   function viewLogin() {
     drawing(); document.title = 'Sign in · FleetHire';
-    view.innerHTML = `<div class="login"><div class="o"><div class="plate"><h1>Recruiting</h1><div>Leads, follow-ups and onboarding</div></div></div>
+    view.innerHTML = `<div class="login"><div class="loginbrand"><i aria-hidden="true"></i><h1>FleetHire</h1><p>Leads, follow-ups and onboarding</p></div>
       <form id="lf"><label class="fld">Email<input type="email" name="email" autocomplete="username" required></label>
       <label class="fld">Password<input type="password" name="password" autocomplete="current-password" required></label>
       <p class="err" id="lerr" role="alert"></p><button class="btn primary" style="width:100%">Sign in</button>
