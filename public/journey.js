@@ -164,7 +164,7 @@ disp: [
  { end: true, n: 'Behind the scenes', feel: 'What the AI does for the team, not for one driver.',
    driver: [], team: ['Admins read the reviews and approve knowledge'],
    ai: [['on', 'Build a profile of each driver for dispatchers: routines, loads he likes or refuses.'],
-        ['on', 'Review each dispatcher every few days, with links to the real messages. Red flags go to admins only.'],
+        ['on', 'Review each dispatcher every week, with links to the real messages. Red flags go to admins only.'],
         ['on', 'Collect what the team teaches into the Knowledge base, for a person to approve.']],
    done: '' }
 ]};

@@ -19,6 +19,8 @@ const unforced = (body) => {
   const system = Array.isArray(body.system) ? [...body.system, { type: 'text', text: add }] : `${body.system ? body.system + '\n\n' : ''}${add}`;
   return { ...body, tool_choice: { type: 'auto' }, system };
 };
+// how much the model thinks (output_config.effort): left out for a model that does not take it
+const noEffort = new Set(['claude-haiku-4-5']);
 let pausedUntil = 0, pauseWhy = null, toldAt = 0;
 let lastOk = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,7 +69,7 @@ async function call({ source = 'bot', feature = 'other', model, body, timeout = 
   const forced = body.tool_choice && ['tool', 'any'].includes(body.tool_choice.type);
   let extra = null; // a second ask when the model answered in words
   let sentForced = false; // was this try sent as a forced tool call (other calls running at the same time may have learned the model's rule meanwhile)
-  const send = (use) => { sentForced = forced && !noForce.has(use); let b = sentForced ? body : forced ? unforced(body) : body; if (extra) b = { ...b, messages: [...b.messages, ...extra] }; return { ...b, model: use }; };
+  const send = (use) => { sentForced = forced && !noForce.has(use); let b = sentForced ? body : forced ? unforced(body) : body; if (extra) b = { ...b, messages: [...b.messages, ...extra] }; if (noEffort.has(use) && b.output_config) { b = { ...b }; delete b.output_config; } return { ...b, model: use }; };
   const waits = [2000, 6000, 15000];
   for (;;) {
     const use = models[mi]; tries++;
@@ -94,6 +96,7 @@ async function call({ source = 'bot', feature = 'other', model, body, timeout = 
     finally { clearTimeout(t); }
     const err = j.error || {};
     if (status === 400 && sentForced && /tool_choice/i.test(err.message || '') && /not supported/i.test(err.message || '')) { noForce.add(use); tries--; continue; }
+    if (status === 400 && body.output_config && !noEffort.has(use) && /effort|output_config/i.test(err.message || '')) { noEffort.add(use); tries--; continue; }
     const x = explain(status, err.type, err.message);
     last = { status, type: err.type, message: err.message || `HTTP ${status}`, ...x, model: use };
     if (x.kind === 'model' && mi < models.length - 1) { mi++; continue; }

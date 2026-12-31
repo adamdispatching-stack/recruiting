@@ -1,12 +1,12 @@
 // The driver's profile for dispatchers: rebuilt by the AI from the notes the bot keeps (and the team's own
-// pinned lines, which always win), once a day or when enough new notes come in. Never shown in the driver's groups.
+// pinned lines, which always win), when enough new notes came in (every 2 days at most), or once a week for a few. Never shown in the driver's groups.
 const db = require('../db');
 const bot = require('./bot');
 const ai = require('./ai');
 const { q } = db;
 const { esc } = bot;
 
-const EVERY_NOTES = 8;
+const EVERY_NOTES = 8, NEW_DRIVER = 20; // a driver with fewer notes than this is still being learned: once a day
 async function build(driverId) {
   if (!ai.on()) return null;
   const d = (await q(`SELECT d.*, co.name company, t.unit, t.details FROM drivers d LEFT JOIN companies co ON co.id = d.company_id LEFT JOIN trucks t ON t.driver_id = d.id WHERE d.id = $1`, [driverId])).rows[0]; if (!d) return null;
@@ -33,11 +33,16 @@ async function profileText(driverId, html = true) {
     + (p.home_time ? `\n${b('Home time:')} ${e(p.home_time)}` : '') + (p.communication ? `\n${b('Talking to him:')} ${e(p.communication)}` : '')
     + list('Tips for dispatchers', p.tips_for_dispatchers) + list('Watch out for', p.watch_outs) + (r.pins ? `\n${b('From the team')}\n${e(r.pins)}` : '');
 }
+const failed = new Map(); // driver -> when it failed: tried again after 6 hours, not every 10 minutes
 async function tick() {
   if (!bot.state.me || !ai.on()) return;
   const due = (await q(`SELECT n.driver_id FROM driver_notes n LEFT JOIN driver_profiles p ON p.driver_id = n.driver_id GROUP BY n.driver_id, p.notes_used, p.built_at
-    HAVING count(*) - coalesce(p.notes_used, 0) >= $1 OR (count(*) > coalesce(p.notes_used, 0) AND (p.built_at IS NULL OR p.built_at < now() - interval '1 day'))`, [EVERY_NOTES])).rows;
-  for (const d of due) await build(d.driver_id).catch((e) => console.error('tg profile', e.message));
+    HAVING count(*) > coalesce(p.notes_used, 0) AND (p.built_at IS NULL
+      OR (p.notes_used < $2 AND p.built_at < now() - interval '1 day')
+      OR (count(*) - p.notes_used >= $1 AND p.built_at < now() - interval '2 days')
+      OR p.built_at < now() - interval '7 days')`, [EVERY_NOTES, NEW_DRIVER])).rows;
+  for (const d of due) { if (Date.now() - (failed.get(d.driver_id) || 0) < 6 * 3600e3) continue;
+    await build(d.driver_id).then(() => failed.delete(d.driver_id), (e) => { if (e.kind !== 'paused' && e.kind !== 'account') failed.set(d.driver_id, Date.now()); console.error('tg profile', e.message); }); }
 }
 function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('profile tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
 bot.handlers.profileText = (id) => profileText(id, true);

@@ -1,6 +1,6 @@
 // How each of our dispatchers works: the AI reads their messages in the drivers' groups (with the driver's message they
 // answered) and writes a short profile: tone, clarity, how they run updates, typical messages, strengths, what to improve.
-// Rebuilt once a day for dispatchers with enough new messages. Admins see it (Telegram → Knowledge → Dispatch autopilot).
+// Rebuilt once a week for dispatchers with enough new messages. Admins see it (Telegram → Knowledge → Dispatch autopilot).
 const db = require('../db');
 const bot = require('./bot');
 const ai = require('./ai');
@@ -69,13 +69,15 @@ async function build(tgId, { force = false } = {}) {
     await db.notify(db.pool, a.id, 'tg', `Dispatcher ${p.name}: ${flags.slice(0, 2).join('; ').slice(0, 300)}`, '#/dispatcher/' + tgId);
   return prof;
 }
+const failed = new Map(); // person -> when the review failed: tried again after 6 hours, not every 10 minutes
 async function tick() {
   await require('./accounts').tick().catch((e) => console.error('tg accounts', e.message));
   if (!bot.state.me || !ai.on()) return;
   await q(`UPDATE tg_promises SET state = 'unknown', closed_at = now() WHERE state = 'open' AND at < now() - interval '10 days'`); // nobody could tell
   const due = (await q(`SELECT p.tg_id FROM tg_people p WHERE (p.role = 'dispatch' OR EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.active AND du.role = 'dispatcher')) AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > now() - interval '30 days') >= $1
-    AND (p.profile_at IS NULL OR (p.profile_at < now() - interval '3 days' AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > p.profile_at) >= 10))`, [MIN_MSGS])).rows;
-  for (const d of due) await build(d.tg_id).catch((e) => console.error('tg dispatcher', e.message));
+    AND (p.profile_at IS NULL OR (p.profile_at < now() - interval '7 days' AND (SELECT count(*) FROM tg_messages m WHERE m.from_id = p.tg_id AND m.at > p.profile_at) >= 10))`, [MIN_MSGS])).rows;
+  for (const d of due) { if (Date.now() - (failed.get(d.tg_id) || 0) < 6 * 3600e3) continue;
+    await build(d.tg_id).then(() => failed.delete(d.tg_id), (e) => { if (e.kind !== 'paused' && e.kind !== 'account') failed.set(d.tg_id, Date.now()); console.error('tg dispatcher', e.message); }); }
 }
 function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('dispatcher tick', e.message)), +process.env.TG_PROFILE_MS || 10 * 60000); }
 module.exports = { start, tick, build, stats, statsText, refsOf };

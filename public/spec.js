@@ -221,7 +221,7 @@
           P('Screening replies on Indeed', 'setup', 'In the extension, with its own key.', 'Extension'),
           P('Group digests', 'built', 'Read by Haiku with cached instructions: onboarding groups within minutes, working, ELD and accounting groups every 25 minutes (urgent words at once), ok / thanks / 👍 skipped: notes, truck issues, alerts, load updates, promises, practices, who is who.', 'Bot'),
           P('Daily summaries', 'built', 'A few lines per group every evening.', 'Telegram → group page'),
-          P('Profiles and reviews', 'built', 'Driver profile for dispatchers and the detailed dispatcher review, with Sonnet every few days.', 'Bot'),
+          P('Profiles and reviews', 'built', 'Driver profile for dispatchers and the detailed dispatcher review, with Sonnet: reviews every week, profiles when there is something new.', 'Bot'),
           P('Documents', 'built', 'Reads CDL / medical card expiry and state, Amazon screenshots, background reports (results only).', 'Onboarding groups'),
           P('Cost and usage on the website', 'built', 'What Claude costs today, 7 days, this month and where the month is heading; by purpose, model and part (website, bot, extension); a monthly budget with alerts at 80% and 100%; prices editable.', 'Account → AI usage', '#/ai')
         ] }

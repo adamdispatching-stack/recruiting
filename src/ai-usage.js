@@ -4,12 +4,14 @@
 const db = require('./db');
 const { q } = db;
 
-// USD per million tokens: input, output, cache read, cache write (Anthropic's list prices, November 2026)
+// USD per million tokens: input, output, cache read, cache write (Anthropic's list prices, December 2026)
 const PRICES = {
   'claude-haiku-5-5': { in: 0.10, out: 0.50, cr: 0.01, cw: 0.125, longIn: 0.50, longOut: 2.50 },
+  'claude-sonnet-5-6': { in: 2, out: 10, cr: 0.10, cw: 2.50 },
+  'claude-opus-5-6': { in: 4, out: 20, cr: 0.20, cw: 5 },
   'claude-sonnet-5-5': { in: 2, out: 10, cr: 0.10, cw: 2.50 },
   'claude-opus-5-5': { in: 4, out: 20, cr: 0.20, cw: 5 },
-  'claude-sonnet-5': { in: 3, out: 15, cr: 0.30, cw: 3.75 },
+  'claude-sonnet-5': { in: 2, out: 10, cr: 0.20, cw: 2.50 },
   'claude-haiku-4-5': { in: 1, out: 5, cr: 0.10, cw: 1.25 },
   // OpenAI speech to text (the dispatchers' recordings): counted in seconds of audio, kept in input_tokens.
   // 100 per million seconds = $0.006 a minute. Check OpenAI's price list and change it on the AI usage page.

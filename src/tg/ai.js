@@ -8,11 +8,13 @@ const DIGEST_MODEL = () => process.env.TG_DIGEST_MODEL || MODEL();
 const DAY_MODEL = () => process.env.TG_DAY_MODEL || MODEL();
 
 // cache: the form and the fixed instructions are kept by Anthropic for a few minutes, so the next calls pay about a tenth for them
-async function ask({ model, system, content, tool, maxTokens = 800, cache = false }) {
+// effort: how much the bigger model thinks before it answers. It is paid like the answer and counts toward maxTokens, so the
+// limit leaves room for both: a limit that is too small cuts the answer, and the whole text is then paid for a second time.
+async function ask({ model, system, content, tool, maxTokens = 800, cache = false, effort = null }) {
   const sys = cache ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : system;
   const tools = [cache ? { ...tool, cache_control: { type: 'ephemeral' } } : tool];
-  const j = await require('../claude').call({ source: 'bot', feature: tool.name, model,
-    body: { max_tokens: maxTokens, system: sys, tools, tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content }] } });
+  const j = await require('../claude').call({ source: 'bot', feature: tool.name, model, ...(effort ? { timeout: 240000 } : {}), // a long answer given up halfway is paid for, then asked again
+    body: { max_tokens: maxTokens, ...(effort ? { output_config: { effort } } : {}), system: sys, tools, tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content }] } });
   const use = (j.content || []).find((c) => c.type === 'tool_use'); if (!use) throw Object.assign(new Error('The AI gave no answer'), { kind: 'bad' });
   return use.input;
 }
@@ -57,7 +59,7 @@ Main focus: every expense around the truck and trailer (repairs, parts, tires, t
 Also every other money case: advances, deductions, escrow, fines and tickets, damage and claims, pay or settlement questions, reimbursements, money someone owes.
 Leave the loads out: no bookings, rates, pickups, deliveries, routes or load numbers. A load only counts when it is a money case of its own (the driver paid a lumper or another fee, or disputes the pay for it).
 Give an amount only when a figure was written or read from a receipt; never guess or add up on your own. One item per case. Never include passwords, card, account or license numbers.`;
-  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: lines.join('\n').slice(-150000) }], tool: WEEK_TOOL, maxTokens: 2500 });
+  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: lines.join('\n').slice(-150000) }], tool: WEEK_TOOL, maxTokens: 6000, effort: 'medium' });
 }
 // Onboarding: a screenshot or report the driver sent
 const ONB_TOOL = { name: 'onboarding_doc', description: 'What this picture or PDF from a new driver shows.', input_schema: { type: 'object', properties: {
@@ -213,7 +215,7 @@ async function profile({ driver, previous, pins, notes, summaries }) {
 Base it only on the evidence below. The team's own notes (PINNED) are true and come first. Newer notes win over older ones. Say "unknown" where there is no evidence.
 Be fair and respectful: describe behaviour, not character. Nothing about health, family, religion, politics or private life.`;
   const text = `DRIVER: ${driver}\n\nPINNED (from the team):\n${pins || '(none)'}\n\nPREVIOUS PROFILE:\n${previous ? JSON.stringify(previous) : '(none)'}\n\nNOTES FROM THE GROUPS (oldest first):\n${notes.join('\n') || '(none)'}\n\nRECENT DAILY SUMMARIES:\n${summaries.join('\n') || '(none)'}`;
-  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: text.slice(-80000) }], tool: PROFILE_TOOL, maxTokens: 1500 });
+  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: text.slice(-80000) }], tool: PROFILE_TOOL, maxTokens: 5000, effort: 'medium' });
 }
 // How one of our dispatchers works, from his messages in the drivers' groups (for the managers, and for the future updater)
 // how one dispatcher works: a review the managers use to coach him (the old short fields stay for the cards and his own coaching)
@@ -259,7 +261,7 @@ ${[DISP_RULES, String(rules || '').trim().slice(0, 4000)].filter(Boolean).join('
 RESPONSE TIME. Several dispatchers share each driver's group and work in shifts. A message marked "first reply, N min after the driver" is his answer to the driver: only those minutes are his response time. A message marked "not a reply" came after a teammate (or he himself) had already answered the driver: it is a new message of his own (an update, a check-in, a question). Never call such a message late or slow, never say the driver waited for it, and never count the time since the driver's message against him. Judge it only for what it says.
 Every piece of advice (improve, say_instead, better_way, feedback, tip, goal) must be something this dispatcher can really do under these facts. Do not invent options, tools or permissions he may not have. When the facts leave no good way out of a situation, the advice is about what he could have done earlier (for example checking the driver's rest and hours before booking the load) and about how he speaks to the driver, not about changing the load.`;
   const prev = previous ? `\nTHE LAST REVIEW (${previous.at}): ${previous.summary || ''}\nScores then: ${(previous.scores || []).map((s) => `${s.area} ${s.score}`).join(', ')}\nGoal given then: ${(previous.feedback || {}).goal || 'none'}\nSay in trend whether he got better, and whether he reached that goal.\n` : '\nThis is his first review: trend.direction = first.\n';
-  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: `Dispatcher: ${name}\n${stats}${prev}\nMESSAGES (oldest first; each of his messages starts with its number [#n], with the driver's message before it when it was a reply. Give that number as ref for every situation, example and red flag):\n${lines.join('\n').slice(-90000)}` }], tool: DISP_TOOL, maxTokens: 4000 });
+  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text: `Dispatcher: ${name}\n${stats}${prev}\nMESSAGES (oldest first; each of his messages starts with its number [#n], with the driver's message before it when it was a reply. Give that number as ref for every situation, example and red flag):\n${lines.join('\n').slice(-90000)}` }], tool: DISP_TOOL, maxTokens: 9000, effort: 'medium', cache: true });
 }
 // every job the bot does, with its model (for the Test button: one real call each)
 // The knowledge base tidy (a few times a day, new entries only): clear wording, topic, duplicates, answers that disagree
@@ -301,6 +303,6 @@ const REVIEW_TOOL = { name: 'weekly_review', description: 'Fixes the assistant p
     answer: { type: 'string', description: 'knowledge only: the answer to give, as the team gave it. Never anything about pay amounts, contracts or legal matters unless the team wrote exactly that.' } }, required: ['kind', 'title', 'detail'] } } }, required: ['proposals'] } };
 async function weeklyReview(text) {
   const system = 'You are the onboarding assistant of a US trucking company, reviewing your own last week to get better. Below: your drafts that did not match what the team wrote, steps you wrongly thought were done, follow-ups nobody answered, your score by topic and which wordings drivers answered. Propose only fixes the evidence supports, the most useful first, at most 8. No personal details, no driver names. If the week gives nothing worth changing, return an empty list.';
-  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text }], tool: REVIEW_TOOL, maxTokens: 2500 });
+  return ask({ model: SUMMARY_MODEL(), system, content: [{ type: 'text', text }], tool: REVIEW_TOOL, maxTokens: 6000, effort: 'medium' });
 }
 module.exports = { weekMoney, WEEK_KINDS, DISP_RULES, weeklyReview, gradeDraft, AREAS, jobs, on, docKind, summarize, onbDoc, driverReply, digest, profile, dispatcherProfile, kbTidy };
