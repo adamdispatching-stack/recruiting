@@ -30,21 +30,46 @@ function sameName(driver, person) {
   const d = words(driver), p = new Set(words(person));
   return !!d.length && (p.has(d[0]) || p.has(d[d.length - 1]));
 }
+// The driver's own words from the Indeed chat: only short ones, and never with a phone number, an email, a link or money in it
+// (a wrong answer sometimes lands in a field, for example a phone number under "CDL and record"). A plain "no" says nothing here.
+function plain(v) {
+  const s = (typeof v === 'string' ? v : '').replace(/\s+/g, ' ').trim().replace(/[.,;\s]+$/, '');
+  if (!s || s.length > 90 || /@|\$|https?:|www\.|t\.me/i.test(s) || s.replace(/\D/g, '').length >= 7 || /^(no|none|nope|nah|n\/a|unknown|unclear|not sure|yes|ok)\b/i.test(s)) return '';
+  return s;
+}
+// The last two jobs from the Indeed profile text: "Relevant Work Experience · Title · Company, 2024 - 2026 · Title · Company, 2023 - 2024 · Education · …"
+function jobs(text) {
+  const seg = String(text || '').split(/\s*·\s*/).map((x) => x.trim()).filter(Boolean);
+  const from = seg.findIndex((x) => /work experience$/i.test(x)); if (from < 0) return [];
+  const out = []; let title = '';
+  for (const x of seg.slice(from + 1)) {
+    if (/^(education|licenses?|certifications?|skills|languages|assessments|awards|military|links|groups|additional|preview)\b/i.test(x) && !/\d{4}/.test(x)) break;
+    const m = x.match(/^(.+?),?\s+((?:[a-z]{3,9}\.? )?\d{4}(?:\s*(?:-|–|to)\s*(?:(?:[a-z]{3,9}\.? )?\d{4}|present|current|now))?)$/i);
+    if (m && title) { const line = `${title}, ${m[1].replace(/,$/, '')} (${m[2]})`; if (line.length <= 110 && !/@|\d{7}/.test(line)) out.push(line); title = ''; }
+    else title = m ? '' : x;
+  }
+  return out.slice(0, 2);
+}
 // A few facts, only the ones we have
 function profileLines(d, today) {
   const n = (x, w) => `${+x} ${w}${+x === 1 ? '' : 's'}`;
   const kind = d.mode === 'Owner-operators' ? 'Owner-operator' : d.mode ? 'Company driver' : '';
   const exp = +d.exp_years > 0 ? `${n(d.exp_years, 'year')} with a CDL-A` : '';
+  const a = d.answers && typeof d.answers === 'object' ? d.answers : {}; const say = (label, v) => (plain(v) ? `${label}: ${plain(v)}` : '');
+  const classA = !exp && /^(class )?a\b|class a\b|cdl[- ]?a\b/i.test(plain(a.cdl)); // with the years it is said already
+  const license = [classA ? 'Class A CDL' : '', d.license_state ? `${classA ? '' : 'CDL '}from ${d.license_state}` : ''].filter(Boolean).join(' ');
   const own = d.mode === 'Owner-operators' ? [d.truck_year, d.truck_model].filter(Boolean).join(' ') : '';
   const day = (x) => new Date(x + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return [[kind, exp].filter(Boolean).join(', '), d.location ? `From ${d.location}` : '', d.unit ? `Truck ${d.unit}${d.details ? ` (${d.details})` : ''}` : own ? `Own truck: ${own}` : '',
-    d.arrive && !d.arrived_on && d.arrive >= today ? `Starts ${day(d.arrive)}` : '',
-    +d.weeks_out > 0 ? `${n(d.weeks_out, 'week')} on the road${+d.days_home > 0 ? `, then ${n(d.days_home, 'day')} home` : ''}` : '',
+  return [[kind, exp].filter(Boolean).join(', '), d.location ? `From ${d.location}` : '', license, say('Endorsements', a.endorsements),
+    ...jobs(d.profile_summary).map((x, i) => `${i ? 'Before that' : 'Last job'}: ${x}`), say('Has hauled', a.freight),
+    d.relay_before === true ? 'Has run Amazon Relay before' : d.relay_before === false ? 'New to Amazon Relay' : '', d.source === 'Indeed' ? say('Job', d.job) : '', say('Looking for', a.lookingFor), d.unit ? `Truck ${d.unit}${d.details ? ` (${d.details})` : ''}` : own ? `Own truck: ${own}` : '',
+    d.arrive && !d.arrived_on && d.arrive >= today ? `Starts ${day(d.arrive)}` : !d.arrive && !d.arrived_on ? say('Can start', a.availability) : '',
+    +d.weeks_out > 0 ? `${n(d.weeks_out, 'week')} on the road${+d.days_home > 0 ? `, then ${n(d.days_home, 'day')} home` : ''}` : say('Home time', a.homeTimeWanted),
     d.company ? `Company: ${d.company}` : '', d.owner_name ? `Recruiter: ${d.owner_name}` : ''].filter(Boolean);
 }
 async function text(driverId, person) {
   const B = bot();
-  const d = (await q(`SELECT d.name, d.mode, d.status, d.location, d.exp_years, d.truck_year, d.truck_model, d.weeks_out, d.days_home, u.name owner_name, co.name company, t.unit, t.details,
+  const d = (await q(`SELECT d.name, d.mode, d.status, d.location, d.exp_years, d.truck_year, d.truck_model, d.weeks_out, d.days_home, d.answers, d.profile_summary, d.relay_before, d.license_state, d.job, d.source, u.name owner_name, co.name company, t.unit, t.details,
       to_char(o.expected_arrival, 'YYYY-MM-DD') arrive, o.arrived_on, c.mode bot_mode, (now() AT TIME ZONE $2)::date::text today
     FROM drivers d LEFT JOIN users u ON u.id = d.owner_id AND u.active LEFT JOIN companies co ON co.id = d.company_id LEFT JOIN trucks t ON t.driver_id = d.id
     LEFT JOIN onboarding o ON o.driver_id = d.id LEFT JOIN onb_cases c ON c.driver_id = d.id WHERE d.id = $1 LIMIT 1`, [driverId, db.settings.tz])).rows[0];
@@ -137,4 +162,4 @@ async function tick() {
     await settle(j.chat_id, j.tg_id).catch((e) => console.error('tg greet', e.message));
 }
 function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('tg greet', e.message)), +process.env.TG_GREET_MS || 60000); }
-module.exports = { start, tick, joined, linked, bankText, BANK, text, sameName, profileLines };
+module.exports = { start, tick, joined, linked, bankText, BANK, text, sameName, profileLines, jobs, plain };

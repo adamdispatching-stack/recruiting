@@ -261,7 +261,9 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     // ---------- the welcome when the driver joins ----------
     const join = (chat, ...who) => push({ message: { message_id: mid++, from: who[0], chat, date: Math.floor(Date.now() / 1000), new_chat_members: who } });
     const U = (id, first_name, last_name, username) => ({ id, is_bot: false, first_name, last_name, username });
-    await pg.query("UPDATE drivers SET mode = 'Company drivers', exp_years = 6, location = 'Philadelphia, PA', weeks_out = 3, days_home = 1, red_flags = 'SECRETFLAG', ai_summary = 'SECRETNOTE', emails = '{gus@x.test}' WHERE id = $1", [gus]);
+    await pg.query(`UPDATE drivers SET mode = 'Company drivers', exp_years = 6, location = 'Philadelphia, PA', weeks_out = 3, days_home = 1, red_flags = 'SECRETFLAG', ai_summary = 'SECRETNOTE', emails = '{gus@x.test}', relay_before = false, license_state = 'PA', source = 'Indeed', job = 'OTR Amazon drop and hook',
+      profile_summary = 'Relevant Work Experience · Delivery Driver · Breakthru Beverage Group, 2024 - 2026 · Truck Driver · Amazon DSP, 2023 - 2024 · Education · Location Degree, NY High School · Licenses and certifications · CDL A · Preview',
+      answers = '{"cdl":"A","qualify":"302-388-7970","qualifyNote":"SECRETSCREEN","lookingFor":"company driver job, Amazon drop and hook","notes":"SECRETPHONE trouble","payExpectation":"$1,800 SECRETPAY","endorsements":"302-388-7970","freight":"Dry van"}' WHERE id = $1`, [gus]);
     await web('/api/drivers/' + gus, { method: 'PATCH', body: { status: 'Onboarding' } });
     await pg.query("UPDATE onboarding SET expected_arrival = current_date + 5 WHERE driver_id = $1", [gus]);
     k = tg.sent.length; join(G1b, RITA, U(820, 'Night', 'Dispatch')); await sleep(1500);
@@ -269,6 +271,9 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     join(G1b, U(821, 'Gus', 'G', 'gus_g'));
     const hi = await until(() => inChat(k, G1b)[0]);
     ok(hi && /Welcome, @gus_g!/.test(hi.text) && /Company driver, 6 years with a CDL-A/.test(hi.text) && /From Philadelphia, PA/.test(hi.text) && /Starts \w+, \w+ \d+/.test(hi.text) && /3 weeks on the road, then 1 day home/.test(hi.text) && /Recruiter: Rita Recruiter/.test(hi.text), 'the driver joins a Watch group: welcomed, with a short profile');
+    ok(hi && /• CDL from PA\n• Last job: Delivery Driver, Breakthru Beverage Group \(2024 - 2026\)\n• Before that: Truck Driver, Amazon DSP \(2023 - 2024\)\n• Has hauled: Dry van\n• New to Amazon Relay\n• Job: OTR Amazon drop and hook\n• Looking for: company driver job, Amazon drop and hook\n/.test(hi.text) && !/Education|7970|Endorsements/.test(hi.text), 'with his last jobs, license, freight and what he looks for; a phone number in a wrong field is left out');
+    { const g = require('../src/tg/greet'); const L = (d) => g.profileLines({ answers: {}, ...d }, '2026-01-01').join('|');
+      ok(L({ mode: 'Company drivers', answers: { cdl: 'A' } }) === 'Company driver|Class A CDL' && L({ mode: 'Company drivers', answers: { cdl: 'No', lookingFor: 'no', homeTimeWanted: 'every 2 weeks', availability: 'next Monday' } }) === 'Company driver|Can start: next Monday|Home time: every 2 weeks' && L({ answers: null }) === '' && !g.jobs('Skills · Welding').length && g.jobs('Work Experience · Driver · ACME, LLC, March 2022 - Present')[0] === 'Driver, ACME, LLC (March 2022 - Present)', 'only what is known is listed'); }
     ok(hi && !/SECRET|gus@x|555/.test(hi.text) && !/I answer/.test(hi.text), 'no notes, flags, email or phone in it, and no promise to answer in Watch');
     ok((await pg.query('SELECT role, driver_id FROM tg_people WHERE tg_id = 821')).rows[0].driver_id === gus, 'the driver\'s Telegram account is known from then on');
     join(G1b, U(821, 'Gus', 'G', 'gus_g')); await sleep(1500);
