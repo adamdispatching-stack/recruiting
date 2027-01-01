@@ -26,7 +26,20 @@ const BUTTONS = {};
 const say = (chatId, html, buttons) => bot().send(chatId, html, buttons ? { buttons } : {});
 const ask = (chatId, step, before = '') => say(chatId, (before ? before + '\n\n' : '') + ASK[step], BUTTONS[step]);
 const row = async (tgId) => (await q(`SELECT * FROM hire_tg WHERE tg_id = $1`, [tgId])).rows[0];
-const keep = (appId, dir, text, by = null) => q(`INSERT INTO hire_msgs (app_id, dir, text, by_name, read_at) VALUES ($1, $2, $3, $4, CASE WHEN $2 = 'in' THEN NULL ELSE now() END)`, [appId, dir, String(text).slice(0, 4000), by]);
+const keep = (appId, dir, text, by = null, media = null) => q(`INSERT INTO hire_msgs (app_id, dir, text, by_name, read_at, media) VALUES ($1, $2, $3, $4, CASE WHEN $2 = 'in' THEN NULL ELSE now() END, $5::jsonb)`, [appId, dir, String(text).slice(0, 4000), by, media ? JSON.stringify(media) : null]);
+// the picture, recording or file in a message: what the website needs to fetch it from Telegram and show it
+function mediaOf(m) {
+  const of = (kind, f, mime, extra = {}) => ({ kind, id: f.file_id, mime: String(f.mime_type || mime).split(';')[0].toLowerCase(), ...(f.file_name ? { name: String(f.file_name).slice(0, 120) } : {}), ...(f.width || f.length ? { w: f.width || f.length, h: f.height || f.length } : {}), ...(f.duration ? { seconds: f.duration } : {}), ...(f.file_size ? { size: f.file_size } : {}), ...extra });
+  if (m.photo && m.photo.length) return of('photo', m.photo[m.photo.length - 1], 'image/jpeg');
+  if (m.voice) return of('voice', m.voice, 'audio/ogg'); if (m.audio) return of('voice', m.audio, 'audio/mpeg');
+  if (m.video) return of('video', m.video, 'video/mp4'); if (m.video_note) return of('video', m.video_note, 'video/mp4');
+  if (m.document) return of(/^image\/(jpeg|png|webp|gif)$/.test(m.document.mime_type || '') ? 'photo' : 'file', m.document, 'application/octet-stream');
+  if (m.sticker) return m.sticker.is_animated || m.sticker.is_video ? null : of('sticker', m.sticker, 'image/webp');
+  return null;
+}
+const LABEL = { photo: '📷 Photo', voice: '🎤 Voice message', video: '🎬 Video', file: '📎 File', sticker: 'Sticker' };
+// one line for a list or a notice: the words, or what was sent
+const lineOf = (text, media) => String(text || '').trim() || (media ? (media.kind === 'file' && media.name ? '📎 ' + media.name : LABEL[media.kind]) : '') || '(an empty message)';
 const plain = (html) => String(html).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 const move = (tgId, step, data) => q(`UPDATE hire_tg SET step = $2, data = $3::jsonb, updated_at = now() WHERE tg_id = $1`, [tgId, step, JSON.stringify(data)]);
 
@@ -139,11 +152,10 @@ async function privateMessage(m, me) {
       await keep(app.id, 'in', text.trim()); await say(m.chat.id, 'That is your reference number, not the code. The code has 10 letters and numbers, like ABCDE-FGHJK, and is in the message with your link above. If you cannot find it, send /start job.');
       await keep(app.id, 'bot', 'Told them this is the reference number, not the code, and how to get a new link.'); return true;
     }
-    const what = text || m.caption || '';
-    const kind = m.voice ? 'a voice message' : m.photo ? 'a photo' : m.document ? 'a file' : m.video || m.video_note ? 'a video' : m.sticker ? 'a sticker' : '';
-    await keep(app.id, 'in', [what, kind ? `(sent ${kind}, which the website does not show)` : ''].filter(Boolean).join(' ') || '(an empty message)');
+    const media = mediaOf(m); const what = text || m.caption || (media ? '' : (m.sticker && m.sticker.emoji) || '(sent something the website cannot show)');
+    await keep(app.id, 'in', what, null, media);
     const admins = (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows;
-    for (const u of admins) await db.notify(db.pool, u.id, 'hire', `${(app.contact || {}).name || 'An applicant'} wrote: ${String(what || kind).slice(0, 80)}`, `#/hiring?tab=chat&app=${app.id}`, { merge: true }).catch(() => {});
+    for (const u of admins) await db.notify(db.pool, u.id, 'hire', `${(app.contact || {}).name || 'An applicant'} wrote: ${lineOf(what, media).slice(0, 80)}`, `#/hiring?tab=chat&app=${app.id}`, { merge: true }).catch(() => {});
     // one short receipt a day, so they know it arrived without the bot chattering
     const recent = (await q(`SELECT 1 FROM hire_msgs WHERE app_id = $1 AND dir = 'bot' AND text LIKE 'Told them%' AND created_at > now() - interval '12 hours'`, [app.id])).rows[0];
     if (!recent) { await say(m.chat.id, 'Your message is passed to the recruiter. The answer will come here.'); await keep(app.id, 'bot', 'Told them the message was passed on.'); }
@@ -191,4 +203,4 @@ async function sendTo(appId, text, byName) {
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site, plain };
+module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site, plain, lineOf };

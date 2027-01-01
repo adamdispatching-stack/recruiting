@@ -224,6 +224,16 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(r.answers.t6.reply === 'First try, finished' && r.answers.t7.reply === 'New' && r.answers.far === 10 && r.answers.m1.seen === '1', 'the first reply cannot be rewritten after the feedback was shown, and the call that was read stays read');
     await N('/api/apply/submit', { method: 'POST', body: { key: once, contact: { ...me, name: 'Once Only' }, answers: { ...good, t6: { reply: 'Rewritten at the last moment' } } } });
     ok((await pg.query("SELECT answers->'t6'->>'reply' v FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id WHERE i.label = 'Once'")).rows[0].v === 'First try, finished', 'not at submission either');
+    // left empty on the way: it is not locked for good, or the application could never be submitted
+    r = await A('/api/hire/invites', { method: 'POST', body: { label: 'Skipped' } }); const skip = r.invites[0].token; const sv2 = (answers) => N('/api/apply/save', { method: 'POST', body: { key: skip, contact: me, answers } });
+    await sv2({ ...good, t6: { reply: '' }, step: 9 }); await sv2({ ...good, t6: { reply: '' }, step: 12 });
+    r = await N('/api/apply/submit', { method: 'POST', body: { key: skip, contact: me, answers: { ...good, t6: { reply: '' } } } }); ok(r.status === 400 && r.missing.length === 1, 'an answer left empty is asked for at the end');
+    const at6 = 2 + Object.keys(require('../src/hire').TASKS).indexOf('t6');
+    await sv2({ ...good, t6: { reply: '' }, step: at6 }); await sv2({ ...good, t6: { reply: 'Hel' }, step: at6 }); await sv2({ ...good, t6: { reply: 'Hello Sara, not confirmed yet.' }, step: at6 }); await sv2({ ...good, t6: { reply: 'Hello Sara, not confirmed yet. I call at 2 PM.' }, step: 12 });
+    await sv2({ ...good, t6: { reply: 'Changed later' }, step: at6 });
+    r = await N('/api/apply/open', { method: 'POST', body: { key: skip } }); ok(r.answers.t6.reply === 'Hello Sara, not confirmed yet. I call at 2 PM.', 'it can be written then, all of it, and locks when they move on');
+    r = await N('/api/apply/submit', { method: 'POST', body: { key: skip, contact: { ...me, name: 'Skipped One' }, answers: good } });
+    const sk = (await A('/api/hire')).apps.find((a) => a.name === 'Skipped One'); ok(r.status === 200 && (await A('/api/hire/apps/' + sk.id)).app.after.join() === 't6', 'and the application is submitted; the recruiter is told it was written after the feedback');
 
     // ---------- the minimum for computer use ----------
     r = await A('/api/hire/invites', { method: 'POST', body: { label: 'Low' } });
@@ -273,6 +283,17 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(bek.viaBot && bek.total === null && r.app.intake.phone === '+998905554433' && r.app.certificate.name === 'IELTS _b_.pdf', 'the recruiter sees the registration and the certificate');
     const cf = await fetch(BASE + `/api/hire/apps/${bek.id}/certificate`, { headers: { Cookie: adminCookie } });
     ok(cf.status === 200 && cf.headers.get('content-type') === 'application/pdf' && /sandbox/.test(cf.headers.get('content-security-policy')) && (await cf.text()).startsWith('%PDF'), 'and can open it');
+    // ---------- pictures, recordings and files in the chat ----------
+    tg.files['f/pic1'] = Buffer.from([0xFF, 0xD8, 0xFF, 1, 2, 3]); tg.files['f/page1'] = Buffer.from('<script>alert(1)</script>');
+    tgSay(701, '', { photo: [{ file_id: 'small', width: 90, height: 60 }, { file_id: 'pic1', width: 1280, height: 960, file_size: 6 }], caption: 'my screen' }); tgSay(701, '', { voice: { file_id: 'v1', duration: 7, mime_type: 'audio/ogg' } }); tgSay(701, '', { document: { file_id: 'page1', file_name: 'x<b>.html', mime_type: 'text/html' } });
+    await until(async () => (await A('/api/hire/apps/' + bek.id)).app.messages.filter((m) => m.media).length === 3);
+    const pics = (await A('/api/hire/apps/' + bek.id)).app.messages.filter((m) => m.media); const fileOf = (m, c = adminCookie) => fetch(BASE + `/api/hire/msgs/${m.id}/file`, { headers: { Cookie: c } });
+    ok(pics.length === 3 && pics[0].text === 'my screen' && pics[0].media.kind === 'photo' && pics[0].media.w === 1280 && pics[1].media.kind === 'voice' && pics[2].media.name === 'x<b>.html' && !JSON.stringify(pics).includes('pic1'), 'a photo, a voice message and a file are kept with the conversation');
+    let pf = await fileOf(pics[0]); ok(pf.status === 200 && pf.headers.get('content-type') === 'image/jpeg' && Buffer.from(await pf.arrayBuffer()).length === 6, 'the photo opens on the website');
+    pf = await fileOf(pics[2]); ok(pf.headers.get('content-type') === 'application/octet-stream' && /^attachment/.test(pf.headers.get('content-disposition')) && /sandbox/.test(pf.headers.get('content-security-policy')), 'a web page sent as a file is only saved, never opened');
+    ok((await fileOf(pics[0], await login('rita@example.com', 'rita-pass-1234'))).status === 403 && (await fileOf(pics[0], '')).status === 401, 'only admins can open them');
+    ok((await A('/api/hire')).apps.find((a) => a.id === bek.id).talk.text === '📎 x<b>.html', 'the list says what was sent');
+    await pg.query('DELETE FROM hire_msgs WHERE app_id = $1 AND (media IS NOT NULL OR text LIKE $2)', [bek.id, 'Told them%']); tg.sent = tg.sent.filter((x) => !(+x.chat_id === 701 && /passed to the recruiter/.test(x.text))); seen[701] = tg.sent.filter((x) => +x.chat_id === 701).length;
     // ---------- talking with the applicant through the bot ----------
     tgSay(701, 'when do I start?'); t = await reply(701); ok(/passed to the recruiter/.test(t.text), 'what the applicant writes is passed to the recruiter, and they are told so');
     tgSay(701, 'and is there <b>parking</b>?'); await sleep(1500);

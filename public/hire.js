@@ -128,7 +128,7 @@
   function bubbles() {
     if (!A.messages.length) return '<p class="hcnone">No messages yet. Write the first one below.</p>';
     const firstNew = A.messages.findIndex(isNew);
-    return A.messages.map((m, i) => `${!i || dayKey(m.created_at) !== dayKey(A.messages[i - 1].created_at) ? `<div class="hcday"><span>${esc(dayName(m.created_at))}</span></div>` : ''}${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="hcb hcb-${m.dir}" title="${esc(`${m.dir === 'in' ? A.contact.name || 'Applicant' : m.dir === 'out' ? m.by_name || 'You' : 'The bot'}, ${when(m.created_at)}`)}"><p>${esc(m.text)}</p><time>${esc(clock(m.created_at))}</time></div>`).join('');
+    return A.messages.map((m, i) => `${!i || dayKey(m.created_at) !== dayKey(A.messages[i - 1].created_at) ? `<div class="hcday"><span>${esc(dayName(m.created_at))}</span></div>` : ''}${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="hcb hcb-${m.dir}" title="${esc(`${m.dir === 'in' ? A.contact.name || 'Applicant' : m.dir === 'out' ? m.by_name || 'You' : 'The bot'}, ${when(m.created_at)}`)}">${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}<time>${esc(clock(m.created_at))}</time></div>`).join('');
   }
   function paneHtml() {
     const a = A; const sub = [a.contact.telegram, a.contact.city].filter(Boolean).join(' · ') || a.ref;
@@ -296,7 +296,7 @@ ${esc(b.text)}</p>`
   // one task: what they were given, what the site checked, each written answer with its marks
   function taskHtml(k, i, sub) {
     const t = P.tasks[k], cs = A.score.checks.filter((c) => c.task === k), crits = Object.keys(P.criteria).filter((c) => P.criteria[c].task === k);
-    return `<section class="card"><h3>Task ${i + 1}: ${esc(t.title)}</h3><details class="higuide"><summary>What they were given</summary>${t.parts.map((p) => p.blocks.map(blk).join('')).join('')}</details>
+    return `<section class="card"><h3>Task ${i + 1}: ${esc(t.title)}</h3>${(A.after || []).includes(k) ? '<div class="hiwarn">Written after they had already seen the feedback in the next task. Keep that in mind when you compare it.</div>' : ''}<details class="higuide"><summary>What they were given</summary>${t.parts.map((p) => p.blocks.map(blk).join('')).join('')}</details>
       ${cs.length ? `<div class="scroll"><table class="mini hifields"><thead><tr><th>Checked by the site</th><th>They entered</th><th>Expected</th><th></th></tr></thead><tbody>${cs.map((c) => `<tr><td>${esc(c.label)}<div class="small mut">${esc(P.cats[c.cat])}</div></td><td><b>${esc(c.got) || '<span class="none">Empty</span>'}</b>${c.note ? `<div class="small mut">${esc(c.note)}</div>` : ''}</td><td>${esc(c.want)}</td><td>${sub ? mark(c.score) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${t.fields.filter((f) => f.voice).map((f) => `<div class="hians"><span>${esc(f.label)}</span>${A.voice ? `<audio controls preload="none" src="/api/hire/apps/${A.id}/voice?t=${encodeURIComponent(A.voice.created_at)}"></audio><p class="small mut">${A.voice.seconds} seconds, recorded ${esc(when(A.voice.created_at))}</p>`
         : `<p>${A.answers[k][f.key] === 'skipped' ? '<span class="hick bad">No recording</span> They said the microphone did not work on their device. Ask them for a Telegram voice message, or hear them in the interview.' : '<span class="none">No recording</span>'}</p>`}</div>` + (sub ? crits.filter((c) => P.criteria[c].field === f.key).map(crit).join('') : '')).join('')}
@@ -336,11 +336,24 @@ ${esc(b.text)}</p>`
     ['Missing something', (n) => `Hello${n}! Your application is not finished yet. Please open the link I sent you and complete the remaining tasks.`],
     ['Not selected', (n) => `Hello${n}! Thank you for your time and for applying. After reviewing all applications, we will not move forward with yours this time. We wish you good luck.`]
   ];
+  // what came with a message: the picture (a click opens it full size), a player, or the file to save
+  const fileUrl = (m) => `/api/hire/msgs/${m.id}/file`;
+  const size = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+  function mediaHtml(m) {
+    const f = m.media; if (!f) return '';
+    if (f.kind === 'voice') return `<audio controls preload="none" src="${fileUrl(m)}"></audio>`;
+    if (f.kind === 'video') return `<video controls preload="none" src="${fileUrl(m)}"></video>`;
+    if (f.kind === 'file') return `<a class="hcfile" href="${fileUrl(m)}" download><b>${esc(f.name || 'File')}</b><span>${f.size ? size(f.size) + ' · ' : ''}Save</span></a>`;
+    // the room is kept before the picture arrives, so the conversation does not jump
+    const k = f.w && f.h ? Math.min(f.kind === 'sticker' ? 140 / f.w : 300 / f.w, 340 / f.h, 1) : 0;
+    return `<a class="hcpic" href="${fileUrl(m)}" target="_blank" rel="noopener"><img src="${fileUrl(m)}" alt="${f.kind === 'sticker' ? 'Sticker' : 'Photo'}"${k ? ` width="${Math.round(f.w * k)}" height="${Math.round(f.h * k)}"` : ''}></a>`;
+  }
+  document.addEventListener('error', (e) => { const a = e.target.closest && e.target.matches('img') && e.target.closest('.hcpic'); if (a) { a.classList.add('bad'); a.textContent = 'The photo could not be loaded. Click to try again'; } }, true);
   const isNew = (m) => m.dir === 'in' && !m.read_at;
   function talkHtml() {
     const who = (m) => (m.dir === 'in' ? esc(A.contact.name || 'Applicant') : m.dir === 'out' ? esc(m.by_name || 'You') : 'Bot');
     const firstNew = A.messages.findIndex(isNew);
-    return A.messages.length ? `<div class="hichat">${A.messages.map((m, i) => `${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="him him-${m.dir}${isNew(m) ? ' fresh' : ''}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div><p>${esc(m.text)}</p></div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>';
+    return A.messages.length ? `<div class="hichat">${A.messages.map((m, i) => `${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="him him-${m.dir}${isNew(m) ? ' fresh' : ''}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div>${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}</div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>';
   }
   function chatHtml() {
     if (!A.chat) return '';

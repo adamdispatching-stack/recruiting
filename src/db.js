@@ -733,6 +733,8 @@ async function migrateNow() {
       id SERIAL PRIMARY KEY, app_id INT NOT NULL REFERENCES hire_apps(id) ON DELETE CASCADE, dir TEXT NOT NULL, text TEXT NOT NULL,
       by_name TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), read_at TIMESTAMPTZ);
     CREATE INDEX IF NOT EXISTS hire_msgs_app ON hire_msgs (app_id, id);
+    -- what came with the message: {kind, id (Telegram's own file id), mime, name, w, h, seconds}. The file itself stays at Telegram.
+    ALTER TABLE hire_msgs ADD COLUMN IF NOT EXISTS media JSONB;
     -- the IELTS certificate a candidate sent to the bot
     CREATE TABLE IF NOT EXISTS hire_files (
       app_id INT PRIMARY KEY REFERENCES hire_apps(id) ON DELETE CASCADE, name TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL, data BYTEA NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());

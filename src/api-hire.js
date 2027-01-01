@@ -247,16 +247,17 @@ module.exports = (app) => {
   // the whole page in one call: the job as applicants see it, every invitation, every application
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
-    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.created_at last_at,
-      t.dir talk_dir, t.text talk_text, t.created_at talk_at, EXISTS (SELECT 1 FROM hire_tg g WHERE g.invite_id = a.invite_id) chat FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
-      LEFT JOIN LATERAL (SELECT text, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true
+    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.media last_media, lm.created_at last_at,
+      t.dir talk_dir, t.text talk_text, t.media talk_media, t.created_at talk_at, EXISTS (SELECT 1 FROM hire_tg g WHERE g.invite_id = a.invite_id) chat FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
+      LEFT JOIN LATERAL (SELECT text, media, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true
       -- the last line of the conversation: what a person wrote, and the bot's own lines only when nobody wrote yet
-      LEFT JOIN LATERAL (SELECT dir, text, created_at FROM hire_msgs m WHERE m.app_id = a.id ORDER BY (m.dir = 'bot'), m.id DESC LIMIT 1) t ON true ORDER BY a.id DESC`);
+      LEFT JOIN LATERAL (SELECT dir, text, media, created_at FROM hire_msgs m WHERE m.app_id = a.id ORDER BY (m.dir = 'bot'), m.id DESC LIMIT 1) t ON true ORDER BY a.id DESC`);
     const un = require('./tg/bot').on() ? await unfinished() : []; const due = un.filter((a) => !a.recent);
     const remind = { due: due.length, recent: un.length - due.length, preview: due[0] ? require('./tg/hire').plain(remindText(due[0])) : '' };
+    const line = require('./tg/hire').lineOf;
     res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_text ? { text: a.last_text.slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_text ? { dir: a.talk_dir, text: a.talk_text.slice(0, 160), at: a.talk_at } : null,
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_at ? { text: line(a.last_text, a.last_media).slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_at ? { dir: a.talk_dir, text: line(a.talk_text, a.talk_media).slice(0, 160), at: a.talk_at } : null,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));
@@ -316,9 +317,9 @@ module.exports = (app) => {
     return { id: a.id, ref: refOf(a.id), label: a.label, status: a.status, contact: H.cleanContact(a.contact), answers: H.cleanAnswers(a.answers), startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at,
       minutes: a.submitted_at ? Math.max(1, Math.round((new Date(a.submitted_at) - new Date(a.started_at)) / 60000)) : null,
       score: { total: s.total, cats: s.cats, level: s.level, from: s.from, below: s.below, checks: s.auto.checks },
-      ai: a.ai ? { criteria: a.ai.criteria, summary: a.ai.summary, concerns: a.ai.concerns, invented: a.ai.invented || '', odd: !!a.ai.odd, at: a.ai.at, demo: !!a.ai.demo } : null, aiError: a.ai_error || '', aiOn: require('./claude').on(),
+      ai: a.ai ? { criteria: a.ai.criteria, summary: a.ai.summary, concerns: a.ai.concerns, invented: a.ai.invented || '', odd: !!a.ai.odd, at: a.ai.at, demo: !!a.ai.demo } : null, aiError: a.ai_error || '', aiOn: require('./claude').on(), after: (H.cleanAnswers(a.answers).after || []),
       mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
-      chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
+      chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at, media - 'id' AS media FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
       voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a), stage2Starts: a.stage2_starts || 0, stage2StartedAt: a.stage2_started_at || null,
       tell: a.tell_kind ? { kind: a.tell_kind, due: a.tell_due } : null };
@@ -355,6 +356,17 @@ module.exports = (app) => {
       await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: the bot message sent now`);
     } else if (a.tell_kind) await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: the bot message was not sent`);
     res.json({ app: await full(id) });
+  }));
+  // a picture, a recording or a file an applicant sent to the bot: fetched from Telegram when somebody looks at it, never
+  // stored here. It is a stranger's upload: only plain pictures, sound and video are shown in the page, the rest is saved as a file.
+  app.get('/api/hire/msgs/:id/file', admin, wrap(async (req, res) => {
+    const m = ((await q(`SELECT media FROM hire_msgs WHERE id = $1 AND media IS NOT NULL`, [+req.params.id || 0])).rows[0] || {}).media;
+    if (!m) return res.status(404).json({ error: 'No such file' });
+    const bot = require('./tg/bot'); if (!bot.on()) return res.status(503).json({ error: 'The Telegram bot is off on this server.' });
+    let data; try { data = await bot.download(m.id, 20 * 1024 * 1024); } catch (e) { return res.status(502).json({ error: 'Telegram did not give the file (it may be too big or gone).' }); }
+    const show = /^(image\/(jpeg|png|webp|gif)|audio\/(ogg|mpeg|mp4|x-m4a|aac|wav)|video\/(mp4|webm))$/.test(m.mime || '');
+    const name = String(m.name || m.kind).replace(/[^\w. -]/g, '_');
+    res.set({ 'Content-Type': show ? m.mime : 'application/octet-stream', 'Content-Disposition': `${show ? 'inline' : 'attachment'}; filename="${name}"`, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'" }).send(data);
   }));
   // a message to the applicant through the bot
   app.post('/api/hire/apps/:id/messages', admin, wrap(async (req, res) => {

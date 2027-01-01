@@ -135,7 +135,10 @@
     : b.t === 'chat' ? `<div class="apcard"><h3>${esc(b.title)}</h3><div class="apchat">${b.items.map((x) => `<div><span>${esc(x[0])} · ${esc(x[1])}</span><p>${esc(x[2])}</p></div>`).join('')}</div></div>`
     : `<div class="apcard"><h3>${esc(b.title)}</h3><ul class="aplist">${b.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`);
   // an answer the next task gives feedback on can be written once: after moving on it is only shown
-  const fixedTask = (i) => !!S.d.tasks[S.d.taskKeys[i]].once && (S.answers.far || 0) > i + 2;
+  // One that was left empty stays open until it is written and they move on (late): otherwise nobody could submit.
+  const isEmpty = (k) => !S.d.tasks[k].fields.some((f) => String(S.answers[k][f.key] || '').trim());
+  const pastOnce = (i) => !!S.d.tasks[S.d.taskKeys[i]].once && (S.answers.far || 0) > i + 2;
+  const fixedTask = (i) => { const k = S.d.taskKeys[i]; return pastOnce(i) && !isEmpty(k) && S.answers.late !== k; };
   function viewTask(i) {
     const k = S.d.taskKeys[i], t = S.d.tasks[k], a = S.answers[k]; const fixed = fixedTask(i);
     const fld = (f) => { if (f.hidden) return ''; if (f.voice) { V.k = k; V.f = f; return `<div class="apfld apvoice"><span>${esc(f.label)}</span><div id="voice">${voiceHtml()}</div></div>`; } return field(k, f, a[f.key], fixed); };
@@ -175,6 +178,8 @@
     if (!S.d) return viewCode();
     if (S.d.submitted) return viewDone();
     document.title = `${S.d.role.title} application`;
+    const at = S.step >= 2 && S.step < LAST() ? S.step - 2 : -1; const here = at >= 0 ? S.d.taskKeys[at] : '';
+    if (here && pastOnce(at) && isEmpty(here)) S.answers.late = here; else if (S.answers.late && S.answers.late !== here) delete S.answers.late;
     const body = S.step === 0 ? viewIntro() : S.step === 1 ? viewContact() : S.step === LAST() ? viewReview() : viewTask(S.step - 2);
     const next = S.step === 0 ? (S.d.started ? 'Continue my application' : 'Start') : S.step === LAST() ? (S.confirm ? 'Yes, submit' : 'Submit my application') : S.fix ? 'Save and go back to review' : 'Save and continue';
     root.innerHTML = `<div class="ap">${top(S.d.role.title)}${S.error ? `<div class="apwarn" role="alert">${esc(S.error)}</div>` : ''}${body}</div>${nav(next, S.step > 0)}`;
@@ -227,6 +232,7 @@
     if (S.step === 0 && S.d.started && (S.answers.step || 0) > 0) { S.step = S.answers.step; draw(); return; } // back where they stopped
     const cur = S.step >= 2 && S.step < LAST() ? S.d.taskKeys[S.step - 2] : '';
     if (cur && S.d.tasks[cur].parts.some((x) => x.blocks.some((y) => y.t === 'memo')) && !S.answers[cur].seen) { S.error = 'Open the call and read it first.'; draw(); return; }
+    if (cur && S.d.tasks[cur].once && isEmpty(cur)) { S.error = 'Write your answer first. After you continue, it cannot be changed.'; draw(); return; }
     if (S.step < LAST()) { S.step = S.fix ? LAST() : S.step + 1; S.fix = false; S.answers.far = Math.max(S.answers.far || 0, S.step); draw(); return save(); } // after a change, straight back to the review
     // the review screen: first tap asks, second tap submits
     if (!S.confirm) { S.confirm = true; draw(); window.scrollTo(0, document.body.scrollHeight); return; }

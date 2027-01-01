@@ -383,17 +383,26 @@ const str = (v, max) => String(v === undefined || v === null ? '' : v).replace(/
 function cleanContact(c) { const o = {}; for (const f of CONTACT) { const v = str((c || {})[f.key], f.max).trim(); o[f.key] = f.options && !f.options.includes(v) ? '' : v; } return o; }
 // "old" is what is already saved. A field nobody has touched yet starts with what the sheet already held (preset).
 // far: the furthest step reached. An answer of a "once" task is kept as it was after the candidate moved past it,
-// because the next task shows feedback on it.
+// because the next task shows feedback on it. One left empty is not locked (the application could never be submitted):
+// it is open while they write it (late = that task, as long as they stay on its step) and locks when they move on.
+// after: the tasks answered only after the feedback was shown, so the recruiter knows.
 function cleanAnswers(a, old) {
   const o = {}; a = a || {};
   const step = parseInt(a.step, 10); o.step = step >= 0 && step <= LAST_STEP ? step : 0;
   const was = old ? Math.max(parseInt(old.far, 10) || 0, parseInt(old.step, 10) || 0) : Math.max(parseInt(a.far, 10) || 0, 0);
   o.far = Math.min(LAST_STEP, Math.max(was, o.step));
+  const src = old || a; const after = (Array.isArray(src.after) ? src.after : []).filter((t) => TASKS[t]);
+  if (!old && TASKS[a.late]) o.late = a.late;
   TASK_KEYS.forEach((t, i) => {
-    const task = TASKS[t]; o[t] = {}; const locked = !!(task.once && old && was > i + 2);
+    const task = TASKS[t]; o[t] = {}; const past = !!(task.once && old && was > i + 2);
+    const open = past && (!task.fields.some((f) => String((old[t] || {})[f.key] || '').trim()) || (old.late === t && parseInt(old.step, 10) === i + 2));
+    const locked = past && !open;
+    if (open && o.step === i + 2) o.late = t;
+    if (open && !after.includes(t) && task.fields.some((f) => String((a[t] || {})[f.key] || '').trim())) after.push(t);
     for (const f of task.fields) { const v = ((locked ? old : a)[t] || {})[f.key]; o[t][f.key] = v === undefined || v === null ? (f.preset || '') : str(v, f.max);
       if (f.hidden && old && (old[t] || {})[f.key]) o[t][f.key] = old[t][f.key]; } // once shown stays shown
   });
+  if (after.length) o.after = after;
   return o;
 }
 // what is still missing before the final submission
