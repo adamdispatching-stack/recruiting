@@ -138,7 +138,7 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   const qs = await until(async () => { const x = (await R('/api/tg/questions')).questions; return x && x.length ? x : null; }) || [];
   ok(qs.length === 1 && /sign-on bonus/.test(qs[0].text), 'the open question is on the website');
   n = tg.sent.length; const an = await R(`/api/tg/questions/${qs[0].id}/answer`, { method: 'POST', body: { answer: 'No sign-on bonus, but pay goes to 30% after 90 days.' } });
-  ok(an.ok && await until(() => sentSince(n).some((m) => /No sign-on bonus/.test(m.text) && /Rita Recruiter/.test(m.text))), 'answered on the website: the bot posts it in the group');
+  ok(an.ok && await until(() => sentSince(n).some((m) => /No sign-on bonus/.test(m.text) && !/Rita Recruiter/.test(m.text))), 'answered on the website: the bot posts it in the group, without the name of who wrote it');
   ok(((await R('/api/tg/knowledge')).knowledge || []).length === 2, 'and learns it too');
   n = tg.sent.length; say(OLGA, 'This is ridiculous, why so slow?');
   ok(await until(() => sentSince(n).some((m) => /@rita_r, Olga needs you here/.test(m.text))), 'an angry driver: the bot gets the recruiter in, no "good question"');

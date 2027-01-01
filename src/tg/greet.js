@@ -55,7 +55,7 @@ async function text(driverId, person) {
 }
 // Someone came into a group (a message in that chat is being handled)
 async function joined(chat, p) {
-  await q(`INSERT INTO tg_joins (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT (chat_id, tg_id) DO UPDATE SET at = now(), asked = false`, [chat.chat_id, p.tg_id]);
+  await q(`INSERT INTO tg_joins (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT (chat_id, tg_id) DO UPDATE SET at = now(), asked = tg_joins.asked AND tg_joins.at > now() - interval '2 minutes'`, [chat.chat_id, p.tg_id]);
   await settle(chat.chat_id, p.tg_id);
 }
 async function settle(chatId, tgId) {

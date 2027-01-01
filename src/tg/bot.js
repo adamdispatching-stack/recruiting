@@ -68,7 +68,8 @@ async function watchOnly(chatId) {
     return ((o && o.mode) || (db.settings.tg || {}).onbMode || 'watch') === 'watch';
   } catch (e) { return false; } // if this cannot be read, the message goes as it always did
 }
-async function send(chatId, html, { buttons, replyTo, forceReply, human, keyboard } = {}) {
+// by: the person who wrote it on the website. Telegram does not show the name; the saved copy ends "(name)", so the website and the AI know who wrote it.
+async function send(chatId, html, { buttons, replyTo, forceReply, human, keyboard, by } = {}) {
   if (+chatId < 0 && !human && paused()) { await log('paused', `Not sent, the bot is paused: ${clip(html, 140)}`, { chatId }).catch(() => {}); return { message_id: null, paused: true }; }
   if (+chatId < 0 && !human) {
     const now = handling.getStore();
@@ -85,7 +86,7 @@ async function send(chatId, html, { buttons, replyTo, forceReply, human, keyboar
   for (let i = 0; i < 3; i++) {
     try {
       const m = await call('sendMessage', params);
-      await saveMessage({ chat: { id: chatId }, message_id: m.message_id, from: { id: state.me ? state.me.id : 0, is_bot: true, first_name: state.me ? state.me.first_name : 'Bot' }, date: m.date, text: stripHtml(html) });
+      await saveMessage({ chat: { id: chatId }, message_id: m.message_id, from: { id: state.me ? state.me.id : 0, is_bot: true, first_name: state.me ? state.me.first_name : 'Bot' }, date: m.date, text: stripHtml(html) + (by ? `\n(${String(by).replace(/[()\n]/g, ' ').trim()})` : '') });
       if (+chatId < 0) await log('said', clip(html, 160), { chatId });
       return m;
     } catch (e) { if (e.retry && i < 2) { await sleep(e.retry * 1000); continue; } throw e; }
@@ -456,6 +457,15 @@ async function handleUpdate(u) {
     if (joined) await autoRegister(c.chat, by);
     return;
   }
+  if (u.chat_member) { // somebody came or left. Telegram sends this to a bot that is an admin, also when no "joined" line is posted in the chat
+    const c = u.chat_member, x = c.new_chat_member; if (!x || !x.user || x.user.is_bot || c.chat.type === 'private' || c.chat.type === 'channel') return;
+    const isIn = (s) => !!s && (['member', 'administrator', 'creator'].includes(s.status) || (s.status === 'restricted' && s.is_member !== false));
+    const chat = await chatOf(c.chat);
+    if (!isIn(x)) { await q(`DELETE FROM tg_members WHERE chat_id = $1 AND tg_id = $2`, [chat.chat_id, x.user.id]); return; }
+    const p = await person(x.user); await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, p.tg_id]);
+    if (!isIn(c.old_chat_member)) await require('./greet').joined(chat, p).catch((e) => console.error('tg greet', e.message));
+    return;
+  }
   if (u.callback_query) {
     const cq = u.callback_query; const who = await person(cq.from);
     const chat = cq.message ? (await q(`SELECT * FROM tg_chats WHERE chat_id = $1`, [cq.message.chat.id])).rows[0] : null;
@@ -465,6 +475,7 @@ async function handleUpdate(u) {
       if (cq.data.startsWith('reg:')) answer = await registerButton(cq, who);
       else if (cq.data.startsWith('regm:')) answer = await modeButton(cq, who);
       else if (cq.data.startsWith('regc:')) { if (!isStaff(who)) answer = 'Only our team can choose this.'; else { const [, cid, md] = cq.data.split(':'); await dropButtons(cq.message.chat.id, cq.message.message_id); if (String(cid) === String(cq.message.chat.id) && await setChatMode(cq.message.chat.id, md, who.name, who)) answer = CMODES[md] + ' ✓'; } }
+      else if (cq.data.startsWith('who:')) answer = await require('./whois').onButton(cq, who, chat);
       else if (cq.data.startsWith('hj:')) answer = await require('./hire').onButton(cq);
       else if (cq.data.startsWith('desk:')) answer = await require('./desk').onButton(cq, who);
       else if (cq.data.startsWith('jr:')) answer = await require('./journey').onButton(cq, who);
@@ -490,7 +501,11 @@ async function handleUpdate(u) {
     // the new id may be known already (the bot's "added" message came first): what the old one was connected to wins
     const dup = await q(`DELETE FROM tg_chats n USING tg_chats o WHERE n.chat_id = $2 AND o.chat_id = $1 AND n.kind IS NULL AND o.kind IS NOT NULL`, [m.chat.id, m.migrate_to_chat_id]);
     if (dup.rowCount) await doneWaiting(m.migrate_to_chat_id, null, 'connected');
-    for (const t of ['tg_chats', 'tg_messages', 'tg_members', 'tg_joins', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
+    for (const [t, cols] of [['tg_members', 'tg_id'], ['tg_joins', 'tg_id, at, asked']]) { // the same person may be known under the new id already: both lists are put together
+      await q(`INSERT INTO ${t} (chat_id, ${cols}) SELECT $2::bigint, ${cols} FROM ${t} WHERE chat_id = $1 ON CONFLICT DO NOTHING`, [m.chat.id, m.migrate_to_chat_id]).catch((e) => console.error('tg move', e.message));
+      await q(`DELETE FROM ${t} WHERE chat_id = $1`, [m.chat.id]).catch(() => {});
+    }
+    for (const t of ['tg_chats', 'tg_messages', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
     return;
   }
   if (m.chat.type === 'private') {
@@ -660,7 +675,7 @@ async function loop() {
   let offset = +((await q(`SELECT value FROM tg_state WHERE key = 'offset'`)).rows[0] || { value: 0 }).value || 0;
   while (state.running) {
     try {
-      const ups = await call('getUpdates', { offset, timeout: +process.env.TG_POLL_SECONDS || 25, allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'message_reaction'] });
+      const ups = await call('getUpdates', { offset, timeout: +process.env.TG_POLL_SECONDS || 25, allowed_updates: ['message', 'edited_message', 'callback_query', 'my_chat_member', 'chat_member', 'message_reaction'] });
       for (const u of ups) {
         try { await handle(u); } catch (e) { console.error('tg update', e.message); state.lastError = e.message; }
         offset = u.update_id + 1;

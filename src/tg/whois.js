@@ -8,7 +8,7 @@ const TEAM_GROUPS = 5; // a driver is in one to three groups; someone in this ma
 // For each driver id: { linked: [person], people: [person] }, people sorted: linked first, then who wrote most recently.
 async function candidates(driverIds) {
   const ids = [...new Set(driverIds.map(Number).filter(Boolean))]; const out = {};
-  for (const id of ids) out[id] = { linked: [], people: [] };
+  for (const id of ids) out[id] = { linked: [], people: [], team: [] };
   if (!ids.length) return out;
   const chats = (await q(`SELECT chat_id, driver_id FROM tg_chats WHERE driver_id = ANY($1::int[]) AND active`, [ids])).rows;
   if (!chats.length) return out;
@@ -35,7 +35,10 @@ async function candidates(driverIds) {
   const nots = new Set((await q(`SELECT driver_id, tg_id::text tg_id FROM tg_not_driver WHERE driver_id = ANY($1::int[])`, [ids])).rows.map((x) => x.driver_id + ':' + x.tg_id));
   const came = new Set((await q(`SELECT chat_id, tg_id::text tg_id FROM tg_joins WHERE chat_id = ANY($1::bigint[]) AND at > now() - interval '3 days'`, [chatIds])).rows.map((x) => driverOf[String(x.chat_id)] + ':' + x.tg_id));
   for (const p of people) {
-    if (p.user_id || (p.role && p.role !== 'driver')) continue; // our team, dispatchers, ELD, accounting
+    if (p.user_id || (p.role && p.role !== 'driver')) { // our team, dispatchers, ELD, accounting: listed apart, because the bot can take the driver for one of them
+      for (const d of ids) if (seen[d] && seen[d][p.tg_id]) out[d].team.push({ tgId: p.tg_id, name: p.name || 'No name', username: p.username || null, role: p.user_id ? 'staff' : p.role, messages: seen[d][p.tg_id].n });
+      continue;
+    }
     for (const d of ids) {
       const s = seen[d] && seen[d][p.tg_id]; if (!s) continue;
       const last = s.last ? { text: s.last.text || (s.last.media ? '[' + s.last.media + ']' : ''), at: s.last.at } : null;
@@ -45,6 +48,7 @@ async function candidates(driverIds) {
       out[d].people.push(x); if (x.linked) out[d].linked.push(x);
     }
   }
+  for (const d of ids) out[d].team.sort((a, b) => a.name.localeCompare(b.name));
   for (const d of ids) out[d].people.sort((a, b) => (b.linked - a.linked) || (a.likelyTeam - b.likelyTeam) || (a.notDriver - b.notDriver) || (new Date(b.last ? b.last.at : 0) - new Date(a.last ? a.last.at : 0)));
   return out;
 }
@@ -81,4 +85,48 @@ async function likelyTeam() {
     WHERE p.user_id IS NULL AND (p.role IS NULL OR p.role = 'driver') AND p.team_dismissed_at IS NULL AND x.groups >= $1 ORDER BY x.groups DESC LIMIT 30`, [TEAM_GROUPS])).rows;
 }
 
-module.exports = { candidates, toAsk, answer, ruledOut, likelyTeam, TEAM_GROUPS };
+// Telegram never gives a bot the list of a group's people, only its admins and how many are inside. Both are asked when
+// the driver is not known yet (at most once in 2 minutes per group). Returns how many people are in the groups and how many the bot knows.
+const looked = new Map();
+async function look(driverId) {
+  const B = require('./bot'); const groups = (await q(`SELECT chat_id::text chat_id, kind FROM tg_chats WHERE driver_id = $1 AND active ORDER BY kind = 'dispatch' DESC, linked_at DESC NULLS LAST`, [driverId])).rows;
+  if (!B.state.me) return [];
+  const soon = (p) => Promise.race([p, new Promise((r) => setTimeout(r, 4000, null))]).catch(() => null);
+  return Promise.all(groups.map(async (g) => {
+    let s = looked.get(g.chat_id);
+    if (!s || Date.now() - s.at > 120000) {
+      const [admins, count] = await Promise.all([soon(B.call('getChatAdministrators', { chat_id: g.chat_id })), soon(B.call('getChatMemberCount', { chat_id: g.chat_id }))]);
+      for (const a of Array.isArray(admins) ? admins : []) {
+        const u = a.user; if (!u || u.is_bot || a.is_anonymous) continue;
+        await q(`INSERT INTO tg_people (tg_id, name, username) VALUES ($1, $2, $3) ON CONFLICT (tg_id) DO UPDATE SET name = $2, username = $3`, [u.id, [u.first_name, u.last_name].filter(Boolean).join(' ') || 'No name', u.username || null]);
+        await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [g.chat_id, u.id]);
+      }
+      s = { at: Date.now(), people: count ? Math.max(0, count - 1) : null }; looked.set(g.chat_id, s); // without the bot itself
+      if (looked.size > 2000) looked.delete(looked.keys().next().value);
+    }
+    const known = (await q(`SELECT count(*)::int n FROM tg_members WHERE chat_id = $1`, [g.chat_id])).rows[0].n;
+    return { kind: g.kind, people: s.people, known };
+  }));
+}
+// "Ask in the group": one tap by the driver tells the bot which account is his
+async function askInGroup(driverId, by) {
+  const B = require('./bot');
+  const g = (await q(`SELECT c.chat_id::text chat_id, d.name FROM tg_chats c JOIN drivers d ON d.id = c.driver_id WHERE c.driver_id = $1 AND c.active ORDER BY c.kind = 'dispatch' DESC, c.linked_at DESC NULLS LAST LIMIT 1`, [driverId])).rows[0];
+  if (!g) return null;
+  return B.send(g.chat_id, `👋 ${B.esc(g.name.split(/\s+/)[0])}, please tap the button below, so I know which account is yours.`, { buttons: [[['🚚 I am the driver', `who:${driverId}`]]], human: true, by });
+}
+async function onButton(cq, who, chat) {
+  const id = +cq.data.split(':')[1]; if (!chat || !who || chat.driver_id !== id) return 'This button is not for this group any more.';
+  if (who.user_id || (who.role && who.role !== 'driver') || (who.role === 'driver' && who.driver_id !== id)) return 'This button is for the driver.';
+  if (await ruledOut(id, who.tg_id)) return 'Our team set another account as the driver here. Ask your recruiter if that is wrong.';
+  const B = require('./bot'), drop = () => B.dropButtons(cq.message.chat.id, cq.message.message_id);
+  const cur = (await q(`SELECT tg_id::text tg_id FROM tg_people WHERE role = 'driver' AND driver_id = $1 LIMIT 1`, [id])).rows[0];
+  if (cur && cur.tg_id !== String(who.tg_id)) { await drop(); return 'The driver is already known here. Ask your recruiter if that is wrong.'; }
+  await answer(id, who.tg_id, 'driver'); await drop();
+  await require('../lib').history(id, `Telegram: ${who.name} is the driver's account (tapped "I am the driver")`, 'Bot', 'telegram').catch(() => {});
+  // his join was missed: he is welcomed now (or asked for the bank details), once, as if he had just come in
+  await require('./greet').joined(chat, who).catch((e) => console.error('tg greet', e.message));
+  return 'Thank you, got it ✓';
+}
+
+module.exports = { look, askInGroup, onButton, candidates, toAsk, answer, ruledOut, likelyTeam, TEAM_GROUPS };

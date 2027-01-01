@@ -423,3 +423,6 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 .talks .hcform .hint{margin:6px 0 0;font-size:12.5px}.hcn{display:block;margin-bottom:1px;color:var(--green-d);font-size:12.5px;font-weight:600}.hcb-out .hcn{color:#4A5767}
 .hcnone p{margin:0 0 12px}.tgchat>.hcnone{margin:auto}.tgchat>.hctalk+.hcnone{margin:0}
 @media (max-width:900px){.talks .tgchat{height:calc(100dvh - 190px)}.talks .hctalk{padding:12px}}
+
+.tgsay{position:relative}.tagmenu{position:absolute;right:16px;bottom:calc(100% - 4px);left:16px;z-index:5;max-width:360px;max-height:280px;padding:4px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(16,24,40,.14)}
+.tagmenu[hidden]{display:none}.tagmenu p{margin:8px 10px}.tagmenu button{display:flex;gap:10px;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:7px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}.tagmenu button.on,.tagmenu button:hover{background:var(--green-t)}.tagmenu span{color:var(--mut);font-size:13px}

@@ -419,14 +419,16 @@
   const said = (p) => (p.last && p.last.text ? '“' + p.last.text.slice(0, 90) + '”' : '');
   function whoBox(driverId, w, groups) {
     if (!w || !groups) return '';
-    const linked = w.people.find((p) => p.linked); const ask = w.people.filter((p) => w.ask.includes(p.tgId));
+    const team = w.team || [], unseen = (w.groups || []).find((g) => g.people > g.known); const linked = w.people.find((p) => p.linked); const ask = w.people.filter((p) => w.ask.includes(p.tgId));
     const tags = (p) => [p.username ? '@' + p.username : '', p.likelyTeam ? `in ${p.groups} groups, probably our team` : '', p.otherDriver ? `set as ${p.otherDriver.name}'s account` : '', p.notDriver ? 'marked not the driver' : '', p.messages ? '' : 'has not written'].filter(Boolean).join(', ');
     return `<div class="tgwho" data-driver="${driverId}">
       ${ask.length ? `<div class="wholine"><b>Who is the driver?</b> ${ask.map((p) => `<button type="button" class="btn plain sm" data-act="tgWho" data-tg="${p.tgId}" data-is="driver" title="${esc(said(p) || p.name)}">${esc(p.name)}</button>`).join('')}<button type="button" class="linkbtn" data-act="tgWho" data-is="none">None of them</button></div>` : ''}
-      <label class="fld">Driver's Telegram account<select data-ch="tgWhoPick" data-linked="${linked ? linked.tgId : ''}" ${w.people.length ? '' : 'disabled'}><option value="">${w.people.length ? 'Not set' : 'Nobody to pick yet'}</option>${w.people.map((p) => `<option value="${p.tgId}" ${p.linked ? 'selected' : ''}>${esc(p.name)}${tags(p) ? ' (' + esc(tags(p)) + ')' : ''}</option>`).join('')}</select></label>
+      <label class="fld">Driver's Telegram account<select data-ch="tgWhoPick" data-linked="${linked ? linked.tgId : ''}" ${w.people.length || team.length ? '' : 'disabled'}><option value="">${w.people.length || team.length ? 'Not set' : 'Nobody to pick yet'}</option>${w.people.map((p) => `<option value="${p.tgId}" ${p.linked ? 'selected' : ''}>${esc(p.name)}${tags(p) ? ' (' + esc(tags(p)) + ')' : ''}</option>`).join('')}${team.length ? `<optgroup label="Known as our team">${team.map((p) => `<option value="${p.tgId}" ${p.role === 'staff' ? 'disabled' : ''}>${esc(p.name)} (${esc([p.username ? '@' + p.username : '', ROLE[p.role] || p.role].filter(Boolean).join(', '))})</option>`).join('')}</optgroup>` : ''}</select></label>
       <p class="small mut">${linked ? `The bot treats <b>${esc(linked.name)}</b> as the driver${linked.last ? `. Last wrote ${esc(App.teamWhen(linked.last.at))}${said(linked) ? ': ' + esc(said(linked)) : ''}` : ''}. <button type="button" class="linkbtn" data-act="tgWho" data-tg="${linked.tgId}" data-is="not">Not the driver</button>`
-        : w.people.length ? "Pick the driver's account so the bot knows who the driver is. Our team is not listed." : "Nobody from the driver's side yet. People show up here once they write in the group or join it after the bot."}</p></div>`;
+        : `${unseen ? `${unseen.people} ${unseen.people === 1 ? 'person is' : 'people are'} in the ${esc(KIND[unseen.kind] || '')} group, the bot knows ${unseen.known}. Telegram does not show the others to a bot until they write or tap a button.` : w.people.length || team.length ? "Pick the driver's account so the bot knows who the driver is." : 'Nobody is known in this group yet.'}`}</p>
+      ${!linked && w.botOn ? '<button type="button" class="btn plain sm" data-act="tgWhoAsk">Ask the driver in the group</button>' : ''}</div>`;
   }
+  on('tgWhoAsk', async (b) => { b.disabled = true; try { await api(`/api/drivers/${b.closest('[data-driver]').dataset.driver}/tg-people/ask`, { method: 'POST' }); b.textContent = 'Asked. One tap by the driver and it is set'; } catch (e) { b.disabled = false; toast(e.message); } });
   const whoSave = async (driverId, body) => {
     await api(`/api/drivers/${driverId}/tg-people`, { method: 'POST', body });
     toast(body.is === 'driver' ? 'Saved: the bot now knows the driver' : 'Saved: not the driver'); App.render();
@@ -780,7 +782,7 @@
   // ---------- the Telegram conversation on the lead page: one chat per group, written in through the bot ----------
   const GK = { dispatch: 'Dispatch', eld: 'ELD', accounting: 'Accounting' };
   const ORDER = Object.keys(GK);
-  const say = { driver: 0, src: '', r: null, drafts: new Map(), busy: false }; // the open chat; what is half written stays with its group
+  const say = { driver: 0, src: '', r: null, drafts: new Map(), tags: new Map(), busy: false }; // the open chat; what is half written stays with its group
   const talkEl = () => document.querySelector('.tgchat .hctalk');
   const toEnd = () => { const el = talkEl(); if (el) el.scrollTop = el.scrollHeight; };
   const dayOf = (x) => new Date(x).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
@@ -793,6 +795,27 @@
   }
   const mark = (r) => r.groups.map((g) => g.chatId + g.active).join() + r.canSend + '|' + r.msgs.length + '|' + r.msgs.slice(-3).map((m) => m.chatId + m.msgId + m.text).join();
   const here = () => say.r.groups.find((g) => g.chatId === say.src);
+  // tagging: the button tags the driver; typing @ lists everybody the bot has seen in the group
+  const people = () => (say.r.people || []).filter((p) => p.chatId === say.src);
+  const tagWho = () => people().find((p) => p.driver);
+  const closeTags = () => { const m = document.querySelector('.tagmenu'); if (m) { m.hidden = true; m.innerHTML = ''; } };
+  const atWord = (box) => /(^|\s)@([^\s@]*)$/.exec(box.value.slice(0, box.selectionStart));
+  function showTags(box, all) {
+    const m = box.form.querySelector('.tagmenu'), w = atWord(box); if (!w && !all) return closeTags();
+    const f = w ? w[2].toLowerCase() : '', l = people().filter((p) => !f || (p.name || '').toLowerCase().split(/\s+/).some((x) => x.startsWith(f)) || (p.username || '').toLowerCase().startsWith(f)).slice(0, 8);
+    m.hidden = !l.length && !all;
+    m.innerHTML = l.length ? l.map((p, i) => `<button type="button" role="option" data-act="tgTagPick" data-id="${p.tgId}" class="${i ? '' : 'on'}" aria-selected="${!i}"><b>${esc(p.name || p.username)}</b><span>${p.driver ? 'Driver' : ''}${p.username ? ` @${esc(p.username)}` : ''}</span></button>`).join('') : all ? '<p class="small mut">The bot has not seen anybody in this group yet. A person shows up here after they join or write.</p>' : '';
+  }
+  function putTag(box, p) {
+    const at = atWord(box), pos = box.selectionStart, from = at ? pos - at[2].length - 1 : pos, before = box.value.slice(0, from), label = p.username || p.name.split(/\s+/)[0] || p.name;
+    const add = `${before && !/\s$/.test(before) ? ' ' : ''}@${label} `;
+    box.value = before + add + box.value.slice(pos).replace(/^ /, '');
+    if (!p.username) say.tags.set(say.src, [...(say.tags.get(say.src) || []), { id: p.tgId, label }]);
+    closeTags(); box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); box.selectionStart = box.selectionEnd = before.length + add.length; closeTags();
+  }
+  on('tgTag', (b) => { const box = b.form.querySelector('textarea'), p = tagWho(); if (p) return putTag(box, p); if (!b.form.querySelector('.tagmenu').hidden) return closeTags(); showTags(box, true); box.focus(); });
+  on('tgTagPick', (b) => { const p = people().find((x) => x.tgId === b.dataset.id); if (p) putTag(b.form.querySelector('textarea'), p); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.tgsay')) closeTags(); });
   function drawChat(host) {
     const r = say.r, part = host.closest('.talks'), nav = part.querySelector('.chsrc'), indeed = !!host.dataset.indeed, g = here();
     part.dataset.src = say.src === 'indeed' ? 'indeed' : 'tg';
@@ -802,13 +825,18 @@
     if (!g) { host.innerHTML = `<div class="hcnone"><p>No Telegram group yet.</p>${r.botOn ? `<button type="button" class="btn primary" data-act="tgNew" data-kind="dispatch" data-driver="${say.driver}">Create the Dispatch group</button>` : '<p>The Telegram bot is not turned on.</p>'}</div>`; return; }
     const msgs = r.msgs.filter((m) => m.chatId === g.chatId), can = r.botOn && g.active && r.sendTo.includes(g.kind), name = GK[g.kind] || g.kind;
     host.innerHTML = `<div class="hctalk" tabindex="0" aria-label="${esc(name)} group">${msgs.length ? talkHtml(msgs) : '<p class="hcnone">Nothing was written since the bot joined.</p>'}</div>
-      ${can ? `<form class="hcform tgsay"><div class="hcline"><textarea name="text" rows="1" maxlength="3000" placeholder="Write to ${esc(host.dataset.first)}'s ${esc(name)} group" aria-label="Message to the ${esc(name)} group"></textarea><button class="btn primary">Send</button></div><p class="hint">Sent by the bot with your name. Everyone in the group sees it.</p></form>`
+      ${can ? `<form class="hcform tgsay"><div class="hcline"><textarea name="text" rows="1" maxlength="3000" placeholder="Write to ${esc(host.dataset.first)}'s ${esc(name)} group" aria-label="Message to the ${esc(name)} group"></textarea><button type="button" class="btn plain" data-act="tgTag">${tagWho() ? `@ Tag ${esc(tagWho().name.split(/\s+/)[0])}` : '@ Tag'}</button><button class="btn primary">Send</button></div><div class="tagmenu" role="listbox" aria-label="Who to tag" hidden></div><p class="hint">The bot sends it. Your name shows only here on the website. Type @ to tag someone else.</p></form>`
         : `<p class="hcnone">${r.botOn ? 'The bot is no longer in this group, so you cannot write from here.' : 'The Telegram bot is not turned on, so you cannot write from here.'}</p>`}`;
     const box = host.querySelector('textarea'); if (box) {
       const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 160) + 'px'; }; const touch = matchMedia('(pointer: coarse)').matches;
       box.value = say.drafts.get(g.chatId) || ''; if (box.value) grow();
-      box.oninput = () => { say.drafts.set(g.chatId, box.value); grow(); };
-      box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); host.querySelector('form').requestSubmit(); } }; // as in Telegram; Shift+Enter is a new line
+      box.oninput = () => { say.drafts.set(g.chatId, box.value); grow(); showTags(box); };
+      box.onkeydown = (e) => {
+        const m = host.querySelector('.tagmenu'), opts = m.hidden ? [] : [...m.querySelectorAll('button')], i = opts.findIndex((x) => x.classList.contains('on'));
+        if (!m.hidden && e.key === 'Escape') { e.preventDefault(); return closeTags(); }
+        if (opts.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); const n = (i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; opts.forEach((x, k) => { x.classList.toggle('on', k === n); x.setAttribute('aria-selected', String(k === n)); }); return; }
+        if (opts.length && (e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); opts[i].click(); return; }
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); host.querySelector('form').requestSubmit(); } }; // as in Telegram; Shift+Enter is a new line
     }
     toEnd();
   }
@@ -840,7 +868,8 @@
     const text = f.text.value.trim(), g = say.r && here(), id = say.driver; if (!text || !g || say.busy) return;
     const host = f.closest('.tgchat'), b = f.querySelector('button'); say.busy = true; b.disabled = true; b.textContent = 'Sending…';
     try {
-      await api(`/api/drivers/${id}/tg-chat`, { method: 'POST', body: { text, kind: g.kind } });
+      await api(`/api/drivers/${id}/tg-chat`, { method: 'POST', body: { text, kind: g.kind, tags: (say.tags.get(g.chatId) || []).filter((t) => text.includes('@' + t.label)) } });
+      say.tags.delete(g.chatId);
       if ((say.drafts.get(g.chatId) || '').trim() === text) say.drafts.delete(g.chatId); // what was typed while it was going out stays
       if (host.isConnected && say.driver === id) { await leadChat(id, host); const box = host.querySelector('textarea'); if (box && !matchMedia('(pointer: coarse)').matches) box.focus({ preventScroll: true }); }
     } catch (er) { fail(er); } finally { say.busy = false; if (b.isConnected) { b.disabled = false; b.textContent = 'Send'; } }

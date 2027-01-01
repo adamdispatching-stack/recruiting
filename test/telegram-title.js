@@ -28,6 +28,7 @@ http.createServer((req, res) => {
     if (method === 'sendMessage') { const m = { message_id: ++tg.nextMsg, date: Math.floor(Date.now() / 1000), chat: { id: p.chat_id }, text: p.text, reply_markup: p.reply_markup }; tg.sent.push({ ...p, message_id: m.message_id }); return out(m); }
     if (method === 'editMessageText' || method === 'editMessageReplyMarkup') { tg.edits.push({ method, ...p }); return out(true); }
     if (method === 'setMessageReaction') { (tg.reactions = tg.reactions || []).push(p); return out(true); }
+    if (method === 'getChatAdministrators') return out((tg.admins || {})[p.chat_id] || []);
     if (method === 'getChatMemberCount') return out((tg.counts || {})[p.chat_id] || 3);
     if (method === 'answerCallbackQuery') { tg.answers.push(p); return out(true); }
     if (method === 'getChatMember' && +p.user_id !== BOT.id) return out({ status: (tg.in || new Set()).has(p.chat_id + ':' + p.user_id) ? 'member' : 'left', user: { id: +p.user_id } });
@@ -280,6 +281,29 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     await web(`/api/drivers/${hal}/tg-people`, { method: 'POST', body: { tgId: '822', is: 'driver' } });
     ok(await until(() => inChat(k, G3).some((m) => /Welcome, <a href="tg:\/\/user\?id=822">Hal<\/a>/.test(m.text))), 'picked on the website: welcomed');
     ok(!inChat(k, G2).length, 'nothing in the ELD group');
+    // no "joined" line in the chat: the member update alone is enough; both for one join: asked and welcomed once
+    const mem = (chat, u, from, to) => push({ chat_member: { chat, from: RITA, date: Math.floor(Date.now() / 1000), old_chat_member: { status: from, user: u }, new_chat_member: { status: to, user: u } } });
+    const noa = (await web('/api/drivers', { method: 'POST', body: { name: 'Noa Fields', source: 'Indeed', phone: '6105550171', ownerId: rita } })).id, G5 = { id: -100807, type: 'supergroup', title: 'Noa Fields' };
+    k = tg.sent.length; added(G5, RITA); await until(async () => (await row(G5.id)).driver_id === noa); mem(G5, U(840, 'Noa', 'Fields'), 'left', 'member'); join(G5, U(840, 'Noa', 'Fields'));
+    ok(await until(() => inChat(k, G5).some((m) => /Welcome/.test(m.text))), 'added by an admin with no message in the chat: the driver is seen and welcomed'); await sleep(900);
+    ok(inChat(k, G5).filter((m) => /Welcome/.test(m.text)).length === 1, 'the same join told twice: one welcome');
+    mem(G5, U(840, 'Noa', 'Fields'), 'member', 'left'); ok(await until(async () => !(await pg.query('SELECT 1 FROM tg_members WHERE tg_id = 840')).rows[0]), 'he left: not in the group any more');
+    // a driver the bot never saw: the admins and the number of people are shown, a wrong label can be put right, one tap sets him
+    const pia = (await web('/api/drivers', { method: 'POST', body: { name: 'Pia Lane', source: 'Indeed', phone: '6105550172', ownerId: rita } })).id, G6 = { id: -100808, type: 'supergroup', title: 'Pia Lane' };
+    tg.counts = { ...(tg.counts || {}), [G6.id]: 5 }; tg.admins = { [G6.id]: [{ status: 'creator', user: U(841, 'Group', 'Owner') }, { status: 'administrator', user: BOT }] };
+    added(G6, RITA); await until(async () => (await row(G6.id)).driver_id === pia);
+    await pg.query("INSERT INTO tg_people (tg_id, name, role) VALUES (842, 'Pia L', 'dispatch')"); await pg.query('INSERT INTO tg_members VALUES ($1, 842)', [G6.id]);
+    let w = await web(`/api/drivers/${pia}/tg-people`);
+    ok(w.people.some((p) => p.tgId === '841') && !w.people.some((p) => p.tgId === '999') && w.groups[0].people === 4 && w.groups[0].known < 4, 'the group owner is listed without having written, the bot is not, and it says some people are not known');
+    ok(w.team.some((p) => p.tgId === '842' && p.role === 'dispatch'), 'somebody labelled as our team is listed too');
+    k = tg.sent.length; await web(`/api/drivers/${pia}/tg-people/ask`, { method: 'POST' }); const btnMsg = inChat(k, G6)[0];
+    ok(btnMsg && /Pia, please tap/.test(btnMsg.text) && btnMsg.reply_markup.inline_keyboard[0][0].callback_data === 'who:' + pia, 'asked in the group with a button');
+    const tapWho = (u) => push({ callback_query: { id: 'w' + u.id, from: u, data: 'who:' + pia, message: { message_id: btnMsg.message_id, chat: G6 } } });
+    tapWho(U(842, 'Pia', 'L')); ok(await until(() => tg.answers.some((a) => a.callback_query_id === 'w842' && /for the driver/.test(a.text))), 'our team taps it: nothing is set');
+    tapWho(U(843, 'Blue', 'Moon')); ok(await until(() => inChat(k, G6).some((m) => /Welcome/.test(m.text))) && (await pg.query('SELECT driver_id FROM tg_people WHERE tg_id = 843')).rows[0].driver_id === pia, 'the driver taps it: set, and welcomed');
+    await web(`/api/drivers/${pia}/tg-people`, { method: 'POST', body: { tgId: '842', is: 'driver' } });
+    ok((await pg.query('SELECT role, driver_id FROM tg_people WHERE tg_id = 842')).rows[0].driver_id === pia, 'a wrong label is put right from the list');
+    await pg.query('DELETE FROM tg_people WHERE tg_id BETWEEN 840 AND 843');
     // switched off, and an old group of a working driver
     const ivy = (await web('/api/drivers', { method: 'POST', body: { name: 'Ivy Irons', source: 'Indeed', phone: '6105550170', ownerId: rita } })).id, G4 = { id: -100806, type: 'supergroup', title: 'Ivy Irons' };
     added(G4, RITA); await until(async () => (await row(G4.id)).driver_id === ivy);
@@ -311,7 +335,12 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     ok(fr && fr.status === 200 && fr.headers.get('content-type') === 'image/jpeg' && /no-store/.test(fr.headers.get('cache-control')) && (await fr.arrayBuffer()).byteLength === 7, 'a picture from the group is shown on the website');
     ok(pm && (await fetch(`${BASE}/api/drivers/${gina}/tg-file/${A1.id}/${pm.msgId}`, { headers: { cookie } })).status === 404, 'not through another driver');
     k = tg.sent.length; await web(`/api/drivers/${abe}/tg-chat`, { method: 'POST', body: { text: 'Got it, thanks', kind: 'accounting' } });
-    ok(sentSince(k).filter((m) => m.chat_id == A1.id && /^Got it, thanks\n<i>\(/.test(m.text)).length === 1 && sentSince(k).length === 1, 'written on the website: the bot sends it to that group only');
+    ok(sentSince(k).length === 1 && sentSince(k)[0].chat_id == A1.id && sentSince(k)[0].text === 'Got it, thanks', 'written on the website: the bot sends it to that group only, without the name of who wrote it');
+    const shown = await web(`/api/drivers/${abe}/tg-chat`); const mine = shown.msgs.find((m) => m.text === 'Got it, thanks');
+    ok(mine && mine.side === 'team' && mine.who && mine.who !== 'Bot', 'the website still shows who wrote it');
+    ok(shown.people[0].tgId === '831' && shown.people[0].driver, 'the driver is the first one to tag');
+    k = tg.sent.length; await web(`/api/drivers/${abe}/tg-chat`, { method: 'POST', body: { text: '@Abe is <b>this</b> yours? @Eve', kind: 'accounting', tags: [{ id: '831', label: 'Abe' }, { id: '999999', label: 'Eve' }] } });
+    ok(sentSince(k)[0].text === '<a href="tg://user?id=831">Abe</a> is &lt;b&gt;this&lt;/b&gt; yours? @Eve', 'the driver without a user name is tagged by his account; a stranger is not');
     // the driver was added first, the bot last (known from the Dispatch group)
     const bea = await mk('Bea Lake', '6105550282'), A2 = { id: -100822, type: 'supergroup', title: 'Accounting Bea Lake' };
     await pg.query("INSERT INTO tg_people (tg_id, name, role, driver_id) VALUES (832, 'H', 'driver', $1)", [bea]); tg.in = new Set([A2.id + ':832']);

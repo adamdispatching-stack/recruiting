@@ -416,7 +416,7 @@ async function sendDraft(dr, text, user) {
 async function answerFromWebsite(qid, answer, user) {
   const qn = (await q(`SELECT * FROM tg_questions WHERE id = $1`, [qid])).rows[0]; if (!qn) return null;
   if (!(await q(`UPDATE tg_questions SET answer = $2, answered_by = $3, answered_at = now() WHERE id = $1 AND answer IS NULL RETURNING id`, [qid, String(answer).slice(0, 1500), user.name])).rows[0]) return null;
-  try { await send(qn.chat_id, `${esc(answer)}\n<i>(${esc(user.name)})</i>`, { replyTo: qn.msg_id, human: true }); } catch (e) {
+  try { await send(qn.chat_id, esc(answer), { replyTo: qn.msg_id, human: true, by: user.name }); } catch (e) {
     if (!refused(e)) throw new Error(UNSURE);
     await q(`UPDATE tg_questions SET answer = NULL, answered_by = NULL, answered_at = NULL WHERE id = $1`, [qid]); throw new Error('Telegram did not take it: ' + e.message);
   }

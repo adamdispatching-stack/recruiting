@@ -158,7 +158,7 @@ module.exports = (app) => {
     const d = (await q(`SELECT d.id, d.name, c.chat_id FROM drivers d JOIN tg_chats c ON c.driver_id = d.id AND c.kind = 'dispatch' AND c.active WHERE d.id = $1 ORDER BY c.last_at DESC NULLS LAST LIMIT 1`, [+req.params.driverId || 0])).rows[0];
     if (!d) return res.status(404).json({ error: 'No dispatch group for this driver' });
     const text = String((req.body || {}).text || '').trim().slice(0, 1500); if (!text) return res.status(400).json({ error: 'Write the note first' });
-    try { await bot.send(d.chat_id, `${bot.esc(text)}\n<i>(${bot.esc(req.user.name)})</i>`, { human: true }); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
+    try { await bot.send(d.chat_id, bot.esc(text), { human: true, by: req.user.name }); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
     await require('./tg/routines').noteFromGroup({ chat_id: d.chat_id, driver_id: d.id }, req.user.name);
     await bot.log('reply', `${req.user.name} posted the shift update note`, { chatId: d.chat_id, driverId: d.id, who: req.user.name });
     res.json({ ok: true });
@@ -599,6 +599,10 @@ module.exports = (app) => {
     res.json({ onb, removed, botOn: bot.on(), bot: bot.state.me ? bot.state.me.username : null, openQuestions: open, groups: chats.map((c) => ({ chatId: c.chat_id, title: c.title, kind: c.kind, botAdmin: c.bot_admin, lastAt: c.last_at, invite: c.invite_link || null, eld: c.kind === 'eld' && c.steps ? eldView(c) : null })) });
   }));
   // ---------- the Telegram conversation on the lead page (like the Indeed one), and writing in it from the website ----------
+  // who can be tagged in a driver's groups: the people the bot has seen there, the driver first
+  const groupPeople = async (driverId, chatIds) => (await q(`SELECT c.chat_id::text "chatId", p.tg_id::text "tgId", p.name, p.username, (p.role = 'driver' AND p.driver_id = $1) IS TRUE driver
+    FROM tg_chats c JOIN tg_people p ON EXISTS (SELECT 1 FROM tg_members m WHERE m.chat_id = c.chat_id AND m.tg_id = p.tg_id) OR (p.role = 'driver' AND p.driver_id = $1)
+    WHERE c.driver_id = $1 AND c.chat_id = ANY($2::bigint[]) ORDER BY 5 DESC, p.name`, [driverId, chatIds])).rows;
   app.get('/api/drivers/:id/tg-chat', needUser, wrap(async (req, res) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const groups = (await q(`SELECT chat_id::text chat_id, title, kind, active FROM tg_chats WHERE driver_id = $1 AND kind IS NOT NULL ORDER BY active DESC, (kind = 'dispatch') DESC, linked_at DESC NULLS LAST`, [d.id])).rows;
@@ -614,7 +618,7 @@ module.exports = (app) => {
         text: by ? m.text.slice(0, by.index) : m.text || (m.media ? '[' + m.media + ']' : ''), note: m.media_note || null, file: m.has_file && req.user.role === 'admin' ? (m.media === 'photo' || m.media === 'pdf' ? m.media : 'file') : null, at: m.at };
     });
     const to = groups.filter((g) => g.active);
-    res.json({ groups: groups.map((g) => ({ chatId: g.chat_id, title: g.title, kind: g.kind, active: g.active })), msgs, canSend: bot.on() && !!to.length, botOn: bot.on(), sendTo: to.map((g) => g.kind) });
+    res.json({ groups: groups.map((g) => ({ chatId: g.chat_id, title: g.title, kind: g.kind, active: g.active })), people: await groupPeople(d.id, groups.map((g) => g.chat_id)), msgs, canSend: bot.on() && !!to.length, botOn: bot.on(), sendTo: to.map((g) => g.kind) });
   }));
   // a picture or PDF from the driver's groups, fetched from Telegram when it is looked at and not kept here. Admins only: it can be an SSN card.
   app.get('/api/drivers/:id/tg-file/:chat/:msg', needUser, needAdmin, wrap(async (req, res) => {
@@ -634,8 +638,14 @@ module.exports = (app) => {
     const kind = ['dispatch', 'eld', 'accounting'].includes(b.kind) ? b.kind : 'dispatch';
     const chat = (await q(`SELECT * FROM tg_chats WHERE driver_id = $1 AND kind = $2 AND active ORDER BY last_at DESC NULLS LAST LIMIT 1`, [d.id, kind])).rows[0];
     if (!chat) return res.status(404).json({ error: `This driver has no ${kind === 'dispatch' ? 'Telegram' : kind} group with the bot in it` });
+    // tags of people without a Telegram user name: "@Bill" in the text becomes a link to his account (a user name works as it is)
+    let html = bot.esc(text); const tags = (Array.isArray(b.tags) ? b.tags : []).slice(0, 10).filter((t) => t && /^\d{1,15}$/.test(String(t.id)) && String(t.label || '').trim());
+    if (tags.length) {
+      const known = new Set((await groupPeople(d.id, [chat.chat_id])).map((p) => p.tgId));
+      for (const t of tags) if (known.has(String(t.id))) { const l = bot.esc(String(t.label).trim().slice(0, 60)); html = html.replace('@' + l, () => `<a href="tg://user?id=${t.id}">${l}</a>`); }
+    }
     let sent;
-    try { sent = await bot.send(chat.chat_id, `${bot.esc(text)}\n<i>(${bot.esc(req.user.name)})</i>`, { human: true }); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
+    try { sent = await bot.send(chat.chat_id, html, { human: true, by: req.user.name }); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
     // an answer from our team, like one written in the group: the bot's waiting draft is closed and graded against it, an open question is learned
     await require('./tg/onboard').learnFrom(chat, {}, { name: req.user.name, user_id: req.user.id }, text).catch((e) => console.error('tg-chat learn', e.message));
     await lib.history(d.id, `Telegram: wrote in the ${kind === 'dispatch' ? '' : kind + ' '}group: "${text.slice(0, 160)}"`, req.user.name);
@@ -646,13 +656,22 @@ module.exports = (app) => {
   const pick = (p) => ({ tgId: p.tgId, name: p.name, username: p.username, linked: p.linked, otherDriver: p.otherDriver, notDriver: p.notDriver, groups: p.groups, likelyTeam: p.likelyTeam, messages: p.messages, last: p.last });
   app.get('/api/drivers/:id/tg-people', needUser, wrap(async (req, res) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;
-    const c = (await whois.candidates([d.id]))[d.id];
-    res.json({ people: c.people.map(pick), ask: whois.toAsk(c).map((p) => p.tgId) });
+    let c = (await whois.candidates([d.id]))[d.id], groups = [];
+    if (!c.linked.length) { groups = await whois.look(d.id); c = (await whois.candidates([d.id]))[d.id]; } // the driver is not known: ask Telegram for what it tells
+    res.json({ people: c.people.map(pick), team: c.team, groups, botOn: !!bot.state.me, ask: whois.toAsk(c).map((p) => p.tgId) });
+  }));
+  app.post('/api/drivers/:id/tg-people/ask', needUser, wrap(async (req, res) => {
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
+    if (!bot.state.me) return res.status(400).json({ error: 'The Telegram bot is off' });
+    let m; try { m = await whois.askInGroup(d.id, req.user.name); } catch (e) { return res.status(502).json({ error: 'Telegram did not take it: ' + e.message }); }
+    if (!m) return res.status(400).json({ error: 'This driver has no Telegram group yet' });
+    await lib.history(d.id, 'Telegram: asked the driver to tap "I am the driver" in the group', req.user.name);
+    res.json({ ok: true });
   }));
   app.post('/api/drivers/:id/tg-people', needUser, wrap(async (req, res) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const b = req.body || {}; const c = (await whois.candidates([d.id]))[d.id];
-    const list = b.none ? whois.toAsk(c) : c.people.filter((p) => p.tgId === String(b.tgId));
+    const list = b.none ? whois.toAsk(c) : [...c.people, ...(b.is === 'driver' ? c.team.filter((p) => p.role !== 'staff') : [])].filter((p) => p.tgId === String(b.tgId)); // a wrong label (dispatcher, ELD…) can be put right; our own team never
     if (!list.length) return res.status(400).json({ error: b.none ? 'Nobody to rule out' : "That person is not in this driver's groups" });
     const is = b.none ? 'not' : b.is;
     if (!['driver', 'not'].includes(is)) return res.status(400).json({ error: 'Pick the driver or not the driver' });
