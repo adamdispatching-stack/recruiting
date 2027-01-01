@@ -132,7 +132,7 @@ window.App = (() => {
   // Idle alerts stay in a box at the top right until dismissed. Everything else goes to the bell (unread count)
   // and pops up once in the corner for a few seconds, and on the desktop when allowed.
   const pageStart = Date.now();
-  const NKIND = { needed: 'Needed now', message: 'New message', lead_new: 'New lead', lead_update: 'Lead update', lead_moved: 'Lead moved', callback: 'Call back', note: 'New note', followups: 'Follow-ups', facebook: 'Facebook', goal: 'Streak', badge: 'New badge', idle: 'Idle alert' };
+  const NKIND = { hire: 'Applicant wrote', needed: 'Needed now', message: 'New message', lead_new: 'New lead', lead_update: 'Lead update', lead_moved: 'Lead moved', callback: 'Call back', note: 'New note', followups: 'Follow-ups', facebook: 'Facebook', goal: 'Streak', badge: 'New badge', idle: 'Idle alert' };
   function setBell(n) { S.unread = n; document.querySelectorAll('.bellcount').forEach((b) => { b.textContent = n > 99 ? '99+' : String(n); b.hidden = !n; }); }
   function showNotices(list, unread) {
     if (unread !== undefined) setBell(unread);
@@ -245,12 +245,14 @@ window.App = (() => {
     if (!S.me || S.me.role === 'dispatcher' || document.hidden) return;
     try {
       const r = await fetch('/api/leads/new-count', { credentials: 'same-origin' }); if (!r.ok) return;
-      const { n } = await r.json(); const changed = n !== S.newLeads; S.newLeads = n;
-      document.querySelectorAll('.newcount').forEach((b) => { b.textContent = n; b.hidden = !n; });
+      const { n, hire } = await r.json(); const changed = n !== S.newLeads; S.newLeads = n;
+      document.querySelectorAll('.newcount:not(.hire)').forEach((b) => { b.textContent = n; b.hidden = !n; });
+      // dispatcher applicants whose messages are unread: the number on Hiring, and the Hiring page hears about it through "hirenews"
+      if (hire) { const news = !S.hire || S.hire.n !== hire.n || S.hire.last !== hire.last; S.hire = hire; document.querySelectorAll('.newcount.hire').forEach((b) => { b.textContent = hire.n; b.hidden = !hire.n; }); if (news) document.dispatchEvent(new Event('hirenews')); }
       if (changed) document.dispatchEvent(new Event('newleads'));
     } catch (e) { /* offline: the next beat asks again */ }
   }
-  document.addEventListener('leadmoved', refreshNew);
+  document.addEventListener('leadmoved', refreshNew); document.addEventListener('hireread', refreshNew);
   function startSignals() { if (sig.timer) return; beat({ start: true }); refreshGoal(); refreshNew(); sig.timer = setInterval(() => { beat(); refreshNew(); }, 30000); }
   function stopSignals() { clearInterval(sig.timer); sig.timer = null; sig.page = ''; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) beat(); });
@@ -357,7 +359,7 @@ window.App = (() => {
     let shut = admin ? ['System'] : []; try { const had = localStorage.getItem('railShut2'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
     const section = ([label, list]) => { const here = list.some(([, , k]) => k === active); const closed = label && shut.includes(label) && !here;
       return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${esc(label)}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map(link).join('')}</div></div>` : list.map(link).join(''); };
-    const link = ([href, label, key, ic]) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${icon(ic || key)}<span>${label}</span>${key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : ''}</a>`;
+    const link = ([href, label, key, ic]) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${icon(ic || key)}<span>${label}</span>${key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : ''}</a>`;
     return `<aside class="rail" id="rail"><div class="o"><div class="plate">
         <div class="brand"><a href="#/" aria-label="FleetHire Recruiting, home"><svg class="logo" viewBox="0 0 40 28" width="38" height="27" aria-hidden="true"><path d="M2 5.5h21v15H2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 10h8.5l5.5 5.6v4.9H23z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="9" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><circle cx="30" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><path d="M6 10.5h9M6 14.5h6" stroke="#F4B400" stroke-width="2.4" stroke-linecap="round"/></svg><span><b>FleetHire</b><small>Recruiting</small></span></a><button class="navbtn" data-act="navToggle" aria-expanded="false" aria-controls="railnav">${icon('menu')}<span>Menu</span></button></div>
         <div class="railnav" id="railnav">

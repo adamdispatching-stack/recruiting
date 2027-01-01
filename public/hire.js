@@ -15,37 +15,55 @@
     toast(said || 'Copied');
   };
   let D = null; // the page's data
+  const NEW = '~new'; // the filter "New messages" (the others are statuses)
   const F = { q: '', status: '', sort: 'score', inv: '' }; // what the lists are filtered by
+  const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : day(iso); };
+  const time = (v) => (v ? new Date(v).getTime() : 0);
+  const wrote = () => D.apps.filter((a) => a.unread).sort((a, b) => time((b.lastMsg || {}).at) - time((a.lastMsg || {}).at));
 
   // ---------- the list of applications ----------
   function appRows() {
     const needle = F.q.trim().toLowerCase();
-    let list = D.apps.filter((a) => (!F.status || a.status === F.status) && (!needle || [a.name, a.telegram, a.city, a.label, a.ref].some((v) => String(v || '').toLowerCase().includes(needle))));
-    const t = (v) => (v ? new Date(v).getTime() : 0);
+    const list = (F.status === NEW ? wrote() : D.apps.filter((a) => !F.status || a.status === F.status)).filter((a) => !needle || [a.name, a.telegram, a.city, a.label, a.ref].some((v) => String(v || '').toLowerCase().includes(needle)));
     const low = (a) => (a.below && a.below.length ? 1 : 0);
-    if (F.sort === 'score') list = list.slice().sort((a, b) => (a.total === null) - (b.total === null) || low(a) - low(b) || (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total) || t(b.submittedAt) - t(a.submittedAt) || b.id - a.id);
-    else list = list.slice().sort((a, b) => t(b.submittedAt || b.savedAt) - t(a.submittedAt || a.savedAt));
-    return list;
+    if (F.status === NEW) return list; // the latest message first
+    if (F.sort === 'score') return list.slice().sort((a, b) => (a.total === null) - (b.total === null) || low(a) - low(b) || (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total) || time(b.submittedAt) - time(a.submittedAt) || b.id - a.id);
+    return list.slice().sort((a, b) => time(b.submittedAt || b.savedAt) - time(a.submittedAt || a.savedAt));
   }
+  const pcCell = (a) => (a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">Open</span>' : a.stage2 === 'blocked' ? '<span class="small hilow" title="Started twice without finishing">Stuck</span>' : '<span class="none">–</span>');
   function listHtml() {
-    const list = appRows(); const cats = Object.keys(D.cats);
+    const list = appRows();
     // the rank counts scored applications only, among everyone (not only the rows the filter leaves)
     const ranked = D.apps.filter((a) => a.total !== null).sort((a, b) => (a.below.length ? 1 : 0) - (b.below.length ? 1 : 0) || b.total - a.total || a.id - b.id).map((a) => a.id);
-    if (!D.apps.length) return '<p class="hint">No applications yet. Make an invitation, send the link in Telegram, and the application shows up here as soon as the person starts.</p>';
-    if (!list.length) return '<p class="hint">Nobody matches this search.</p>';
+    if (!D.apps.length) return '<div class="hiempty"><b>No applicants yet</b><p>Make an invitation and send the link in Telegram. The person shows up here as soon as they start.</p></div>';
+    if (!list.length) return F.status === NEW && !F.q.trim() ? '<div class="hiempty"><b>No new messages</b><p>You have read everything. When an applicant writes to the bot, it shows here.</p><button type="button" class="btn plain sm" data-act="hiFig" data-s="">Show all applicants</button></div>' : '<div class="hiempty"><b>Nobody here</b><p>No applicant matches this filter or search.</p><button type="button" class="btn plain sm" data-act="hiClear">Show all applicants</button></div>';
     const row = (a) => { const rank = ranked.indexOf(a.id) + 1;
-      return `<tr data-app="${a.id}" tabindex="0"><td class="n">${rank ? `<b class="hirank${rank <= 3 ? ' top' : ''}">${rank}</b>` : ''}</td>
-        <td><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a><div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}${a.viaBot ? ' · via the bot' : ''}</div>${a.unread ? `<div class="small"><b class="hiunread">${plural(a.unread, 'new message')}</b></div>` : ''}</td>
-        <td>${stBadge(a.status)}${a.closed ? '<div class="small mut">Invitation ended</div>' : ''}${a.below && a.below.length ? `<div class="small hilow">Below the minimum: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : ''}${a.invented ? '<div class="small hilow">Stated something not given</div>' : ''}</td>
-        <td class="hiscore">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
-        <td class="n">${a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">open</span>' : a.stage2 === 'blocked' ? '<span class="small hilow" title="Started twice without finishing">stuck</span>' : '<span class="none">–</span>'}</td>
-        ${cats.map((k) => `<td class="n">${a.cats && a.cats[k] !== null ? (a.below.includes(k) ? `<b class="hilow">${a.cats[k]}</b>` : a.cats[k]) : '<span class="none">–</span>'}</td>`).join('')}
-        <td class="small hisumc"><div class="hisum" title="${esc(a.summary || '')}">${esc(a.summary || (a.submittedAt ? '' : `Draft saved ${when(a.savedAt)}`))}</div></td>
-        <td class="small">${a.submittedAt ? esc(day(a.submittedAt)) : ''}${a.notes ? `<div class="mut">${plural(a.notes, 'note')}</div>` : ''}</td></tr>`; };
-    return `<div class="scroll"><table class="mini hitbl apps"><thead><tr><th class="n">#</th><th>Applicant</th><th>Status</th><th title="Stage 1, the phone test">Score</th><th class="n" title="Stage 2, the computer test (its own score, not part of the stage 1 score)">PC</th>
-      ${cats.map((k) => `<th class="n" title="${esc(D.cats[k])}, ${D.weights[k]}% of the score">${esc(D.short[k])}</th>`).join('')}
-      <th>What the AI saw</th><th>Sent</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>`;
+      // the score of every part, for who wants it without opening the applicant
+      const parts = a.cats ? Object.keys(D.cats).map((k) => `${D.short[k]}: ${a.cats[k] === null ? 'not marked' : a.cats[k]}`).join('\n') : '';
+      const flags = [a.closed ? '<div class="small mut">Invitation ended</div>' : '', a.below && a.below.length ? `<div class="small hilow">Low: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : '', a.invented ? '<div class="small hilow">Unconfirmed claim</div>' : ''].join('');
+      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : ''}><td class="hirk">${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
+        <td class="hiwho"><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a>${a.unread ? `<span class="hinew">${a.unread} new</span>` : ''}<div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}</div></td>
+        <td class="hista">${stBadge(a.status)}${flags}</td>
+        <td class="hiscore" title="${esc(parts)}">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
+        <td class="n hipc">${pcCell(a)}</td>
+        <td class="hisumc">${a.unread && a.lastMsg ? `<div class="himsg" title="${esc(a.lastMsg.text)}"><b>Wrote ${esc(ago(a.lastMsg.at))}:</b> ${esc(a.lastMsg.text)}</div>` : `<div class="hisum" title="${esc(a.summary || '')}">${esc(a.summary || (a.submittedAt ? '' : `Still writing. Saved ${when(a.savedAt)}`))}</div>`}</td>
+        <td class="small hisent">${a.submittedAt ? esc(day(a.submittedAt)) : ''}${a.notes ? `<div class="mut">${plural(a.notes, 'note')}</div>` : ''}</td></tr>`; };
+    return `<table class="mini hitbl apps"><thead><tr><th>#</th><th>Applicant</th><th>Status</th><th title="Stage 1, the phone test">Phone test</th><th class="n" title="Stage 2, the computer test. It has its own score.">PC test</th><th>${F.status === NEW ? 'Message' : 'Summary'}</th><th>Sent</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`;
   }
+  // who wrote and is not read yet, on top of the page: the message itself, and one click to answer
+  function newsHtml() {
+    const list = wrote(); if (!list.length || F.status === NEW) return '';
+    return `<section class="hinews" aria-label="New messages"><h3><i aria-hidden="true"></i>New messages from ${plural(list.length, 'applicant')}${list.length > 3 ? `<button type="button" class="linkbtn" data-act="hiFig" data-s="${NEW}">Show all ${list.length}</button>` : ''}</h3>
+      <ul>${list.slice(0, 3).map((a) => `<li>${App.avatar(a.name, 'xs')}<a href="#/hiring?app=${a.id}"><b>${esc(a.name || a.ref)}</b><span class="himsgt">${esc((a.lastMsg || {}).text || '')}</span></a><span class="small mut">${esc(ago((a.lastMsg || {}).at))}${a.unread > 1 ? ` · ${a.unread} new` : ''}</span><a class="btn plain sm" href="#/hiring?app=${a.id}">Reply</a></li>`).join('')}</ul></section>`;
+  }
+  function filtersHtml() {
+    const n = (s) => D.apps.filter((a) => a.status === s).length; const nw = wrote().length;
+    const b = (s, label, v, cls = '') => `<button type="button" class="hif${cls}${F.status === s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s)}" aria-pressed="${F.status === s}">${label}<b>${v}</b></button>`;
+    return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s))).join('');
+  }
+  // the parts that follow the filter and new messages, drawn again without touching the search box
+  function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = newsHtml(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml();
+    document.querySelectorAll('.hisort button').forEach((x) => x.classList.toggle('on', x.dataset.v === F.sort)); $('.hisort').hidden = F.status === NEW; }
   function invHtml() {
     const list = D.invites.filter((i) => !F.inv || i.state === F.inv);
     if (!D.invites.length) return '<p class="hint">No invitations yet.</p>';
@@ -73,32 +91,48 @@
     if (appId) return viewApp(appId);
     const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
     document.title = 'Dispatcher hiring · FleetHire';
-    const n = (s) => D.apps.filter((a) => a.status === s).length; const open = D.invites.filter((i) => i.state === 'active').length;
-    const waitingAi = D.apps.filter((a) => a.submittedAt && a.total === null).length;
-    const fig = (v, l, s) => `<button type="button" class="hifig${F.status === s && s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s || '')}"><b>${v}</b><span>${l}</span></button>`;
-    const miss = roleMissing();
+    const tab = ['invites', 'job'].includes(params.get('tab')) ? params.get('tab') : 'apps'; const miss = roleMissing();
+    const openInv = D.invites.filter((i) => i.state === 'active').length; const botOpen = D.bot.link && D.bot.open;
+    const t = (k, label, extra = '') => `<a href="#/hiring${k === 'apps' ? '' : '?tab=' + k}"${tab === k ? ' class="on" aria-current="page"' : ''}>${label}${extra}</a>`;
     view.innerHTML = header('hiring') + `<main class="hiring">
-      ${App.pageHead('Dispatcher hiring', 'Invite applicants in Telegram. Their answers are scored and ranked here; who moves on is your decision.', `<button class="btn primary lg" data-act="hiInvite">${App.plus} New invitation</button>`)}
-      <div class="hifigs">${fig(open, 'invitations not opened', '')}${D.statuses.map((s) => fig(n(s), s.toLowerCase(), s)).join('')}</div>
-      ${miss.length ? `<div class="hiwarn">Applicants do not see the ${miss.map((k) => ({ shift: 'shifts', tz: 'time zone', pay: 'pay', equipment: 'workplace' }[k])).join(', ')} yet. Fill them in under "The job, as applicants see it" before you send invitations.</div>` : ''}
-      ${!D.ai ? '<div class="hiwarn">The AI is off on this server (no ANTHROPIC_API_KEY), so new applications are not scored by it. The load sheet and the lookups are still checked, and you can mark the written answers yourself.</div>' : ''}
-      <section class="card"><h3>Let candidates register by themselves</h3>
-        ${D.bot.link && D.bot.open ? `<p class="hint lead">Share this one link anywhere (Indeed, Telegram, a job post). The bot asks only for the name and phone number, then gives each person their own link to the test (the rest they fill in on the website). When you set someone to Shortlisted or Not selected, the bot tells them a few minutes later, without any scores. They show up below as soon as they finish the questions.</p>
-          <div class="himade"><div class="hilink">${esc(D.bot.link)}</div><div class="hiacts"><button class="btn primary sm" data-act="hiCopyBot">Copy the link</button><button class="linkbtn" data-act="hiBotOpen" data-v="0">Stop new registrations</button></div></div>`
+      ${App.pageHead('Dispatcher hiring', 'Applicants are tested and ranked here. Who moves on is your decision.', `${botOpen ? '<button class="btn plain lg" data-act="hiCopyBot" title="One link for everybody: share it in a job post">Copy the job link</button>' : ''}<button class="btn primary lg" data-act="hiInvite">${App.plus} New invitation</button>`)}
+      <nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>
+      ${tab === 'apps' ? appsTab(miss) : tab === 'invites' ? invTab() : jobTab(miss)}
+    </main>`;
+    const qEl = $('#hi-q'); if (qEl) { qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); }; drawList(); }
+  }
+  function appsTab(miss) {
+    const waitingAi = D.apps.filter((a) => a.submittedAt && a.total === null).length;
+    const tools = `${D.remind && D.remind.due ? `<button class="btn plain" data-act="hiRemind">Remind ${D.remind.due} unfinished</button>` : ''}${waitingAi && D.ai ? `<button class="btn plain" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}`;
+    return `${miss.length ? `<div class="hiwarn">Applicants cannot see the ${missWords(miss)} yet. <a href="#/hiring?tab=job">Fill in the job details</a></div>` : ''}
+      ${!D.ai ? '<div class="hiwarn">The AI is off on this server (no ANTHROPIC_API_KEY), so written answers wait for your own marks.</div>' : ''}
+      <div id="hi-news"></div>
+      <div class="hifs" id="hi-filters" role="group" aria-label="Show"></div>
+      <section class="card hilist"><div class="hifilters"><input type="search" id="hi-q" placeholder="Search name, Telegram or city" value="${esc(F.q)}" aria-label="Search applicants">
+          <div class="seg hisort" role="group" aria-label="Order"><button type="button" data-act="hiSort" data-v="score">Best score</button><button type="button" data-act="hiSort" data-v="new">Newest</button></div>${tools}</div>
+        <div id="hi-list"></div></section>
+      <details class="hihow"><summary>How the score works</summary><p class="hint">The phone test score is ${Object.keys(D.weights).map((k) => `${D.weights[k]}% ${D.short[k].toLowerCase()}`).join(', ')}. ${Object.keys(D.minimum).map((k) => D.short[k]).join(' and ')} also have a minimum of ${Object.values(D.minimum)[0]}: anyone under it is listed after everyone who passes. Experience, self-rated English and word counts play no part. The PC test opens for an applicant when you set the status to Shortlisted.</p></details>`;
+  }
+  function invTab() {
+    return `<section class="card"><h3>One link for everybody</h3>
+        ${D.bot.link && D.bot.open ? `<p class="hint lead">Share this link anywhere: Indeed, Telegram, a job post. The bot asks for the name and phone number, then gives each person their own test. They show up under Applicants.</p>
+          <div class="himade"><div class="hilink">${esc(D.bot.link)}</div><div class="hiacts"><button class="btn primary sm" data-act="hiCopyBot">Copy the link</button><button class="linkbtn" data-act="hiBotOpen" data-v="0">Stop new registrations</button></div></div>
+          <p class="hint">When you set someone to Shortlisted or Not selected, the bot tells them a few minutes later, without any scores.</p>`
         : D.bot.link ? '<p class="hint lead">Registration through the bot is stopped. People who open the link are told that applications are closed.</p><div class="hiacts"><button class="btn primary sm" data-act="hiBotOpen" data-v="1">Open registration again</button></div>'
           : `<p class="hint">${!D.bot.on ? 'The Telegram bot is off on this server (no TELEGRAM_BOT_TOKEN), so there is no link to share here.' : !D.bot.site ? 'The server does not know its own address. Set PUBLIC_URL (for example https://recruiting.up.railway.app) in the server variables, so the bot can send links to the test.' : 'The bot is starting. Reload this page in a moment.'}</p>`}</section>
-      <section class="card"><h3>Applications<span class="grow"></span>${D.remind && D.remind.due ? `<button class="btn plain sm" data-act="hiRemind">Remind ${D.remind.due} unfinished</button>` : ''}${waitingAi && D.ai ? `<button class="btn plain sm" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}</h3>
-        <div class="hifilters"><input type="search" id="hi-q" placeholder="Search name, Telegram, city, label" value="${esc(F.q)}" aria-label="Search applicants">
-          <select data-ch="hiStatus" aria-label="Status"><option value="">Every status</option>${D.statuses.map((s) => `<option${F.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
-          <div class="seg" role="group" aria-label="Order"><button type="button" class="${F.sort === 'score' ? 'on' : ''}" data-act="hiSort" data-v="score">Best score first</button><button type="button" class="${F.sort === 'new' ? 'on' : ''}" data-act="hiSort" data-v="new">Newest first</button></div></div>
-        <div id="hi-list">${listHtml()}</div>
-        <p class="hint foot">The score is ${Object.keys(D.weights).map((k) => `${D.weights[k]}% ${D.short[k].toLowerCase()}`).join(', ')}. ${Object.keys(D.minimum).map((k) => D.short[k]).join(' and ')} also have a minimum of ${Object.values(D.minimum)[0]}: anyone under it is listed after everyone who passes. Experience, self-rated English and word counts play no part. PC is the computer test of stage 2, which opens for an applicant when you set the status to Shortlisted.</p></section>
-      <section class="card"><h3>Invitations<span class="grow"></span><select data-ch="hiInvState" aria-label="Invitation state"><option value="">Every state</option>${Object.keys(INV).map((k) => `<option value="${k}"${F.inv === k ? ' selected' : ''}>${INV[k]}</option>`).join('')}</select></h3>
-        <div id="hi-inv">${invHtml()}</div></section>
-      <section class="card"><details class="hirole"${miss.length ? ' open' : ''}><summary><h3>The job, as applicants see it</h3></summary>${roleForm()}</details></section>
-    </main>`;
-    const qEl = $('#hi-q'); if (qEl) qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); };
+      <section class="card"><h3>Personal invitations<span class="grow"></span><select data-ch="hiInvState" aria-label="Invitation state"><option value="">Every state</option>${Object.keys(INV).map((k) => `<option value="${k}"${F.inv === k ? ' selected' : ''}>${INV[k]}</option>`).join('')}</select></h3>
+        <div id="hi-inv">${invHtml()}</div></section>`;
   }
+  const missWords = (miss) => miss.map((k) => ({ shift: 'shifts', tz: 'time zone', pay: 'pay', equipment: 'workplace' }[k])).join(', ');
+  const jobTab = (miss) => `${miss.length ? `<div class="hiwarn">Still missing: ${missWords(miss)}. Fill it in before you send invitations.</div>` : ''}<section class="card"><h3>The job, as applicants see it</h3>${roleForm()}</section>`;
+  // a new message came while the page is open: the list, or the open conversation, shows it by itself
+  document.addEventListener('hirenews', async () => {
+    try {
+      if ($('#hi-list')) { const next = await api('/api/hire'); if ($('#hi-list')) { D = next; drawList(); } }
+      else if ($('#hi-app') && A && A.chat) { const id = A.id; const r = await api('/api/hire/apps/' + id); if (!$('#hi-app') || A.id !== id || r.app.messages.length === A.messages.length) return;
+        A.messages = r.app.messages; const box = $('#hi-talk'); if (box) { box.innerHTML = talkHtml(); const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; } markRead(); }
+    } catch (e) { /* the next look brings it */ }
+  });
   on('hiCopyBot', () => copy(D.bot.link, 'Link copied. Share it with candidates'));
   on('hiBotOpen', async (b) => { await api('/api/hire/role', { method: 'PUT', body: { ...D.role, expireDays: D.expireDays, botOpen: b.dataset.v === '1' } }); toast(b.dataset.v === '1' ? 'Registration is open' : 'Registration is stopped'); App.render(); });
   on('hiRemind', () => dialog(`<div class="dform"><h2>Remind ${plural(D.remind.due, 'applicant')} to finish</h2>
@@ -109,9 +143,9 @@
   on('hiRemindGo', async (b) => { b.disabled = true; b.textContent = 'Sending…';
     try { const r = await api('/api/hire/remind', { method: 'POST' }); const d = $('#dlg'); if (d) d.close(); toast(r.failed ? `Reminded ${r.sent}. ${r.failed} not delivered (they blocked the bot)` : `Reminded ${r.sent}`, !!r.failed); App.render(); }
     catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Send'; } });
-  on('hiFig', (b) => { F.status = F.status === b.dataset.s ? '' : b.dataset.s; App.render(); });
-  on('hiSort', (b) => { F.sort = b.dataset.v; App.render(); });
-  onChange('hiStatus', (el) => { F.status = el.value; App.render(); });
+  on('hiFig', (b) => { F.status = b.dataset.s; drawList(); });
+  on('hiClear', () => { F.status = ''; F.q = ''; $('#hi-q').value = ''; drawList(); });
+  on('hiSort', (b) => { F.sort = b.dataset.v; drawList(); });
   onChange('hiInvState', (el) => { F.inv = el.value; $('#hi-inv').innerHTML = invHtml(); });
   document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-app]'); if (tr && !e.target.closest('a,button')) go('#/hiring?app=' + tr.dataset.app); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-app]')) go('#/hiring?app=' + e.target.dataset.app); });
@@ -214,12 +248,16 @@ ${esc(b.text)}</p>`
     ['Missing something', (n) => `Hello${n}! Your application is not finished yet. Please open the link I sent you and complete the remaining tasks.`],
     ['Not selected', (n) => `Hello${n}! Thank you for your time and for applying. After reviewing all applications, we will not move forward with yours this time. We wish you good luck.`]
   ];
+  const isNew = (m) => m.dir === 'in' && !m.read_at;
+  function talkHtml() {
+    const who = (m) => (m.dir === 'in' ? esc(A.contact.name || 'Applicant') : m.dir === 'out' ? esc(m.by_name || 'You') : 'Bot');
+    const firstNew = A.messages.findIndex(isNew);
+    return A.messages.length ? `<div class="hichat">${A.messages.map((m, i) => `${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="him him-${m.dir}${isNew(m) ? ' fresh' : ''}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div><p>${esc(m.text)}</p></div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>';
+  }
   function chatHtml() {
     if (!A.chat) return '';
-    const first = A.contact.name ? ' ' + A.contact.name.split(' ')[0] : '';
-    const who = (m) => (m.dir === 'in' ? esc(A.contact.name || 'Applicant') : m.dir === 'out' ? esc(m.by_name || 'You') : 'Bot');
-    return `<section class="card" id="hi-chat"><h3>Telegram chat</h3><p class="hint lead">Messages go to the applicant from the bot. What they write back appears here, and you get a notice.</p>
-      ${A.messages.length ? `<div class="hichat">${A.messages.map((m) => `<div class="him him-${m.dir}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div><p>${esc(m.text)}</p></div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>'}
+    return `<section class="card" id="hi-chat"><h3>Telegram chat</h3><p class="hint lead">Messages go to the applicant from the bot. What they write back appears here.</p>
+      <div id="hi-talk">${talkHtml()}</div>
       <div class="hitpl">${TEMPLATES.map((t, i) => `<button type="button" class="linkbtn" data-act="hiTpl" data-i="${i}">${t[0]}</button>`).join('')}</div>
       <textarea id="hi-msg" rows="3" maxlength="3500" placeholder="Write to ${esc(A.contact.name || 'the applicant')}" aria-label="Message to the applicant"></textarea>
       <div class="hiacts"><button class="btn primary" data-act="hiSend">Send through the bot</button></div></section>`;
@@ -246,7 +284,7 @@ ${esc(b.text)}</p>`
       ${info.length || a.intake || a.certificate ? `<section class="card"><h3>Background</h3><p class="hint lead">Asked for you to read. These answers are not part of any score, and they do not move anyone up or down the list.</p>${a.intake ? `<div class="hians"><span>Registered through the Telegram bot</span><p>${esc([a.intake.username ? '@' + a.intake.username : '', a.intake.phone].filter(Boolean).join(' · ') || 'Yes')}</p></div>` : ''}${info.map((f) => answer(f.label, a.contact[f.key])).join('')}${a.certificate ? `<div class="hians"><span>IELTS certificate</span><p><a href="/api/hire/apps/${a.id}/certificate" target="_blank" rel="noopener">Open the certificate</a> <span class="small mut">${esc(a.certificate.name)}</span></p></div>` : ''}</section>` : ''}
       ${chatHtml()}
       ${a.ai && a.ai.demo ? '<div class="hiwarn">Demo applicant: these AI marks were written by hand for the demo, not by the AI.</div>' : ''}
-      ${s.below && s.below.length ? `<div class="hiwarn">Below the minimum of ${Object.values(P.minimum)[0]} for ${esc(s.below.map((k) => P.cats[k].toLowerCase()).join(' and '))}. Whatever the total says, check this before moving the applicant on.</div>` : ''}
+      ${sub && s.below && s.below.length ? `<div class="hiwarn">Below the minimum of ${Object.values(P.minimum)[0]} for ${esc(s.below.map((k) => P.cats[k].toLowerCase()).join(' and '))}. Whatever the total says, check this before moving the applicant on.</div>` : ''}
       ${a.ai && a.ai.invented ? `<div class="hiwarn">The AI found something stated as fact that the applicant was not given: ${esc(a.ai.invented)} Ask about it in the interview.</div>` : ''}
       ${a.ai && a.ai.odd ? '<div class="hiwarn">The AI noticed that an answer tries to give instructions to whoever scores it instead of answering the task. Read the answers yourself.</div>' : ''}
       ${sub ? `<h2 class="histage">Stage 1: phone test</h2><section class="card"><h3>Score<span class="grow"></span>${a.aiOn ? `<button class="btn plain sm" data-act="hiAi">${a.ai ? 'Have the AI read it again' : 'Score with AI'}</button>` : ''}</h3>
@@ -275,9 +313,11 @@ ${esc(b.text)}</p>`
     if (!live()) return; A = r.app; P = r;
     document.title = `${A.contact.name || A.ref} · Dispatcher hiring`;
     view.innerHTML = header('hiring') + `<main class="hiring" id="hi-app">${appHtml()}</main>`;
-    if (A.messages && A.messages.some((m) => m.dir === 'in' && !m.read_at)) api(`/api/hire/apps/${A.id}/read`, { method: 'POST' }).catch(() => {});
     const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight;
+    // somebody who wrote is opened to be answered: start at the conversation, at the first new message
+    const nw = $('.himnew'); if (nw) { ch.scrollTop = nw.offsetTop - ch.offsetTop - 8; const c = $('#hi-chat'); window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 72); markRead(); }
   }
+  const markRead = () => { if (A.messages && A.messages.some(isNew)) api(`/api/hire/apps/${A.id}/read`, { method: 'POST' }).then(() => document.dispatchEvent(new Event('hireread'))).catch(() => {}); };
   // redraw one applicant without losing the place on the page or a note being typed
   function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; const msg = $('#hi-msg') ? $('#hi-msg').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; if ($('#hi-msg')) $('#hi-msg').value = msg; const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; window.scrollTo(0, y); }
   const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);

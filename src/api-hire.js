@@ -247,12 +247,13 @@ module.exports = (app) => {
   // the whole page in one call: the job as applicants see it, every invitation, every application
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
-    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id ORDER BY a.id DESC`);
+    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.created_at last_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
+      LEFT JOIN LATERAL (SELECT text, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true ORDER BY a.id DESC`);
     const un = require('./tg/bot').on() ? await unfinished() : []; const due = un.filter((a) => !a.recent);
     const remind = { due: due.length, recent: un.length - due.length, preview: due[0] ? require('./tg/hire').plain(remindText(due[0])) : '' };
     res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0,
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_text ? { text: a.last_text.slice(0, 240), at: a.last_at } : null,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));

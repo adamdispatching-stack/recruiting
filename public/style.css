@@ -2098,11 +2098,6 @@ dd .multi{margin-left:0;margin-right:6px}
 @media (max-width:640px){.wkt{display:block;overflow-x:auto}}
 
 /* ---------- Dispatcher hiring (admins): invitations, ranked applications, one applicant's answers and marks ---------- */
-.hifigs{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 16px}
-.hifig{flex:1 1 120px;display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);text-align:left;cursor:pointer}
-.hifig b{color:var(--head);font-size:26px;font-weight:800;line-height:1}
-.hifig span{color:var(--mut);font-size:13px;font-weight:600}
-.hifig:hover{border-color:var(--green)} .hifig.on{border-color:var(--green);background:var(--green-t)}
 .hiwarn{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--yellow-t);color:var(--yellow-ink);font-weight:600}
 .hifilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
 .hifilters input[type=search]{flex:1 1 240px;min-width:180px}
@@ -2154,13 +2149,9 @@ table.hibreak{max-width:560px;margin-bottom:10px}
 .hiiv{margin:0 0 14px} .hiiv textarea{width:100%} .hiiv .hilv{margin-top:6px}
 .hiring .dhead .top{align-items:center}
 @media (max-width:760px){.higrid{grid-template-columns:1fr}}
-.hitbl.apps{min-width:960px}
-.hitbl.apps td:nth-child(2){min-width:170px}
-.hisum{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-td.hisumc{min-width:220px}
+.hisum{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .hilow{color:var(--red);font-weight:700}
 .hipre{white-space:pre-line}
-.hitbl.apps{min-width:1300px}
 
 .histage{margin:26px 0 10px;font-size:18px}
 .hi2top{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
@@ -2172,7 +2163,6 @@ td.hisumc{min-width:220px}
 .him.him-bot .himh{justify-content:center}.him.him-bot .himh b{display:none}
 .hitpl{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 6px}
 #hi-msg{width:100%}
-.hiunread{color:var(--green-d,#1E6B45)}
 
 .hitell{border-left:4px solid var(--blue);border-radius:10px;padding:12px 14px;margin:0 0 12px;background:var(--blue-t);color:var(--ink)}.hitell p{margin:0 0 8px}
 

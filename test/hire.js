@@ -279,9 +279,11 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(tg.sent.filter((x) => +x.chat_id === 701 && /passed to the recruiter/.test(x.text)).length === 1, 'the receipt is said once, not after every message');
     seen[701] = tg.sent.filter((x) => +x.chat_id === 701).length;
     r = await A('/api/hire'); ok(r.apps.find((a) => a.name === 'Bek Candidate').unread === 2, 'the list shows two new messages');
+    ok(r.apps.find((a) => a.name === 'Bek Candidate').lastMsg.text === 'and is there <b>parking</b>?' && r.apps.every((a) => a.lastMsg === null || a.unread || a.lastMsg.text), 'with the latest one to read on the list');
+    const nc = await A('/api/leads/new-count'); ok(nc.hire.n === 1 && nc.hire.last > 0 && (await R('/api/leads/new-count')).hire === undefined, 'the menu counts the applicants who wrote, for admins only');
     r = await A('/api/hire/apps/' + bek.id); const ins = r.app.messages.filter((m) => m.dir === 'in');
     ok(r.app.chat && ins.length === 2 && ins[1].text === 'and is there <b>parking</b>?' && r.app.messages.some((m) => m.dir === 'bot' && /personal link/.test(m.text)) && !JSON.stringify(r.app.messages).includes(link1), 'the conversation is on the applicant\'s page, with what the bot did (without the link itself)');
-    await A(`/api/hire/apps/${bek.id}/read`, { method: 'POST' }); ok((await A('/api/hire')).apps.find((a) => a.name === 'Bek Candidate').unread === 0, 'opened, they count as read');
+    await A(`/api/hire/apps/${bek.id}/read`, { method: 'POST' }); ok((await A('/api/hire')).apps.find((a) => a.name === 'Bek Candidate').unread === 0 && (await A('/api/leads/new-count')).hire.n === 0, 'opened, they count as read, in the menu too');
     r = await A(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: 'Hi Bek, yes. Come <tomorrow> at 10 & bring your passport.' } }); t = await reply(701);
     ok(r.status === 200 && t.text === 'Hi Bek, yes. Come &lt;tomorrow&gt; at 10 &amp; bring your passport.' && r.app.messages.slice(-1)[0].dir === 'out' && r.app.messages.slice(-1)[0].by_name === 'Admin', 'the recruiter writes to the applicant through the bot, as plain text, and it is kept with who wrote it');
     ok((await A(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: '  ' } })).status === 400 && (await A(`/api/hire/apps/${app.id}/messages`, { method: 'POST', body: { text: 'Hello' } })).status === 400, 'an empty message, or one to an applicant without a bot chat, is refused');

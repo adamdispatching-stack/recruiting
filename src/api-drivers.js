@@ -131,9 +131,11 @@ module.exports = (app) => {
     res.json({ total: rows.rows[0] ? +rows.rows[0].total_n : 0, drivers: rows.rows.map((d) => ({ telegram: tgOf[d.id] || null, ...toClient(d), cold: d.is_cold, dueToday: d.is_today, overdue: d.is_overdue, opens: d.opens, sameName: d.same_name || 0, mixed: d.mixed })), counts: counts.rows, stages: Object.fromEntries(db.STAGES.map((k) => [k, (stages.rows.find((x) => x.stage === k) || { n: 0 }).n])), accounts: accounts.rows.map((r) => r.account) });
   }));
 
-  // The number on Leads in the menu
+  // The numbers in the menu: new leads for this person, and for an admin the applicants whose messages are unread
+  // (last is the newest of those messages, so an open page knows when another one came)
   app.get('/api/leads/new-count', needUser, wrap(async (req, res) => {
-    res.json({ n: (await q(`SELECT count(*)::int n FROM drivers d WHERE d.owner_id = $1 AND ${db.stageSql()} = 'new'`, [req.user.id])).rows[0].n });
+    const hire = req.user.role === 'admin' ? (await q(`SELECT count(DISTINCT app_id)::int n, COALESCE(max(id), 0)::int AS last FROM hire_msgs WHERE dir = 'in' AND read_at IS NULL`)).rows[0] : null;
+    res.json({ n: (await q(`SELECT count(*)::int n FROM drivers d WHERE d.owner_id = $1 AND ${db.stageSql()} = 'new'`, [req.user.id])).rows[0].n, ...(hire ? { hire } : {}) });
   }));
 
   // Who opened a lead, how many times (opening it again within 10 minutes counts once), and when
