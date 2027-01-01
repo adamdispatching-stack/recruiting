@@ -72,7 +72,15 @@ async function again(r, chatId) {
     if (s2 === 'open') return stage2Link(r, i, chatId);
     return say(chatId, `You have already applied. Your reference number is <b>DH-${String(i.app_id).padStart(4, '0')}</b> (it is not a code for the test). I will write to you here about the next step.`);
   }
-  if (new Date(i.expires_at) <= new Date()) return say(chatId, 'Your invitation has ended, so the test can no longer be opened. If the recruiter opens it again, send /start job and I will give you a new link.');
+  if (new Date(i.expires_at) <= new Date()) {
+    await say(chatId, 'Your link has run out, so the test cannot be opened now. I told the recruiter. If they open it again, the new link comes here.');
+    // the recruiter hears about it, once in 12 hours
+    if (i.app_id && !(await q(`SELECT 1 FROM hire_msgs WHERE app_id = $1 AND dir = 'bot' AND text LIKE 'Asked for the test again%' AND created_at > now() - interval '12 hours'`, [i.app_id])).rows[0]) {
+      await keep(i.app_id, 'bot', 'Asked for the test again, but the link has run out.');
+      for (const u of (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows) await db.notify(db.pool, u.id, 'hire', `${(r.data || {}).name || 'An applicant'} wants to take the test, but the link has run out`, `#/hiring?tab=chat&app=${i.app_id}`, { merge: true }).catch(() => {});
+    }
+    return;
+  }
   const n = +(r.data || {}).links || 1;
   if (n >= 6) return say(chatId, 'You have asked for a new link several times already. Use the last link I sent you above.');
   const token = db.token(), code = api().newCode();
@@ -80,6 +88,26 @@ async function again(r, chatId) {
   await move(r.tg_id, 'done', { ...r.data, links: n + 1 });
   await say(chatId, linkText(token, code, i.expires_at, true));
   if (i.app_id) await keep(i.app_id, 'bot', 'Asked again and got a new link to the test (the old one stopped working).');
+}
+
+// from the website: open the test again and send the new link, in one step. Saved answers stay. When Telegram does
+// not take the message, everything is put back, so the link they already have is not lost.
+async function sendLink(appId, days, byName) {
+  if (!bot().on()) return { error: 'The Telegram bot is off on this server.' };
+  if (!site()) return { error: 'The website does not know its own address (PUBLIC_URL), so it cannot make a link.' };
+  const r = (await q(`SELECT t.tg_id, t.chat_id, t.data, a.submitted_at, i.id, i.token_hash, i.code_hash, i.expires_at, i.revoked_at FROM hire_tg t JOIN hire_apps a ON a.invite_id = t.invite_id JOIN hire_invites i ON i.id = a.invite_id WHERE a.id = $1`, [appId])).rows[0];
+  if (!r) return { error: 'This applicant did not come through the bot, so there is no chat to send a link to.' };
+  if (r.submitted_at) return { error: 'This applicant already sent in the test.' };
+  const token = db.token(), code = api().newCode();
+  const until = (await q(`UPDATE hire_invites SET token_hash = $2, code_hash = $3, revoked_at = NULL, expires_at = greatest(expires_at, now() + make_interval(days => $4)) WHERE id = $1 RETURNING expires_at`, [r.id, sha(token), api().hashCode(code), days])).rows[0].expires_at;
+  try { await say(r.chat_id, linkText(token, code, until, true)); }
+  catch (e) {
+    await q(`UPDATE hire_invites SET token_hash = $2, code_hash = $3, revoked_at = $4, expires_at = $5 WHERE id = $1 AND token_hash = $6`, [r.id, r.token_hash, r.code_hash, r.revoked_at, r.expires_at, sha(token)]);
+    return { error: /blocked|deactivated|chat not found/i.test(e.message) ? 'Not delivered: the applicant blocked the bot or deleted the chat.' : 'Not delivered: ' + e.message };
+  }
+  await move(r.tg_id, 'done', { ...r.data, links: 1 }); // and they can ask the bot for it again
+  await keep(appId, 'bot', `${byName} sent a new link to the test. It is open until ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.`);
+  return { ok: true };
 }
 
 // passed stage 1 but lost the link: a fresh one for the computer test. While the test may be running in a browser the
@@ -203,4 +231,4 @@ async function sendTo(appId, text, byName) {
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, plainStart, tell, sendTo, shareLink, open, site, plain, lineOf };
+module.exports = { privateMessage, onButton, plainStart, tell, sendTo, sendLink, shareLink, open, site, plain, lineOf };

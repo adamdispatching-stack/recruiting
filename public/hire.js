@@ -134,7 +134,8 @@
     const a = A; const sub = [a.contact.telegram, a.contact.city].filter(Boolean).join(' · ') || a.ref;
     return `<header class="hchead"><a class="hcback" href="#/hiring?tab=chat" aria-label="Back to all chats">←</a>${App.avatar(a.contact.name || a.ref)}<div class="hcwho"><b>${esc(a.contact.name || a.ref)}</b><span>${esc(sub)}</span></div>${stBadge(a.status)}<a class="btn plain sm" href="#/hiring?app=${a.id}">Application</a></header>
       <div class="hctalk" id="hc-talk" tabindex="0" aria-label="Conversation">${bubbles()}</div>
-      ${a.chat ? `<form class="hcform" id="hc-form"><div class="hitpl">${TEMPLATES.map((t, i) => `<button type="button" class="linkbtn" data-act="hiTpl" data-i="${i}">${t[0]}</button>`).join('')}</div><div class="hcline"><textarea id="hi-msg" rows="1" maxlength="3500" placeholder="Write a message" aria-label="Message to ${esc(a.contact.name || 'the applicant')}"></textarea><button class="btn primary">Send</button></div></form>` : '<p class="hcnone">This applicant is not connected to the bot, so you cannot write here.</p>'}`;
+      ${a.chat && a.closed && a.status === 'In progress' ? `<div class="hcended"><span><b>${a.closed === 'revoked' ? 'The invitation was cancelled.' : `The test link ran out on ${esc(day(a.expiresAt))}.`}</b> Saved answers are kept.</span><button type="button" class="btn primary sm" data-act="hiNewLink">Send a new link, 3 days</button></div>` : ''}
+      ${a.chat ? `<form class="hcform" id="hc-form"><div class="hitpl">${!a.submittedAt && !a.closed && a.status === 'In progress' ? '<button type="button" class="linkbtn" data-act="hiNewLink" title="The old link stops working. Saved answers are kept.">Send a new test link</button>' : ''}${TEMPLATES.map((t, i) => `<button type="button" class="linkbtn" data-act="hiTpl" data-i="${i}">${t[0]}</button>`).join('')}</div><div class="hcline"><textarea id="hi-msg" rows="1" maxlength="3500" placeholder="Write a message" aria-label="Message to ${esc(a.contact.name || 'the applicant')}"></textarea><button class="btn primary">Send</button></div></form>` : '<p class="hcnone">This applicant is not connected to the bot, so you cannot write here.</p>'}`;
   }
   const grow = (el) => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; };
   async function openChat(id) {
@@ -181,6 +182,11 @@
     clearInterval(C.timer); C.timer = setInterval(() => { if (!$('#hc')) { clearInterval(C.timer); C.timer = null; } else document.dispatchEvent(new Event('hireread')); }, 8000);
     await openChat(id);
   }
+  on('hiNewLink', async (b) => {
+    const id = C.id; if (!id || b.disabled) return; b.disabled = true;
+    try { await api(`/api/hire/apps/${id}/new-link`, { method: 'POST' }); toast('New link sent'); const row = D.apps.find((a) => a.id === id); if (row) row.closed = false; if (C.id === id && $('#hc-pane')) await openChat(id); }
+    catch (e) { toast(e.message, true); if (b.isConnected) b.disabled = false; }
+  });
   on('hcOnly', () => { C.only = !C.only; drawChatList(); });
   function appsTab(miss) {
     const waitingAi = D.apps.filter((a) => a.submittedAt && a.total === null).length;

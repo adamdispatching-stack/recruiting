@@ -320,6 +320,7 @@ module.exports = (app) => {
       ai: a.ai ? { criteria: a.ai.criteria, summary: a.ai.summary, concerns: a.ai.concerns, invented: a.ai.invented || '', odd: !!a.ai.odd, at: a.ai.at, demo: !!a.ai.demo } : null, aiError: a.ai_error || '', aiOn: require('./claude').on(), after: (H.cleanAnswers(a.answers).after || []),
       mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
       chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at, media - 'id' AS media FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
+      closed: a.submitted_at ? '' : a.revoked_at ? 'revoked' : new Date(a.expires_at) <= new Date() ? 'expired' : '', expiresAt: a.expires_at,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
       voice: (await q(`SELECT seconds, created_at FROM hire_voice WHERE app_id = $1`, [a.id])).rows[0] || null, stage2State: a.submitted_at ? stage2State(a) : 'wait', stage2: H2.view(a), stage2Starts: a.stage2_starts || 0, stage2StartedAt: a.stage2_started_at || null,
       tell: a.tell_kind ? { kind: a.tell_kind, due: a.tell_due } : null };
@@ -377,6 +378,13 @@ module.exports = (app) => {
     const r = await require('./tg/hire').sendTo(id, text, req.user.name);
     if (r.error) return res.status(400).json({ error: r.error });
     res.json({ app: await full(id) });
+  }));
+  // open the test again for an applicant from the bot, and send them the new link
+  app.post('/api/hire/apps/:id/new-link', admin, wrap(async (req, res) => {
+    const id = +req.params.id || 0; const r = await require('./tg/hire').sendLink(id, 3, req.user.name);
+    if (r.error) return res.status(400).json({ error: r.error });
+    const a = await full(id); await act(req.user, 'admin', null, `Sent a new test link to ${a.contact.name || a.ref}`);
+    res.json({ app: a });
   }));
   // replies count as read once the recruiter has the page open. upTo is the last message on the screen: one that
   // came a moment later stays new.
