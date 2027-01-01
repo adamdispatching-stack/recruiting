@@ -4,7 +4,9 @@
 // what people mean, attention to detail, ownership, prioritization, learning from feedback, English, computer use.
 // No dispatch experience is needed, so nothing here looks at experience, at how a candidate rates their own English,
 // or at how often a word appears: only at what they entered and wrote.
-const STATUSES = ['In progress', 'Needs review', 'Shortlisted', 'Interview', 'Hired', 'Not selected'];
+const STATUSES = ['In progress', 'Needs review', 'Shortlisted', 'Interview', 'Probation', 'Hired', 'Not selected'];
+// the three shifts of the office, Tashkent time; start and end in hours
+const SHIFTS = [{ key: 'day', label: '9:00 AM to 6:00 PM', from: 9, to: 18 }, { key: 'evening', label: '5:00 PM to 2:00 AM', from: 17, to: 2 }, { key: 'night', label: '1:00 AM to 10:00 AM', from: 1, to: 10 }];
 const WEIGHTS = { solve: 20, context: 20, detail: 15, own: 15, aware: 10, learn: 10, english: 5, computer: 5 };
 const CATS = { solve: 'Problem-solving and resourcefulness', context: 'Context comprehension', detail: 'Attention to detail', own: 'Proactivity and ownership',
   aware: 'Situational awareness and prioritization', learn: 'Learning ability and adaptability', english: 'English communication', computer: 'Computer literacy' };
@@ -413,4 +415,4 @@ function missing(contact, answers) {
   return out;
 }
 
-module.exports = { STATUSES, WEIGHTS, CATS, SHORT, MINIMUM, RULES, TASKS, TASK_KEYS, LAST_STEP, MINUTES, CONTACT, LEVELS, CRITERIA, CRIT_KEYS, AI_KEYS, INTERVIEW, TOOL, SYSTEM, autoCheck, parseTime, scoreOf, aiBody, aiClean, cleanContact, cleanAnswers, missing };
+module.exports = { STATUSES, SHIFTS, WEIGHTS, CATS, SHORT, MINIMUM, RULES, TASKS, TASK_KEYS, LAST_STEP, MINUTES, CONTACT, LEVELS, CRITERIA, CRIT_KEYS, AI_KEYS, INTERVIEW, TOOL, SYSTEM, autoCheck, parseTime, scoreOf, aiBody, aiClean, cleanContact, cleanAnswers, missing };

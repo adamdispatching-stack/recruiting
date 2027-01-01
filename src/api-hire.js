@@ -26,7 +26,15 @@ const where = (key) => { const k = String(key || '').trim(); const c = codeOf(k)
 const STATE = `CASE WHEN a.submitted_at IS NOT NULL THEN 'submitted' WHEN i.revoked_at IS NOT NULL THEN 'revoked' WHEN i.expires_at <= now() THEN 'expired' WHEN a.id IS NOT NULL THEN 'in progress' ELSE 'active' END`;
 const refOf = (id) => 'DH-' + String(id).padStart(4, '0');
 // stage 2 opens for an applicant the recruiter moved on (Shortlisted or later) and is taken once
-const PASSED = ['Shortlisted', 'Interview', 'Hired'];
+const PASSED = ['Shortlisted', 'Interview', 'Probation', 'Hired'];
+// probation: one month from the day it starts, in the office's own time
+const PROB = 'Probation';
+const officeDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const plusMonth = (d) => { const [y, m, x] = d.split('-').map(Number); return new Date(Date.UTC(y, m, Math.min(x, new Date(Date.UTC(y, m + 1, 0)).getUTCDate()))).toISOString().slice(0, 10); };
+const isDay = (v) => /^20\d\d-\d\d-\d\d$/.test(v) && !isNaN(new Date(v)) && new Date(v).toISOString().slice(0, 10) === v;
+// what is kept when somebody goes on probation: the shift and dates they had stay when it was a wrong click
+const probStart = (a) => { const old = a.probation || {}; const today = officeDay(); const keep = old.end && old.end >= today;
+  return { shift: old.shift || null, group: !!old.group, start: keep ? old.start : today, end: keep ? old.end : plusMonth(today), from: a.status }; };
 const stage2State = (a) => (a.stage2_at ? 'done' : !PASSED.includes(a.status) ? 'wait' : (a.stage2_starts || 0) >= H2.MAX_STARTS ? 'blocked' : 'open');
 // the applicant's own computer test, made the first time it is opened
 const receipt = (a) => ({ ref: refOf(a.id), submittedAt: a.submitted_at, name: (a.contact || {}).name || '', stage2: stage2State(a), stage2Minutes: H2.MINUTES, stage2Starts: a.stage2_starts || 0 });
@@ -223,7 +231,7 @@ module.exports = (app) => {
       else if (new Date(i.expires_at) <= new Date()) refuse = [410, { error: 'This invitation has expired. Ask the recruiter for a new one.', code: 'expired' }];
       else {
         await c.query(`INSERT INTO hire_apps (invite_id) VALUES ($1) ON CONFLICT (invite_id) DO NOTHING`, [inv.id]);
-        done = (await c.query(`UPDATE hire_apps SET contact = $2::jsonb, answers = $3::jsonb, auto = $4::jsonb, saved_at = now(), submitted_at = now(), status = 'Needs review'
+        done = (await c.query(`UPDATE hire_apps SET contact = $2::jsonb, answers = $3::jsonb, auto = $4::jsonb, saved_at = now(), submitted_at = now(), status = CASE WHEN status = 'Probation' THEN status ELSE 'Needs review' END
           WHERE invite_id = $1 AND submitted_at IS NULL RETURNING *`, [inv.id, JSON.stringify(contact), JSON.stringify(answers), JSON.stringify(H.autoCheck(answers))])).rows[0];
         if (!done) { const a = (await c.query(`SELECT * FROM hire_apps WHERE invite_id = $1`, [inv.id])).rows[0]; refuse = [409, { error: 'This application was already submitted and can no longer be changed.', code: 'submitted', receipt: receipt(a) }]; }
       }
@@ -248,16 +256,16 @@ module.exports = (app) => {
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
     const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.media last_media, lm.created_at last_at,
-      t.dir talk_dir, t.text talk_text, t.media talk_media, t.created_at talk_at, EXISTS (SELECT 1 FROM hire_tg g WHERE g.invite_id = a.invite_id) chat FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
+      t.dir talk_dir, t.text talk_text, t.media talk_media, t.created_at talk_at, EXISTS (SELECT 1 FROM hire_tg g WHERE g.invite_id = a.invite_id) chat, ${require('./tg/hire').SEEN_SQL} seen_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
       LEFT JOIN LATERAL (SELECT text, media, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true
       -- the last line of the conversation: what a person wrote, and the bot's own lines only when nobody wrote yet
       LEFT JOIN LATERAL (SELECT dir, text, media, created_at FROM hire_msgs m WHERE m.app_id = a.id ORDER BY (m.dir = 'bot'), m.id DESC LIMIT 1) t ON true ORDER BY a.id DESC`);
     const un = require('./tg/bot').on() ? await unfinished() : []; const due = un.filter((a) => !a.recent);
     const remind = { due: due.length, recent: un.length - due.length, preview: due[0] ? require('./tg/hire').plain(remindText(due[0])) : '' };
     const line = require('./tg/hire').lineOf;
-    res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
+    res.json({ remind, shifts: H.SHIFTS, today: officeDay(), role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, tells: a.chat && require('./tg/bot').on() ? ['Shortlisted', 'Not selected'].filter((s) => s !== a.status && tellKind({ ...a, status: s })) : [], lastMsg: a.last_at ? { text: line(a.last_text, a.last_media).slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_at ? { dir: a.talk_dir, text: line(a.talk_text, a.talk_media).slice(0, 160), at: a.talk_at } : null,
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, prob: a.status === PROB ? { ...(a.probation || {}), note: (a.notes || []).slice(-1)[0] || null } : null, tells: a.chat && a.status !== PROB && require('./tg/bot').on() ? ['Shortlisted', 'Not selected'].filter((s) => s !== a.status && tellKind({ ...a, status: s })) : [], lastMsg: a.last_at ? { text: line(a.last_text, a.last_media).slice(0, 240), at: a.last_at } : null, chat: a.chat, seenAt: a.seen_at || null, talk: a.talk_at ? { dir: a.talk_dir, text: line(a.talk_text, a.talk_media).slice(0, 160), at: a.talk_at } : null,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));
@@ -311,14 +319,14 @@ module.exports = (app) => {
 
   // one application: the answers, what was checked, the scores with their reasons, notes, the interview
   const full = async (id) => {
-    const a = (await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, i.created_at invited_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id WHERE a.id = $1`, [id])).rows[0];
+    const a = (await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, i.created_at invited_at, ${require('./tg/hire').SEEN_SQL} seen_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id WHERE a.id = $1`, [id])).rows[0];
     if (!a) return null;
     const s = H.scoreOf(a);
     return { id: a.id, ref: refOf(a.id), label: a.label, status: a.status, contact: H.cleanContact(a.contact), answers: H.cleanAnswers(a.answers), startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at,
       minutes: a.submitted_at ? Math.max(1, Math.round((new Date(a.submitted_at) - new Date(a.started_at)) / 60000)) : null,
       score: { total: s.total, cats: s.cats, level: s.level, from: s.from, below: s.below, checks: s.auto.checks },
       ai: a.ai ? { criteria: a.ai.criteria, summary: a.ai.summary, concerns: a.ai.concerns, invented: a.ai.invented || '', odd: !!a.ai.odd, at: a.ai.at, demo: !!a.ai.demo } : null, aiError: a.ai_error || '', aiOn: require('./claude').on(), after: (H.cleanAnswers(a.answers).after || []),
-      mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
+      seenAt: a.seen_at || null, prob: a.status === PROB ? a.probation || {} : null, mine: a.scores || {}, notes: a.notes || [], interview: a.interview || {},
       chat: !!(await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0], messages: (await q(`SELECT id, dir, text, by_name, created_at, read_at, media - 'id' AS media FROM hire_msgs WHERE app_id = $1 ORDER BY id`, [a.id])).rows,
       closed: a.submitted_at ? '' : a.revoked_at ? 'revoked' : new Date(a.expires_at) <= new Date() ? 'expired' : '', expiresAt: a.expires_at,
       intake: a.intake || null, certificate: (await q(`SELECT name, mime FROM hire_files WHERE app_id = $1`, [a.id])).rows[0] || null,
@@ -402,9 +410,11 @@ module.exports = (app) => {
   // a new status, and the bot's message that goes with it a few minutes later (not when tell is false)
   const setStatus = async (a, status, user, tell = true) => {
     await q(`UPDATE hire_apps SET status = $2 WHERE id = $1`, [a.id, status]);
+    if (status === PROB && a.status !== PROB) await q(`UPDATE hire_apps SET probation = $2::jsonb WHERE id = $1`, [a.id, JSON.stringify(probStart(a))]);
     await act(user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(a.id)}: ${status}`);
     if (status === a.status) return null;
-    const kind = tell && require('./tg/bot').on() && (await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0] ? tellKind({ ...a, status }) : null;
+    // after working with us nobody gets the general "we will not move forward" line: that talk is yours
+    const kind = tell && a.status !== PROB && require('./tg/bot').on() && (await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0] ? tellKind({ ...a, status }) : null;
     await q(`UPDATE hire_apps SET tell_kind = $2, tell_due = CASE WHEN $2::text IS NULL THEN NULL ELSE now() + make_interval(secs => $3) END WHERE id = $1`, [a.id, kind, TELL_DELAY()]);
     return kind;
   };
@@ -424,21 +434,41 @@ module.exports = (app) => {
     if (!H.STATUSES.includes(b.status) || b.status === 'In progress') return res.status(400).json({ error: 'No such status' });
     let done = 0, skipped = 0, told = 0;
     for (const a of list) {
-      if (!a.submitted_at && b.status !== 'Not selected') { skipped++; continue; } // the test is not finished: nothing to move on yet
+      if (!a.submitted_at && ![PROB, 'Not selected'].includes(b.status) && a.status !== PROB) { skipped++; continue; } // the test is not finished: nothing to move on yet
       if (a.status === b.status) { done++; continue; }
       if (await setStatus(a, b.status, req.user, b.tell !== false)) told++;
       done++;
     }
     res.json({ done, skipped, told });
   }));
+  // put people on probation, all on one shift
+  app.post('/api/hire/probation', admin, wrap(async (req, res) => {
+    const b = req.body || {}; const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number))].filter((n) => Number.isInteger(n) && n > 0).slice(0, 200) : [];
+    if (!ids.length) return res.status(400).json({ error: 'Select people first' });
+    if (b.shift && !H.SHIFTS.some((s) => s.key === b.shift)) return res.status(400).json({ error: 'No such shift' });
+    const list = (await q(`SELECT * FROM hire_apps WHERE id = ANY($1::int[]) AND status <> $2 ORDER BY id`, [ids, PROB])).rows;
+    for (const a of list) { await setStatus(a, PROB, req.user); if (b.shift) await q(`UPDATE hire_apps SET probation = probation || jsonb_build_object('shift', $2::text) WHERE id = $1`, [a.id, b.shift]); }
+    res.json({ done: list.length });
+  }));
   app.patch('/api/hire/apps/:id', admin, wrap(async (req, res) => {
     const id = +req.params.id || 0; const b = req.body || {};
     const a = (await q(`SELECT * FROM hire_apps WHERE id = $1`, [id])).rows[0]; if (!a) return res.status(404).json({ error: 'Application not found' });
     if (b.status !== undefined) {
       if (!H.STATUSES.includes(b.status)) return res.status(400).json({ error: 'No such status' });
-      if (!a.submitted_at && !['In progress', 'Not selected'].includes(b.status)) return res.status(400).json({ error: 'This application is not submitted yet' });
+      if (!a.submitted_at && !['In progress', 'Not selected', PROB].includes(b.status) && a.status !== PROB) return res.status(400).json({ error: 'This application is not submitted yet' });
       if (a.submitted_at && b.status === 'In progress') return res.status(400).json({ error: 'A submitted application cannot go back to In progress' });
       await setStatus(a, b.status, req.user);
+    }
+    // on probation: the shift, the dates, and whether they are in the training group
+    if (b.probation && typeof b.probation === 'object') {
+      const now = (await q(`SELECT status, probation FROM hire_apps WHERE id = $1`, [id])).rows[0]; if (now.status !== PROB) return res.status(400).json({ error: 'This person is not on probation' });
+      const x = b.probation; const p = { ...(now.probation || {}) };
+      if (x.shift !== undefined) { if (x.shift && !H.SHIFTS.some((s) => s.key === x.shift)) return res.status(400).json({ error: 'No such shift' }); p.shift = x.shift || null; }
+      if (x.group !== undefined) p.group = !!x.group;
+      for (const k of ['start', 'end']) if (x[k] !== undefined) { if (!isDay(String(x[k]))) return res.status(400).json({ error: 'Pick the date' }); p[k] = x[k]; }
+      if (x.month === true) { const t = officeDay(); p.end = plusMonth(p.end && p.end > t ? p.end : t); }
+      if (p.start && p.end && p.end <= p.start) return res.status(400).json({ error: 'The last day must be after the first day' });
+      await q(`UPDATE hire_apps SET probation = $2::jsonb WHERE id = $1`, [id, JSON.stringify(p)]);
     }
     if (b.scores && typeof b.scores === 'object') {
       const set = { ...(a.scores || {}) };

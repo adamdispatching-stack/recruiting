@@ -4,7 +4,7 @@
   const { $, esc, view, S, api, toast, on, onChange, header, dialog, route, go, plural } = App;
   const when = (iso) => (iso ? new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '');
-  const ST = { 'In progress': 'prog', 'Needs review': 'review', Shortlisted: 'short', Interview: 'iv', Hired: 'hired', 'Not selected': 'no' };
+  const ST = { 'In progress': 'prog', 'Needs review': 'review', Shortlisted: 'short', Interview: 'iv', Probation: 'prob', Hired: 'hired', 'Not selected': 'no' };
   const stBadge = (s) => `<span class="hist ${ST[s] || ''}">${esc(s)}</span>`;
   const INV = { active: 'Not opened yet', 'in progress': 'In progress', submitted: 'Submitted', expired: 'Expired', revoked: 'Cancelled' };
   const LV = ['Missing', 'Weak', 'Acceptable', 'Strong'];
@@ -118,21 +118,77 @@
     if (appId) return viewApp(appId);
     sel.clear(); const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
     document.title = 'Dispatcher hiring · FleetHire';
-    const tab = ['invites', 'job'].includes(params.get('tab')) ? params.get('tab') : 'apps'; const miss = roleMissing();
+    const tab = ['invites', 'job', 'probation'].includes(params.get('tab')) ? params.get('tab') : 'apps'; const miss = roleMissing();
     const botOpen = D.bot.link && D.bot.open;
     view.innerHTML = header('hiring') + `<main class="hiring">
       ${App.pageHead('Dispatcher hiring', 'Applicants are tested and ranked here. Who moves on is your decision.', `${botOpen ? '<button class="btn plain lg" data-act="hiCopyBot" title="One link for everybody: share it in a job post">Copy the job link</button>' : ''}<button class="btn primary lg" data-act="hiInvite">${App.plus} New invitation</button>`)}
       ${tabsHtml(tab, miss)}
-      ${tab === 'apps' ? appsTab(miss) : tab === 'invites' ? invTab() : jobTab(miss)}
+      ${tab === 'apps' ? appsTab(miss) : tab === 'probation' ? '<div id="hp"></div>' : tab === 'invites' ? invTab() : jobTab(miss)}
     </main>`;
+    drawProb();
     const qEl = $('#hi-q'); if (qEl) { qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); drawBulk(); }; drawList(); }
   }
   function tabsHtml(tab, miss = roleMissing()) {
     const openInv = D.invites.filter((i) => i.state === 'active').length; const nw = wrote().length;
     const t = (k, label, extra = '') => `<a href="#/hiring${k === 'apps' ? '' : '?tab=' + k}"${tab === k ? ' class="on" aria-current="page"' : ''}>${label}${extra}</a>`;
-    return `<nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span><span class="cnt rev" id="hi-tabrev" title="Applicants to review"${toReview().length ? '' : ' hidden'}>${toReview().length} to review</span>`)}${t('chat', 'Messages', `<span class="cnt new" id="hi-tabnew" title="Applicants with new messages"${nw ? '' : ' hidden'}>${nw}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>`;
+    return `<nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span><span class="cnt rev" id="hi-tabrev" title="Applicants to review"${toReview().length ? '' : ' hidden'}>${toReview().length} to review</span>`)}${t('probation', 'Probation', onProb().length ? `<span class="cnt" title="People on probation">${onProb().length}</span>` : '')}${t('chat', 'Messages', `<span class="cnt new" id="hi-tabnew" title="Applicants with new messages"${nw ? '' : ' hidden'}>${nw}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>`;
   }
   function drawTabNew() { const b = $('#hi-tabnew'); if (b) { const n = wrote().length; b.textContent = n; b.hidden = !n; } const r = $('#hi-tabrev'); if (r) { const n = toReview().length; r.textContent = `${n} to review`; r.hidden = !n; } }
+
+  // ---------- probation: everybody on trial, by shift, so nobody is forgotten ----------
+  const PROB = 'Probation';
+  const onProb = () => D.apps.filter((a) => a.status === PROB).sort((a, b) => String((a.prob || {}).end || '').localeCompare(String((b.prob || {}).end || '')) || a.name.localeCompare(b.name));
+  const dDay = (d) => new Date(d + 'T12:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const days = (from, to) => Math.round((new Date(to) - new Date(from)) / 86400000);
+  const shiftOn = (s) => { const h = ((Date.now() / 3600000) + 5) % 24; return s.from < s.to ? h >= s.from && h < s.to : h >= s.from || h < s.to; }; // Tashkent is UTC+5 all year
+  function probRow(a) {
+    const p = a.prob || {}; const left = p.end ? days(D.today, p.end) : null; const total = p.start && p.end ? days(p.start, p.end) : 0; const at = p.start ? days(p.start, D.today) + 1 : 0;
+    const when2 = left === null ? 'No dates' : at < 1 ? `Starts ${dDay(p.start)}` : left < 0 ? `Ended ${dDay(p.end)}` : left === 0 ? 'Last day today' : `Day ${Math.min(at, total)} of ${total}`;
+    return `<li class="hpr${left !== null && left <= 3 ? ' due' : ''}"><div class="hpwho">${App.avatar(a.name, 'xs')}<div><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || a.ref)}</b></a><div class="small mut">${esc(a.telegram || a.ref)}</div></div></div>
+      <div class="hpday"><b>${when2}</b><button type="button" class="linkbtn" data-act="hpDates" data-id="${a.id}" title="Change the dates">${p.start ? `${dDay(p.start)} to ${dDay(p.end)}` : 'Set dates'}</button></div>
+      <div class="hpnote">${p.note ? `<span title="${esc(p.note.text)}">${esc(p.note.text)}</span><div class="small mut">${esc(ago(p.note.at))}</div>` : '<span class="mut">No notes yet</span>'}</div>
+      <label class="hpgrp"><input type="checkbox" data-ch="hpGroup" data-id="${a.id}"${p.group ? ' checked' : ''}>In group</label>
+      <div class="hpacts">${a.chat ? `<a class="btn plain sm" href="#/hiring?tab=chat&app=${a.id}">Message${a.unread ? `<span class="hinew">${a.unread}</span>` : ''}</a>` : ''}<button type="button" class="btn plain sm" data-act="hpNote" data-id="${a.id}">Add note</button>
+        <select data-ch="hpShift" data-id="${a.id}" aria-label="Shift of ${esc(a.name || a.ref)}"><option value="">Pick shift</option>${D.shifts.map((s) => `<option value="${s.key}"${p.shift === s.key ? ' selected' : ''}>${esc(s.label)}</option>`).join('')}</select>
+        <select data-ch="hpDo" data-id="${a.id}" aria-label="Decision for ${esc(a.name || a.ref)}"><option value="">Decide</option><option value="Hired">Hire</option><option value="month">One more month</option><option value="Not selected">Did not pass</option><option value="back">Take off this list</option></select></div></li>`;
+  }
+  function drawProb() {
+    const box = $('#hp'); if (!box) return; const all = onProb(); const of = (k) => all.filter((a) => ((a.prob || {}).shift || '') === k);
+    const due = all.filter((a) => (a.prob || {}).end && days(D.today, a.prob.end) <= 3).length; const out = all.filter((a) => !(a.prob || {}).group).length; const none = of('');
+    const group = (title, list, extra = '', cls = '') => `<section class="card hpg${cls}"><h3>${title}<span class="cnt">${list.length}</span>${extra}</h3>${list.length ? `<ul>${list.map(probRow).join('')}</ul>` : '<p class="hint">Nobody on this shift yet.</p>'}</section>`;
+    box.innerHTML = `<div class="hptop"><p><b>${all.length === 1 ? '1 person' : all.length + ' people'} on probation</b>${[due ? `${due} to decide on` : '', all.length && out ? `${out} not in the training group` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('')}</p><button type="button" class="btn primary" data-act="hpAdd">${App.plus} Add people</button></div>
+      ${!all.length ? '<section class="card"><div class="hiempty"><b>Nobody on probation yet</b><p>Pick a shift, tick the people who work it, and they stay here until you decide.</p></div></section>'
+        : `${none.length ? group('No shift yet', none, '', ' noshift') : ''}${D.shifts.map((s) => group(esc(s.label), of(s.key), shiftOn(s) ? '<span class="hpon">On shift now</span>' : '')).join('')}<p class="hint">Shifts are in Tashkent time. The bot does not write to anybody when you change something here.</p>`}`;
+  }
+  async function probSave(id, body, said) {
+    try { await api('/api/hire/apps/' + id, { method: 'PATCH', body }); if (said) toast(said); } catch (e) { toast(e.message, true); }
+    const next = await api('/api/hire'); if (!$('#hp')) return; D = next; drawProb(); const t = document.querySelector('.hitabs a.on .cnt'); if (t) t.textContent = onProb().length;
+  }
+  const pOf = (el) => D.apps.find((a) => a.id === +el.dataset.id);
+  onChange('hpShift', (el) => probSave(+el.dataset.id, { probation: { shift: el.value } }, 'Shift saved'));
+  onChange('hpGroup', (el) => probSave(+el.dataset.id, { probation: { group: el.checked } }));
+  onChange('hpDo', (el) => { const a = pOf(el), v = el.value; if (!a || !v) return; const n = a.name || a.ref;
+    return v === 'month' ? probSave(a.id, { probation: { month: true } }, `${n}: one more month`) : v === 'back' ? probSave(a.id, { status: (a.prob || {}).from || 'Interview' }, `${n} is back to ${(a.prob || {}).from || 'Interview'}`) : probSave(a.id, { status: v }, v === 'Hired' ? `${n} is hired` : `${n}: not selected. The bot does not tell them`); });
+  on('hpDates', (b) => { const a = pOf(b), p = a.prob || {};
+    dialog(`<form class="dform" id="hp-dates" data-id="${a.id}"><h2>Probation of ${esc(a.name || a.ref)}</h2><div class="grid2"><label class="fld">First day<input type="date" id="hp-start" required value="${p.start || D.today}"></label><label class="fld">Last day<input type="date" id="hp-end" required value="${p.end || ''}"></label></div><div class="acts"><button class="btn primary">Save</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`); });
+  on('hpNote', (b) => { const a = pOf(b);
+    dialog(`<form class="dform" id="hp-note" data-id="${a.id}"><h2>Note about ${esc(a.name || a.ref)}</h2><label class="fld">How are they doing? Only admins see this<textarea id="hp-text" rows="4" maxlength="2000" required></textarea></label><div class="acts"><button class="btn primary">Save</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`); });
+  on('hpAdd', () => { const order = ['Hired', 'Interview', 'Shortlisted', 'Needs review', 'In progress', 'Not selected'];
+    const list = D.apps.filter((a) => a.status !== PROB).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (a.name || '~').localeCompare(b.name || '~'));
+    dialog(`<form class="dform" id="hp-add"><h2>Add people to probation</h2><label class="fld">Their shift, Tashkent time<select id="hp-sh">${D.shifts.map((s) => `<option value="${s.key}">${esc(s.label)}</option>`).join('')}<option value="">Not decided yet</option></select></label>
+      <input type="search" id="hp-q" placeholder="Search name or Telegram" aria-label="Search applicants"><div class="hppick">${list.map((a) => `<label data-n="${esc((a.name + ' ' + a.telegram + ' ' + a.ref).toLowerCase())}"><input type="checkbox" value="${a.id}"><b>${esc(a.name || a.ref)}</b>${stBadge(a.status)}</label>`).join('') || '<p class="hint">No applicants left to add.</p>'}</div>
+      <p class="hint">Probation starts today and lasts one month. You can change the dates afterwards.</p><div class="acts"><button class="btn primary" id="hp-go" disabled>Add</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></form>`);
+    const f = $('#hp-add'); $('#hp-q').oninput = (e) => { const v = e.target.value.trim().toLowerCase(); f.querySelectorAll('.hppick label').forEach((l) => { l.hidden = !l.dataset.n.includes(v); }); };
+    f.querySelector('.hppick').onchange = () => { const n = f.querySelectorAll('.hppick input:checked').length; $('#hp-go').disabled = !n; $('#hp-go').textContent = n ? `Add ${n}` : 'Add'; }; });
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; if (!['hp-add', 'hp-note', 'hp-dates'].includes(f.id)) return; e.preventDefault(); const go1 = f.querySelector('.btn.primary'); if (go1.disabled) return; go1.disabled = true; const id = f.dataset.id;
+    try {
+      if (f.id === 'hp-add') { const r = await api('/api/hire/probation', { method: 'POST', body: { ids: [...f.querySelectorAll('.hppick input:checked')].map((x) => +x.value), shift: $('#hp-sh').value } }); toast(`${r.done === 1 ? '1 person' : r.done + ' people'} added`); }
+      else if (f.id === 'hp-note') await api(`/api/hire/apps/${id}/notes`, { method: 'POST', body: { text: $('#hp-text').value } });
+      else await api('/api/hire/apps/' + id, { method: 'PATCH', body: { probation: { start: $('#hp-start').value, end: $('#hp-end').value } } });
+      $('#dlg').close(); App.render();
+    } catch (x) { toast(x.message, true); go1.disabled = false; }
+  });
 
   // ---------- messages, as in Telegram: everybody on the left with the last message, the conversation on the right ----------
   const C = { id: 0, q: '', only: false, drafts: {}, busy: false, timer: null }; // the open chat, the search, and what is typed but not sent, per person
@@ -147,14 +203,19 @@
     if (!all.length) return '<p class="hcnone">No chats yet. When somebody registers through the bot, the chat shows here.</p>';
     if (!list.length) return `<p class="hcnone">${C.only && !needle ? 'No new messages.' : 'Nobody matches this search.'}</p>`;
     return list.map((a) => { const draft = a.id !== C.id && (C.drafts[a.id] || '').trim(); const t = a.talk;
-      const last = draft ? `<em>Draft:</em> ${esc(draft)}` : t ? `${t.dir === 'out' ? '<i>You:</i> ' : t.dir === 'bot' ? '<i>Bot:</i> ' : ''}${esc(t.text)}` : 'No messages yet';
+      const last = draft ? `<em>Draft:</em> ${esc(draft)}` : t ? `${t.dir === 'out' ? `${ticks(t.at, a.seenAt)}<i>You:</i> ` : t.dir === 'bot' ? '<i>Bot:</i> ' : ''}${esc(t.text)}` : 'No messages yet';
       return `<a class="hcrow${a.id === C.id ? ' on' : ''}${a.unread ? ' isnew' : ''}" href="#/hiring?tab=chat&app=${a.id}"${a.id === C.id ? ' aria-current="true"' : ''}>${App.avatar(a.name || a.ref)}<span class="hcl"><b>${esc(a.name || a.ref)}</b><time>${t ? esc(shortWhen(t.at)) : ''}</time><span class="hct">${last}</span>${a.unread ? `<span class="hinew" aria-label="${a.unread} new">${a.unread}</span>` : ''}</span></a>`; }).join('');
   }
   function drawChatList() { const el = $('#hc-list'); if (!el) return; el.innerHTML = chatListHtml(); drawTabNew(); const o = $('#hc-only'); if (o) { o.classList.toggle('on', C.only); o.setAttribute('aria-pressed', String(C.only)); } }
+  // one tick: sent. Two: seen. Telegram does not tell a bot about reading, so "seen" means they did something in the chat after it.
+  const TICK = { sent: '<svg viewBox="0 0 18 12" width="18" height="12" aria-hidden="true"><path d="m5 6.5 3 3L14 3"/></svg>', seen: '<svg viewBox="0 0 18 12" width="18" height="12" aria-hidden="true"><path d="m1.5 6.5 3 3L10.5 3M8.5 9l.5.5L15.5 3"/></svg>' };
+  const ticks = (at, seenAt, word) => { const ok = time(seenAt) > time(at);
+    return `<span class="hitk${ok ? ' on' : ''}" title="${ok ? 'Seen: they wrote or tapped something in the chat after this message' : 'Sent. Telegram does not tell bots when a message is read. This turns to Seen when they write, tap a button or react.'}">${ok ? TICK.seen : TICK.sent}${word ? (ok ? 'Seen' : 'Sent') : `<span class="sr">${ok ? 'Seen' : 'Sent'}</span>`}</span>`; };
+  const lastOut = () => A.messages.reduce((n, m, i) => (m.dir === 'out' ? i : n), -1); // the word goes under the newest one only
   function bubbles() {
     if (!A.messages.length) return '<p class="hcnone">No messages yet. Write the first one below.</p>';
-    const firstNew = A.messages.findIndex(isNew);
-    return A.messages.map((m, i) => `${!i || dayKey(m.created_at) !== dayKey(A.messages[i - 1].created_at) ? `<div class="hcday"><span>${esc(dayName(m.created_at))}</span></div>` : ''}${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="hcb hcb-${m.dir}" title="${esc(`${m.dir === 'in' ? A.contact.name || 'Applicant' : m.dir === 'out' ? m.by_name || 'You' : 'The bot'}, ${when(m.created_at)}`)}">${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}<time>${esc(clock(m.created_at))}</time></div>`).join('');
+    const firstNew = A.messages.findIndex(isNew), lo = lastOut();
+    return A.messages.map((m, i) => `${!i || dayKey(m.created_at) !== dayKey(A.messages[i - 1].created_at) ? `<div class="hcday"><span>${esc(dayName(m.created_at))}</span></div>` : ''}${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="hcb hcb-${m.dir}" title="${esc(`${m.dir === 'in' ? A.contact.name || 'Applicant' : m.dir === 'out' ? m.by_name || 'You' : 'The bot'}, ${when(m.created_at)}`)}">${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}<time>${esc(clock(m.created_at))}${m.dir === 'out' ? ticks(m.created_at, A.seenAt, i === lo) : ''}</time></div>`).join('');
   }
   function paneHtml() {
     const a = A; const sub = [a.contact.telegram, a.contact.city].filter(Boolean).join(' · ') || a.ref;
@@ -248,9 +309,10 @@
           const r = await api('/api/hire/apps/' + id); const talk = $('#hc-talk'); if (!talk || C.id !== id) return drawChatList();
           const end = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 80; A = r.app; talk.innerHTML = bubbles(); if (end) talk.scrollTop = talk.scrollHeight; seenHere();
         } else drawChatList();
-      } else if ($('#hi-list')) { const next = await api('/api/hire'); if ($('#hi-list')) { D = next; drawList(); drawTabNew(); } }
+      } else if ($('#hp')) { const next = await api('/api/hire'); const box = $('#hp'); if (box && !box.contains(document.activeElement)) { D = next; drawProb(); drawTabNew(); } }
+      else if ($('#hi-list')) { const next = await api('/api/hire'); if ($('#hi-list')) { D = next; drawList(); drawTabNew(); } }
       else if ($('#hi-app') && A && A.chat) { const id = A.id; const r = await api('/api/hire/apps/' + id); if (!$('#hi-app') || A.id !== id || r.app.messages.length === A.messages.length) return;
-        A.messages = r.app.messages; const box = $('#hi-talk'); if (box) { box.innerHTML = talkHtml(); const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; } markRead(); }
+        A.messages = r.app.messages; A.seenAt = r.app.seenAt; const box = $('#hi-talk'); if (box) { box.innerHTML = talkHtml(); const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; } markRead(); }
     } catch (e) { /* the next look brings it */ }
   });
   on('hiCopyBot', () => copy(D.bot.link, 'Link copied. Share it with candidates'));
@@ -270,7 +332,7 @@
   const names = (l) => `${l.slice(0, 5).map((a) => esc(a.name || a.ref)).join(', ')}${l.length > 5 ? ` and ${l.length - 5} more` : ''}`;
   let bulk = null; // what the open window is about
   onChange('hiBulkStatus', (el) => {
-    const status = el.value; el.value = ''; if (!status) return; const all = picked(); const list = all.filter((a) => a.submittedAt || status === 'Not selected'); const skip = all.length - list.length; const told = list.filter((a) => a.tells.includes(status)).length;
+    const status = el.value; el.value = ''; if (!status) return; const all = picked(); const list = all.filter((a) => a.submittedAt || a.status === PROB || ['Not selected', PROB].includes(status)); const skip = all.length - list.length; const told = list.filter((a) => a.tells.includes(status)).length;
     if (!list.length) return toast(`They have not finished the test, so they cannot be set to ${status}`, true);
     bulk = { ids: list.map((a) => a.id), status };
     dialog(`<div class="dform"><h2>Set ${plural(list.length, 'applicant')} to ${esc(status)}?</h2><p>${names(list)}</p>
@@ -410,8 +472,8 @@ ${esc(b.text)}</p>`
   const isNew = (m) => m.dir === 'in' && !m.read_at;
   function talkHtml() {
     const who = (m) => (m.dir === 'in' ? esc(A.contact.name || 'Applicant') : m.dir === 'out' ? esc(m.by_name || 'You') : 'Bot');
-    const firstNew = A.messages.findIndex(isNew);
-    return A.messages.length ? `<div class="hichat">${A.messages.map((m, i) => `${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="him him-${m.dir}${isNew(m) ? ' fresh' : ''}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}</span></div>${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}</div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>';
+    const firstNew = A.messages.findIndex(isNew), lo = lastOut();
+    return A.messages.length ? `<div class="hichat">${A.messages.map((m, i) => `${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="him him-${m.dir}${isNew(m) ? ' fresh' : ''}"><div class="himh"><b>${who(m)}</b><span>${esc(when(m.created_at))}${m.dir === 'out' ? ticks(m.created_at, A.seenAt, i === lo) : ''}</span></div>${mediaHtml(m)}${m.text ? `<p>${esc(m.text)}</p>` : ''}</div>`).join('')}</div>` : '<p class="hint">No messages yet.</p>';
   }
   function chatHtml() {
     if (!A.chat) return '';
@@ -430,15 +492,16 @@ ${esc(b.text)}</p>`
   }
   function appHtml() {
     const a = A, s = a.score, t = P.tasks; const sub = !!a.submittedAt;
-    const finalist = ['Shortlisted', 'Interview', 'Hired'].includes(a.status); const iv = a.interview || {}; const ivItems = iv.items || {};
+    const finalist = ['Shortlisted', 'Interview', 'Probation', 'Hired'].includes(a.status); const iv = a.interview || {}; const ivItems = iv.items || {};
     const who = [a.contact.telegram, a.contact.email, a.contact.city].filter(Boolean);
     const info = (P.contactFields || []).filter((f) => f.info && String(a.contact[f.key] || '').trim());
     return `<a class="back" href="#/hiring">← All applications</a>
       <section class="dhead"><div class="top"><div class="who"><h2>${esc(a.contact.name || 'No name yet')}</h2>
           <div class="sub">${esc(who.join(' · ') || 'No contact details yet')}</div>
+          ${a.status === PROB ? `<div class="sub"><a href="#/hiring?tab=probation">On probation</a>${(a.prob || {}).end ? ` until ${esc(dDay(a.prob.end))}` : ''}</div>` : ''}
           <div class="sub small">${esc(a.ref)}${a.label ? ` · invitation "${esc(a.label)}"` : ''} · ${sub ? `submitted ${esc(when(a.submittedAt))}, took about ${plural(a.minutes, 'minute')}` : `not submitted yet, draft saved ${esc(when(a.savedAt))}`}</div></div>
         <div class="hitotal ${scoreCls(s.total)}"><b>${s.total === null ? '–' : s.total}</b><span>${s.total === null ? (sub ? 'not scored yet' : 'no score yet') : 'of 100'}</span></div>
-        <div class="acts"><label class="fld">Status<select data-ch="hiSetStatus">${P.statuses.map((x) => `<option${x === a.status ? ' selected' : ''}${(!sub && !['In progress', 'Not selected'].includes(x)) || (sub && x === 'In progress') ? ' disabled' : ''}>${x}</option>`).join('')}</select></label></div></div></section>
+        <div class="acts"><label class="fld">Status<select data-ch="hiSetStatus">${P.statuses.map((x) => `<option${x === a.status ? ' selected' : ''}${(!sub && a.status !== 'Probation' && !['In progress', 'Not selected', 'Probation'].includes(x)) || (sub && x === 'In progress') ? ' disabled' : ''}>${x}</option>`).join('')}</select></label></div></div></section>
       ${tellHtml()}
       ${info.length || a.intake || a.certificate ? `<section class="card"><h3>Background</h3><p class="hint lead">Asked for you to read. These answers are not part of any score, and they do not move anyone up or down the list.</p>${a.intake ? `<div class="hians"><span>Registered through the Telegram bot</span><p>${esc([a.intake.username ? '@' + a.intake.username : '', a.intake.phone].filter(Boolean).join(' · ') || 'Yes')}</p></div>` : ''}${info.map((f) => answer(f.label, a.contact[f.key])).join('')}${a.certificate ? `<div class="hians"><span>IELTS certificate</span><p><a href="/api/hire/apps/${a.id}/certificate" target="_blank" rel="noopener">Open the certificate</a> <span class="small mut">${esc(a.certificate.name)}</span></p></div>` : ''}</section>` : ''}
       ${chatHtml()}

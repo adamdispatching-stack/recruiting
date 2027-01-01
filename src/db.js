@@ -738,10 +738,15 @@ async function migrateNow() {
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS intake JSONB;
     -- a bot message waiting to go out after a status change (pass: stage 2 is open, no: not selected), and when
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS tell_kind TEXT;
+    -- on probation: {shift, start, end (dates, Tashkent), group: in the training group, from: the status before}
+    ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS probation JSONB;
     ALTER TABLE hire_apps ADD COLUMN IF NOT EXISTS tell_due TIMESTAMPTZ;
     CREATE TABLE IF NOT EXISTS hire_tg (
       tg_id BIGINT PRIMARY KEY, chat_id BIGINT NOT NULL, step TEXT NOT NULL DEFAULT 'name', data JSONB NOT NULL DEFAULT '{}',
       invite_id INT REFERENCES hire_invites(id) ON DELETE SET NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+    -- the last time the applicant did anything in the chat with the bot (wrote, tapped a button, reacted): what came before it was seen.
+    -- Telegram does not tell a bot when its message is read, so this is the nearest thing to it.
+    ALTER TABLE hire_tg ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ;
     -- the conversation with an applicant through the bot: out (the recruiter), in (the applicant), bot (automatic)
     CREATE TABLE IF NOT EXISTS hire_msgs (
       id SERIAL PRIMARY KEY, app_id INT NOT NULL REFERENCES hire_apps(id) ON DELETE CASCADE, dir TEXT NOT NULL, text TEXT NOT NULL,

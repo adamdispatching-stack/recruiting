@@ -449,3 +449,18 @@ select.azsel{display:block;width:100%;max-width:104px;min-width:0;height:26px;ma
 .hidone{margin-top:4px;color:var(--mut);white-space:nowrap}.hidone.on{width:fit-content}.hidone.on,.hifd{padding:1px 8px;border-radius:10px;background:var(--green-t);color:var(--green-d);font-size:12px;font-style:normal;font-weight:700;line-height:18px}
 .hitbl.apps tr.isdone td,.hitbl.apps tr.isdone:hover td{background:#F3F8F6}.hitbl.apps tr.isdone td:first-child{box-shadow:inset 3px 0 0 var(--green)}
 @media (max-width:760px){.hitbl.apps tr.isdone{background:#F3F8F6;box-shadow:inset 3px 0 0 var(--green)}.hitbl.apps tr.isdone td:first-child{box-shadow:none} .hidone{max-width:124px;margin-left:auto;white-space:normal;text-align:right}}
+/* sent and seen, under your messages to an applicant */
+.hitk{display:inline-flex;align-items:center;gap:3px;margin-left:5px;color:#7B8592;vertical-align:-1px}.hitk svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.hitk.on{color:#1F78D1;font-weight:600}.hct .hitk{margin:0 3px 0 0}
+/* probation: people by shift */
+.hist.prob{background:#DDF1F0;color:#0B5B58}
+.hptop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}.hptop p{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}.hptop span{color:var(--yellow-ink)}
+.hpg h3{display:flex;align-items:center;gap:9px}.hpg .cnt{min-width:20px;padding:0 6px;border-radius:10px;background:#E7EAED;color:#454E5C;font-size:12px;line-height:20px;text-align:center}.hpg.noshift{border-color:#E5CF94}
+.hpon{padding:1px 8px;border-radius:6px;background:var(--green-t);color:var(--green-d);font-size:12.5px;font-weight:600}
+.hpg ul{margin:0;padding:0;list-style:none}.hpr{display:grid;grid-template-columns:minmax(140px,1fr) 112px minmax(100px,1.1fr) 84px 476px;gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.hpwho{display:flex;gap:10px;align-items:center;min-width:0}.hpwho>div{min-width:0;overflow-wrap:anywhere}.hpday b{display:block;font-weight:600}.hpday .linkbtn{font-size:12.5px}.hpr.due .hpday b{color:var(--yellow-ink)}
+.hpnote{min-width:0;font-size:13.5px}.hpnote>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.hpgrp{display:flex;gap:6px;align-items:center;font-size:13.5px;white-space:nowrap}
+.hpacts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.hpacts select{width:auto;height:34px;padding:0 8px;font-size:13.5px}
+#hp-q{width:100%;margin-top:10px}#hp-add .acts,#hp-note .acts,#hp-dates .acts{display:flex;gap:8px}
+.hppick{max-height:min(300px,40vh);margin:8px 0;overflow:auto;border:1px solid var(--line);border-radius:8px}.hppick label{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer}.hppick label[hidden]{display:none}.hppick b{flex:1;min-width:0;font-weight:600}
+@media (max-width:1250px){.hpr{grid-template-columns:minmax(150px,1fr) 130px minmax(110px,1fr) auto}.hpacts{grid-column:1/-1;justify-content:flex-start}}
+@media (max-width:700px){.hpr{grid-template-columns:minmax(0,1fr) auto}.hpnote{grid-column:1}.hptop{align-items:flex-start}}

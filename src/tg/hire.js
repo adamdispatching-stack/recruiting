@@ -212,6 +212,15 @@ async function plainStart(m, me) {
   return true;
 }
 
+// An applicant did something in the private chat (a message, a tap, an emoji): they had it open, so everything above is seen
+async function seen(u) {
+  const x = u.message || u.edited_message || u.message_reaction || u.callback_query; if (!x) return;
+  const from = x.from || x.user, chat = x.chat || (x.message || {}).chat;
+  if (from && !from.is_bot && chat && chat.type === 'private') await q(`UPDATE hire_tg SET seen_at = now() WHERE tg_id = $1`, [from.id]);
+}
+// the last sign of them in the chat, for the application a (SQL); messages from before this was kept count too
+const SEEN_SQL = `(SELECT greatest((SELECT max(g.seen_at) FROM hire_tg g WHERE g.invite_id = a.invite_id), (SELECT max(m.created_at) FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in')))`;
+
 // from the website: a line to a candidate who came through the bot. False when there is no chat to write to.
 async function tell(appId, html) {
   if (!bot().on()) return false;
@@ -231,4 +240,4 @@ async function sendTo(appId, text, byName) {
 // the link the recruiter shares, once the bot knows its own name
 const shareLink = () => (bot().on() && bot().state.me && bot().state.me.username && site() ? `https://t.me/${bot().state.me.username}?start=job` : '');
 
-module.exports = { privateMessage, onButton, plainStart, tell, sendTo, sendLink, shareLink, open, site, plain, lineOf };
+module.exports = { seen, SEEN_SQL, privateMessage, onButton, plainStart, tell, sendTo, sendLink, shareLink, open, site, plain, lineOf };

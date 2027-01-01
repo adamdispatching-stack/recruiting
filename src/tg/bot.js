@@ -441,6 +441,7 @@ function handle(u) {
 }
 async function handleUpdate(u) {
   state.lastUpdateAt = new Date();
+  await require('./hire').seen(u).catch((e) => console.error('hire seen', e.message)); // an applicant is in the chat: your messages to them are seen
   if (u.my_chat_member) {
     const c = u.my_chat_member; const st = c.new_chat_member.status; await chatOf(c.chat);
     const by = c.from && !c.from.is_bot ? await person(c.from) : null;
