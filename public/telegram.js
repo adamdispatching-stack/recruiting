@@ -239,7 +239,9 @@
           <p class="small mut">Add or fix the answer in the knowledge below and the bot gets it right next time.</p></details>` : ''}
         ${admin ? `<form id="autoForm" class="autof"><label class="fld">New onboarding groups start in<select name="onbMode">${[['watch', '👀 Watch and learn'], ['assist', '💬 Answer questions'], ['run', '🚀 Run the onboarding']].map(([m, l]) => `<option value="${m}" ${rd.settings.onbMode === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="chk"><input type="checkbox" name="autoTick" ${rd.settings.autoTick ? 'checked' : ''}> The AI ticks onboarding steps by itself (you can still undo)</label>
-          <label class="chk"><input type="checkbox" name="greet" ${rd.settings.greet ? 'checked' : ''}> Welcome the driver when they join their Dispatch group, with a short profile</label><button class="btn primary sm">Save</button></form>` : ''}</section>
+          <label class="chk"><input type="checkbox" name="greet" ${rd.settings.greet ? 'checked' : ''}> Welcome the driver when they join their Dispatch group, with a short profile</label>
+          <label class="chk"><input type="checkbox" name="bankAsk" ${rd.settings.bankAsk ? 'checked' : ''}> Ask for the bank details when the driver is in their Accounting group</label>
+          <details class="bankmsg"><summary>Message for the Accounting group</summary><textarea name="bankText" rows="12" maxlength="3000" aria-label="Message for the Accounting group">${esc(rd.settings.bankText)}</textarea></details><button class="btn primary sm">Save</button></form>` : ''}</section>
         ${ln ? learnCard(ln, admin) : ''}
         ${dr ? `        <section class="card autop dautop"><h3>Dispatch autopilot<span class="grow"></span>${dr.ready ? '<span class="onl">Ready to run updates</span>' : '<span class="small mut">Still learning</span>'}</h3>
         <p class="hint">The bot learns from every working driver's dispatch group: how each dispatcher writes and runs updates, the load updates, and each driver (mood, whether he keeps his word). When it is right often enough, the groups can switch to 🚚 Updater.</p>
@@ -289,7 +291,7 @@
   function howHtml() {
     return `<article class="fbguide"><section class="card"><h2>Each driver has three groups</h2><ol class="gsteps">
       <li><b>Dispatch</b>: made when onboarding starts. It is the onboarding group first; once the driver is hired, the dispatchers run it.</li>
-      <li><b>ELD</b> and <b>accounting</b>: made when the driver arrives.</li>
+      <li><b>ELD</b> and <b>accounting</b>: made when the driver arrives. In the accounting group the bot asks the driver for the bank details (the text is under Autopilot).</li>
       <li>Add the driver, the people who work on it, and the bot, and make the bot an <b>admin</b>.</li>
       <li>In the group, type <code>register dispatch</code> (or <code>register eld</code>, <code>register accounting</code>). The bot finds the driver from the group's name, or add the name: <code>register eld John Smith</code>. Tap the right driver. A fleet driver not on the website yet can be added right there.</li>
       <li>First time? Click <b>Connect my Telegram</b> at the top of this page and send the bot the code it shows, so it knows you are on the team.</li>
@@ -681,7 +683,7 @@
       try { await api(`/api/tg/questions/${li.dataset.q}/answer`, { method: 'POST', body: { answer: f.answer.value } }); toast('Sent in the group, and learned'); App.render(); } catch (er) { fail(er); b.disabled = false; } return; }
     const tf = e.target.closest('#teamForm'); if (tf) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { teamReportAt: tf.at.value, teamReport: tf.report.checked, teamFollowups: tf.followups.checked } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
     const wf = e.target.closest('#workForm'); if (wf) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { workMode: wf.workMode.value } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
-    const af = e.target.closest('#autoForm'); if (af) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { onbMode: af.onbMode.value, autoTick: af.autoTick.checked, greet: af.greet.checked } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
+    const af = e.target.closest('#autoForm'); if (af) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { onbMode: af.onbMode.value, autoTick: af.autoTick.checked, greet: af.greet.checked, bankAsk: af.bankAsk.checked, bankText: af.bankText.value } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
     const k = e.target.closest('#tgkForm'); if (k) { e.preventDefault(); try { await api('/api/tg/knowledge', { method: 'POST', body: { question: k.question.value, answer: k.answer.value } }); toast('Added'); App.render(); } catch (er) { fail(er); } }
   });
   on('tgkToggle', async (b) => { const li = b.closest('[data-k]'); await api('/api/tg/knowledge/' + li.dataset.k, { method: 'PATCH', body: { active: li.classList.contains('off') } }); App.render(); });

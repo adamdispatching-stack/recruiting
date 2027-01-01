@@ -39,9 +39,9 @@ async function digestOne(chatId) {
   if (fresh.every(bot.trivial)) { await done(); return null; } // only "ok", "thanks", 👍: nothing to read, no AI call
   const before = (await q(`SELECT m.*, p.role, to_char(m.at AT TIME ZONE $3, 'Dy Mon DD HH24:MI') hm FROM tg_messages m LEFT JOIN tg_people p ON p.tg_id = m.from_id WHERE m.chat_id = $1 AND m.at < $2 ORDER BY m.at DESC LIMIT 20`, [chatId, fresh[0].at, db.settings.tz])).rows.reverse();
   const line = (m) => `[#${m.msg_id} ${m.hm}] ${m.is_bot ? 'Bot' : `${m.from_name || 'Someone'} (${ROLE[m.role] || 'unknown'})`}: ${m.text || ''}${m.media ? ` [${m.media}${m.media_note ? ': ' + m.media_note : ''}]` : ''}`;
-  // the pictures in the new messages (a few), so numbers can be checked
+  // the pictures in the new messages (a few), so numbers can be checked. Never a driver's picture in the Accounting group: it is his SSN card or bank papers
   const images = [];
-  for (const m of fresh.filter((x) => x.file_id && !x.is_bot).slice(-4)) {
+  for (const m of fresh.filter((x) => x.file_id && !x.is_bot && (chat.kind !== 'accounting' || bot.TEAM_ROLES.includes(x.role))).slice(-4)) {
     try { const buf = await bot.download(m.file_id, 5 * 1024 * 1024); images.push({ data: buf.toString('base64'), mime: m.media === 'pdf' ? 'application/pdf' : 'image/jpeg' }); } catch (e) { /* too big or gone */ }
   }
   const openIssues = chat.truck_id ? (await q(`SELECT id, title FROM truck_events WHERE truck_id = $1 AND status <> 'fixed' ORDER BY at DESC LIMIT 20`, [chat.truck_id])).rows : [];

@@ -7,6 +7,20 @@ const db = require('../db');
 const { q } = db;
 const bot = () => require('./bot');
 const on = () => (db.settings.tg || {}).greet !== false;
+const BANK = `Here is your accounting group.
+
+Please send us:
+• Name on the bank account
+• Routing Number
+• Account Number
+
+For tax purposes, we need to know the name on the account.
+• If it is a Business account: we need the IRS document showing the EIN number AND the SSN of the beneficiary/owner/officer of that EIN.
+• If it is a Personal account: we need a picture of the SSN card, to issue the 1099 at the closing date of tax return filings.`;
+// The Accounting group: when the driver is in it, the bot asks for the bank details, once per driver (Telegram → Autopilot has the switch and the text)
+const bankOn = () => (db.settings.tg || {}).bankAsk !== false;
+const bankText = () => String((db.settings.tg || {}).bankText || '').trim() || BANK;
+const isOn = (kind) => (kind === 'dispatch' ? on() : kind === 'accounting' ? bankOn() : false);
 const DAYS = 3; // a driver recognized later than this after joining is not welcomed any more
 const TEAM_WORD = /dispatch|\beld\b|account|safety|fleet|support|recruit|update|manager|office/i;
 const words = (s) => bot().latin(s).split(/[^\p{L}]+/u).filter((w) => w.length > 2);
@@ -49,22 +63,26 @@ async function settle(chatId, tgId) {
   const r = (await q(`SELECT c.kind, c.driver_id, c.linked_at > now() - interval '30 days' AS fresh, d.name, d.status, d.owner_id, j.asked, p.tg_id::text tg_id, p.name pname, p.username, p.role, p.user_id, p.driver_id pdriver,
       (SELECT count(*)::int FROM tg_members m WHERE m.tg_id = p.tg_id) groups,
       EXISTS (SELECT 1 FROM tg_messages m WHERE m.chat_id = c.chat_id AND m.from_id = p.tg_id AND m.at < j.at - interval '1 minute') wrote,
-      EXISTS (SELECT 1 FROM tg_greeted g WHERE g.driver_id = d.id) done, EXISTS (SELECT 1 FROM tg_not_driver n WHERE n.driver_id = d.id AND n.tg_id = p.tg_id) ruled,
+      CASE WHEN c.kind = 'accounting' THEN EXISTS (SELECT 1 FROM tg_bank_asked g WHERE g.driver_id = d.id)
+        OR EXISTS (SELECT 1 FROM checklist k WHERE k.driver_id = d.id AND k.label = 'Bank details taken by accounting' AND k.done)
+        OR EXISTS (SELECT 1 FROM tg_messages b WHERE b.chat_id = c.chat_id AND b.text ~* 'routing')
+        ELSE EXISTS (SELECT 1 FROM tg_greeted g WHERE g.driver_id = d.id) END done, EXISTS (SELECT 1 FROM tg_not_driver n WHERE n.driver_id = d.id AND n.tg_id = p.tg_id) ruled,
       EXISTS (SELECT 1 FROM tg_people x WHERE x.role = 'driver' AND x.driver_id = d.id AND x.tg_id <> p.tg_id) other
     FROM tg_joins j JOIN tg_chats c ON c.chat_id = j.chat_id AND c.active JOIN drivers d ON d.id = c.driver_id AND d.left_on IS NULL JOIN tg_people p ON p.tg_id = j.tg_id
     WHERE j.chat_id = $1 AND j.tg_id = $2 AND j.at > now() - make_interval(days => $3)`, [chatId, tgId, DAYS])).rows[0];
-  if (!r || r.kind !== 'dispatch' || r.done || r.ruled || r.wrote || (r.status === 'Hired' && !r.fresh)) return false;
+  if (!r || !isOn(r.kind) && r.kind !== 'dispatch' || !['dispatch', 'accounting'].includes(r.kind) || r.done || r.ruled || r.wrote || (r.status === 'Hired' && !r.fresh)) return false;
   let driver = r.role === 'driver' && r.pdriver === r.driver_id;
   if (!driver) {
     if (r.user_id || r.role || r.other || r.groups >= require('./whois').TEAM_GROUPS) return false; // our team, somebody else's driver, or the driver is another account
     if (sameName(r.name, r.pname)) { await q(`UPDATE tg_people SET role = 'driver', driver_id = $2 WHERE tg_id = $1 AND role IS NULL`, [r.tg_id, r.driver_id]); driver = true; }
-    else if (on() && !r.asked && !TEAM_WORD.test(r.pname || '')) {
+    else if (isOn(r.kind) && !r.asked && !TEAM_WORD.test(r.pname || '')) {
       await q(`UPDATE tg_joins SET asked = true WHERE chat_id = $1 AND tg_id = $2`, [chatId, tgId]);
       const to = r.owner_id ? [r.owner_id] : (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows.map((u) => u.id);
-      for (const id of to) await db.notify(db.pool, id, 'tg', `${r.pname || 'Someone'} joined ${r.name}'s group. Is this the driver? Pick it on the driver's page, and the bot welcomes them.`, '#/driver/' + r.driver_id, { driverId: r.driver_id });
+      for (const id of to) await db.notify(db.pool, id, 'tg', `${r.pname || 'Someone'} joined ${r.name}'s ${r.kind === 'accounting' ? 'accounting ' : ''}group. Is this the driver? Pick it on the driver's page, and the bot ${r.kind === 'accounting' ? 'asks for the bank details' : 'welcomes them'}.`, '#/driver/' + r.driver_id, { driverId: r.driver_id });
     }
   }
-  if (!driver || !on() || B.paused()) return false;
+  if (!driver || !isOn(r.kind) || B.paused()) return false;
+  if (r.kind === 'accounting') return askBank(chatId, r.driver_id);
   if (!(await q(`INSERT INTO tg_greeted (driver_id, chat_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING driver_id`, [r.driver_id, chatId])).rows[0]) return false;
   const undo = () => q(`DELETE FROM tg_greeted WHERE driver_id = $1`, [r.driver_id]);
   try {
@@ -74,12 +92,49 @@ async function settle(chatId, tgId) {
   await require('../lib').history(r.driver_id, 'Welcomed in the Telegram group', 'Bot', 'telegram').catch(() => {});
   return true;
 }
+// Once per driver. Plain text, as written in the settings.
+async function askBank(chatId, driverId) {
+  const B = bot();
+  if (!(await q(`INSERT INTO tg_bank_asked (driver_id, chat_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING driver_id`, [driverId, chatId])).rows[0]) return false;
+  const undo = () => q(`DELETE FROM tg_bank_asked WHERE driver_id = $1`, [driverId]);
+  try {
+    const m = await B.inChat(chatId, async () => B.send(chatId, B.esc(bankText())));
+    if (!m || !m.message_id) { await undo(); return false; }
+  } catch (e) { await undo(); throw e; }
+  await require('../lib').history(driverId, 'Asked for the bank details in the accounting group', 'Bot', 'telegram').catch(() => {});
+  return true;
+}
+// The team often adds the driver first and the bot last, so the bot never sees the driver join. Telegram does not list a
+// group's people, but it does say whether one known account is inside: asked for the driver's account, in new groups only.
+async function inside(chatId) {
+  const B = bot();
+  const r = (await q(`SELECT p.tg_id::text tg_id FROM tg_chats c JOIN tg_people p ON p.driver_id = c.driver_id AND p.role = 'driver'
+    WHERE c.chat_id = $1 AND c.active AND c.kind = 'accounting' AND c.bank_wait AND NOT EXISTS (SELECT 1 FROM tg_joins j WHERE j.chat_id = c.chat_id AND j.tg_id = p.tg_id)
+    ORDER BY p.seen_at DESC NULLS LAST LIMIT 1`, [chatId])).rows[0];
+  if (!r) return;
+  const cm = await B.call('getChatMember', { chat_id: chatId, user_id: +r.tg_id }).catch(() => null);
+  if (!cm || !['member', 'restricted', 'administrator', 'creator'].includes(cm.status) || (cm.status === 'restricted' && cm.is_member === false)) return;
+  await joined({ chat_id: chatId }, r);
+}
+// A group just became a driver's Accounting group. A group the bot was already in for a day is an old one: left alone.
+async function linked(chatId) {
+  await q(`UPDATE tg_chats SET bank_wait = (kind = 'accounting' AND created_at > now() - interval '1 day') WHERE chat_id = $1`, [chatId]);
+  if (bot().state.me && bankOn() && !bot().paused()) await inside(chatId);
+}
 // Joined a while ago and only now known as the driver (picked on the website, or recognized from what they wrote)
 async function tick() {
-  if (!bot().state.me || !on() || bot().paused()) return;
+  if (!bot().state.me || bot().paused()) return;
+  if (bankOn()) {
+    for (const c of (await q(`SELECT chat_id FROM tg_chats c WHERE active AND kind = 'accounting' AND bank_wait AND linked_at > now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM tg_bank_asked b WHERE b.driver_id = c.driver_id)`, [DAYS])).rows)
+      await inside(c.chat_id).catch((e) => console.error('tg bank', e.message));
+    for (const j of (await q(`SELECT j.chat_id, j.tg_id FROM tg_joins j JOIN tg_chats c ON c.chat_id = j.chat_id AND c.active AND c.kind = 'accounting' JOIN tg_people p ON p.tg_id = j.tg_id AND p.user_id IS NULL AND (p.role IS NULL OR p.driver_id = c.driver_id)
+      WHERE j.at > now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM tg_bank_asked b WHERE b.driver_id = c.driver_id)`, [DAYS])).rows)
+      await settle(j.chat_id, j.tg_id).catch((e) => console.error('tg bank', e.message));
+  }
+  if (!on()) return;
   for (const j of (await q(`SELECT j.chat_id, j.tg_id FROM tg_joins j JOIN tg_chats c ON c.chat_id = j.chat_id AND c.active AND c.kind = 'dispatch' JOIN tg_people p ON p.tg_id = j.tg_id AND p.user_id IS NULL AND (p.role IS NULL OR p.driver_id = c.driver_id)
     WHERE j.at > now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM tg_greeted g WHERE g.driver_id = c.driver_id)`, [DAYS])).rows)
     await settle(j.chat_id, j.tg_id).catch((e) => console.error('tg greet', e.message));
 }
 function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('tg greet', e.message)), +process.env.TG_GREET_MS || 60000); }
-module.exports = { start, tick, joined, text, sameName, profileLines };
+module.exports = { start, tick, joined, linked, bankText, BANK, text, sameName, profileLines };

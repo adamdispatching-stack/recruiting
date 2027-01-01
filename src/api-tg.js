@@ -725,7 +725,7 @@ module.exports = (app) => {
     const ready = judged >= 15 && stepAcc >= 0.9 && qa.total >= 20 && botShare >= 0.7;
     res.json({ steps: { confirmed: right, rejected: c('rejected') + c('undone'), auto: c('auto'), waiting: c('suggested'), accuracy: stepAcc }, knowledge: kn, questions: { byBot: qa.bot, total: qa.total, share: botShare },
       self: { ...sg, total: sgTotal, accuracy: sgAcc, canTry: sgTotal >= 20 && sgAcc >= 0.8, misses: misses.map((m) => ({ id: m.id, driverId: m.driver_id, name: m.name, asked: m.driver_text, draft: m.draft, team: m.team_text, grade: m.grade, note: m.grade_note, at: m.graded_at })) },
-      modes: Object.fromEntries(modes.map((m) => [m.mode, m.n])), ready, settings: { onbMode: (db.settings.tg || {}).onbMode || 'watch', autoTick: !!(db.settings.tg || {}).autoTick, greet: (db.settings.tg || {}).greet !== false } });
+      modes: Object.fromEntries(modes.map((m) => [m.mode, m.n])), ready, settings: { onbMode: (db.settings.tg || {}).onbMode || 'watch', autoTick: !!(db.settings.tg || {}).autoTick, greet: (db.settings.tg || {}).greet !== false, bankAsk: (db.settings.tg || {}).bankAsk !== false, bankText: require('./tg/greet').bankText() } });
   }));
   // ---------- how the bot teaches itself (tg/learn.js) ----------
   app.get('/api/tg/learning', needUser, wrap(async (req, res) => {
@@ -762,10 +762,12 @@ module.exports = (app) => {
     if (b.onbMode !== undefined) { if (!['watch', 'assist', 'run'].includes(b.onbMode)) return res.status(400).json({ error: 'Pick watch, assist or run' }); v.onbMode = b.onbMode; }
     if (b.autoTick !== undefined) v.autoTick = !!b.autoTick;
     if (b.greet !== undefined) v.greet = !!b.greet; // welcome the driver, with a short profile, when they join their group
+    if (b.bankAsk !== undefined) v.bankAsk = !!b.bankAsk; // ask for the bank details when the driver is in the Accounting group
+    if (b.bankText !== undefined) { const t = String(b.bankText).replace(/\r/g, '').trim(); if (t.length > 3000) return res.status(400).json({ error: 'The accounting message is too long (3,000 characters at most)' }); v.bankText = t === require('./tg/greet').BANK ? '' : t; }
     if (b.paused !== undefined) { v.paused = !!b.paused; await bot.log('mode', v.paused ? `${req.user.name} paused the bot everywhere` : `${req.user.name} resumed the bot`, { who: { name: req.user.name } }).catch(() => {}); }
     if (b.skillAuto !== undefined) v.skillAuto = !!b.skillAuto; // the bot answers the topics it has proven by itself
     await db.saveSetting('tg', v);
-    await lib.act(req.user, 'admin', null, `${b.workMode !== undefined ? `Working drivers' groups start in "${v.workMode}". ` : ''}Onboarding bot: new groups start in "${v.onbMode}"${v.autoTick ? ', the AI ticks steps itself' : ''}${v.greet === false ? ', no welcome when the driver joins' : ''}`);
+    await lib.act(req.user, 'admin', null, `${b.workMode !== undefined ? `Working drivers' groups start in "${v.workMode}". ` : ''}Onboarding bot: new groups start in "${v.onbMode}"${v.autoTick ? ', the AI ticks steps itself' : ''}${v.greet === false ? ', no welcome when the driver joins' : ''}${v.bankAsk === false ? ', bank details are not asked for' : ''}`);
     res.json({ ok: true, ...v });
   }));
   // "Create group": a link that opens the bot, which shows Telegram's own screen to create the group (src/tg/newgroup.js)

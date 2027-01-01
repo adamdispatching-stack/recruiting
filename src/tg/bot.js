@@ -50,7 +50,7 @@ const paused = () => !!(db.settings.tg || {}).paused;
 // In a driver's own group (kind "dispatch") that is in Watch, the bot writes only
 //   - what a person sends through it (human: true: a reply from the website, a button like "ask for the CDL"), and
 //   - its answer to something that was just written or tapped in that same group (a command, a button),
-//   - the welcome when the driver joins (greet.js; switched off on Telegram → Autopilot).
+//   - the welcome when the driver joins, and the bank details asked in the Accounting group (greet.js; switched off on Telegram → Autopilot).
 // Anything it would write there on its own (a reminder, a follow-up, a question from a timer) is held back and noted
 // in the log, whichever feature tried. A group is in Watch unless it was set to post updates (a working driver's
 // group in "updater") or the driver's onboarding is in Assist or Run.
@@ -114,6 +114,15 @@ function redact(t) {
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[hidden]')
     .replace(/(?<![\d+(-])\b\d{9}\b(?![\d)-])/g, '[hidden]'); // a bare 9-digit number (an SSN)
 }
+// What a driver writes in the Accounting group: an account, routing, EIN or social security number comes without a word
+// before it there, so every longer number is hidden (dates stay). Nothing of it is saved or sent to the AI.
+const hideNumbers = (t) => (t ? redact(t).replace(/\d(?:[ -]?\d){5,}/g, (x) => (/^(20\d\d-\d\d-\d\d|\d\d-\d\d-20\d\d)$/.test(x) ? x : '[hidden]')) : t);
+const TEAM_ROLES = ['staff', 'accounting', 'dispatch', 'eld'];
+async function driverInAccounting(m) {
+  if (!m.from || m.from.is_bot) return false;
+  const r = (await q(`SELECT c.kind, p.role, p.user_id FROM tg_chats c LEFT JOIN tg_people p ON p.tg_id = $2 WHERE c.chat_id = $1`, [m.chat.id, m.from.id])).rows[0];
+  return !!r && r.kind === 'accounting' && !r.user_id && !TEAM_ROLES.includes(r.role);
+}
 const nameOf = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || 'Someone';
 async function person(u) {
   if (!u || !u.id) return null;
@@ -123,7 +132,8 @@ async function person(u) {
 }
 async function saveMessage(m, extra = {}) {
   const media = m.photo ? 'photo' : m.document ? (m.document.mime_type === 'application/pdf' ? 'pdf' : 'file') : m.voice ? 'voice' : m.video ? 'video' : m.sticker ? 'sticker' : m.location ? 'location' : null;
-  const text = redact(m.text || m.caption || (m.location ? `Location ${m.location.latitude}, ${m.location.longitude}` : '')) || null;
+  const hide = /\d(?:[ -]?\d){5,}/.test(m.text || m.caption || '') && await driverInAccounting(m) ? hideNumbers : redact;
+  const text = hide(m.text || m.caption || (m.location ? `Location ${m.location.latitude}, ${m.location.longitude}` : '')) || null;
   const fileId = m.photo ? m.photo[m.photo.length - 1].file_id : m.document && /^(image\/|application\/pdf)/.test(m.document.mime_type || '') ? m.document.file_id : null;
   await q(`INSERT INTO tg_messages (chat_id, msg_id, from_id, from_name, is_bot, text, media, media_note, reply_to, at, digested, file_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, to_timestamp($10), $5, $11)
     ON CONFLICT (chat_id, msg_id) DO UPDATE SET text = EXCLUDED.text`,
@@ -176,6 +186,7 @@ async function linkChat(chatId, kind, driverId, userId, who, opts = {}) {
   if (state.me && !(await isAdmin(chatId))) await log('join', 'Not an admin yet: make the bot an admin of the group so it reads every message', { chatId, driverId });
   await log('connect', `Connected as the ${KINDS[kind]} group for ${d.name}${who ? '' : ` (on the website${opts.by ? ', ' + opts.by : ''})`}`, { chatId, driverId, who });
   await doneWaiting(chatId, who ? who.name : opts.by || 'website', 'connected');
+  if (kind === 'accounting') await require('./greet').linked(chatId).catch((e) => console.error('tg bank', e.message)); // the driver may be in already
   // an ELD or accounting group of a driver who is already working: the bot only reads along and learns (no setup, no questions)
   if ((kind === 'eld' || kind === 'accounting') && ((await q(`SELECT status FROM drivers WHERE id = $1`, [driverId])).rows[0] || {}).status === 'Hired') {
     await q(`UPDATE tg_chats SET mode = 'watch' WHERE chat_id = $1`, [chatId]);
@@ -686,4 +697,4 @@ async function linkName(html, driverId, name) {
   const url = await groupUrl(driverId).catch(() => null); if (!url) return html;
   return html.slice(0, at) + `<a href="${esc(url)}">${n}</a>` + html.slice(at + n.length);
 }
-module.exports = { watchOnly, inChat: (chatId, fn) => handling.run({ chatId }, fn), groupUrl, linkName, paused, react, isStaff, trivial, sendFile, linkTeam, stripHtml, latin, setChatMode, CMODES, resolveWaiting, log, wait, titleInfo, findDrivers, start, call, send, edit, dropButtons, download, noteMedia, tag, esc, redact, state, handlers, handle, KINDS, isStaff, linkChat, on: () => !!TOKEN() };
+module.exports = { hideNumbers, TEAM_ROLES, watchOnly, inChat: (chatId, fn) => handling.run({ chatId }, fn), groupUrl, linkName, paused, react, isStaff, trivial, sendFile, linkTeam, stripHtml, latin, setChatMode, CMODES, resolveWaiting, log, wait, titleInfo, findDrivers, start, call, send, edit, dropButtons, download, noteMedia, tag, esc, redact, state, handlers, handle, KINDS, isStaff, linkChat, on: () => !!TOKEN() };

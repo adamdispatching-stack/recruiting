@@ -30,6 +30,7 @@ http.createServer((req, res) => {
     if (method === 'setMessageReaction') { (tg.reactions = tg.reactions || []).push(p); return out(true); }
     if (method === 'getChatMemberCount') return out((tg.counts || {})[p.chat_id] || 3);
     if (method === 'answerCallbackQuery') { tg.answers.push(p); return out(true); }
+    if (method === 'getChatMember' && +p.user_id !== BOT.id) return out({ status: (tg.in || new Set()).has(p.chat_id + ':' + p.user_id) ? 'member' : 'left', user: { id: +p.user_id } });
     if (method === 'getChatMember') return (tg.outside || new Set()).has(String(p.chat_id)) ? out({ status: 'left', user: BOT }) : out({ status: 'administrator', user: BOT });
     if (method === 'setChatTitle') { (tg.titles = tg.titles || []).push(p); return out(true); }
     if (method === 'exportChatInviteLink' && tg.invites) return out('https://t.me/+inv' + String(p.chat_id).slice(-3));
@@ -288,6 +289,40 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     await web('/api/tg/autopilot', { method: 'PUT', body: { greet: true } }); await sleep(2200);
     ok(!inChat(k, G4).length, 'a working driver back in an old group: no welcome');
     await pg.query('DELETE FROM tg_people WHERE tg_id BETWEEN 820 AND 824');
+    // ---------- the bank details, asked in the Accounting group ----------
+    const mk = async (name, phone) => (await web('/api/drivers', { method: 'POST', body: { name, source: 'Indeed', phone, ownerId: rita } })).id;
+    const bank = (n, chat) => inChat(n, chat).filter((m) => /Routing Number/.test(m.text));
+    const abe = await mk('Abe Stone', '6105550281'), A1 = { id: -100821, type: 'supergroup', title: 'Accounting Abe Stone' };
+    k = tg.sent.length; added(A1, RITA); await until(async () => (await row(A1.id)).driver_id === abe); await sleep(1300);
+    ok((await row(A1.id)).kind === 'accounting' && !bank(k, A1).length, 'accounting group, no driver in it yet: nothing is sent');
+    join(A1, RITA, U(830, 'Books', 'Accounting')); await sleep(1300); ok(!bank(k, A1).length, 'the accounting team joins: nothing is sent');
+    join(A1, U(831, 'Abe', 'Stone')); const ask = await until(() => bank(k, A1)[0]);
+    ok(ask && /Name on the bank account/.test(ask.text) && /EIN number AND the SSN/.test(ask.text) && /picture of the SSN card/.test(ask.text), 'the driver joins a silent accounting group: asked for the bank details');
+    join(A1, U(831, 'Abe', 'Stone')); await sleep(1300); ok(bank(k, A1).length === 1 && !inChat(k, A1).some((m) => /Welcome/.test(m.text)), 'once only, and no Dispatch welcome there');
+    // what he answers is not kept in readable form
+    say(U(831, 'Abe', 'Stone'), 'Abe Stone\n021000021\n4455667788990\n12-3456789 start 2027-01-05', A1);
+    const kept = await until(async () => (await pg.query("SELECT text FROM tg_messages WHERE chat_id = $1 AND from_id = 831 AND text LIKE 'Abe Stone%'", [A1.id])).rows[0]);
+    ok(kept && !/021000021|4455667788990|3456789/.test(kept.text) && /2027-01-05/.test(kept.text), 'his account, routing and EIN numbers are hidden in what is saved');
+    // the driver was added first, the bot last (known from the Dispatch group)
+    const bea = await mk('Bea Lake', '6105550282'), A2 = { id: -100822, type: 'supergroup', title: 'Accounting Bea Lake' };
+    await pg.query("INSERT INTO tg_people (tg_id, name, role, driver_id) VALUES (832, 'H', 'driver', $1)", [bea]); tg.in = new Set([A2.id + ':832']);
+    k = tg.sent.length; added(A2, RITA); ok(await until(() => bank(k, A2)[0]), 'the driver was in before the bot: asked as soon as the bot is added');
+    await sleep(2500); ok(bank(k, A2).length === 1, 'and only once');
+    // already asked by hand, done already, an old group, switched off
+    const cal = await mk('Cal Reed', '6105550283'), A3 = { id: -100823, type: 'supergroup', title: 'Accounting Cal Reed' };
+    k = tg.sent.length; added(A3, RITA); await until(async () => (await row(A3.id)).driver_id === cal); say(RITA, 'Name on the bank account\nRouting Number\nAccount Number', A3); await sleep(600); join(A3, U(833, 'Cal', 'Reed')); await sleep(1500);
+    ok(!bank(k, A3).length, 'the team asked by hand already: not asked again');
+    const dee = await mk('Dee Moss', '6105550284'), A4 = { id: -100824, type: 'supergroup', title: 'Accounting Dee Moss' };
+    await pg.query("INSERT INTO checklist (driver_id, key, label, position, done) VALUES ($1, 'bank', 'Bank details taken by accounting', 99, true) ON CONFLICT (driver_id, key) DO UPDATE SET done = true", [dee]);
+    k = tg.sent.length; added(A4, RITA); await until(async () => (await row(A4.id)).driver_id === dee); join(A4, U(834, 'Dee', 'Moss')); await sleep(1500);
+    ok(!bank(k, A4).length, 'bank details already ticked in onboarding: not asked');
+    const ed1 = await mk('Edd Frost', '6105550285'), A5 = { id: -100825, type: 'supergroup', title: 'Accounting Edd Frost' };
+    await web('/api/tg/autopilot', { method: 'PUT', body: { bankAsk: false } }); k = tg.sent.length; added(A5, RITA); await until(async () => (await row(A5.id)).driver_id === ed1); join(A5, U(835, 'Edd', 'Frost')); await sleep(1500);
+    ok(!inChat(k, A5).length, 'switched off: nothing is sent');
+    await web('/api/tg/autopilot', { method: 'PUT', body: { bankAsk: true, bankText: 'Routing Number & <name>, please' } });
+    ok(await until(() => bank(k, A5).some((m) => m.text === 'Routing Number &amp; &lt;name&gt;, please')), 'switched on with our own text: that text goes out');
+    await web('/api/tg/autopilot', { method: 'PUT', body: { bankText: '' } }); ok(/EIN number/.test((await web('/api/tg/readiness')).settings.bankText), 'an empty text means the standard one');
+    await pg.query('DELETE FROM tg_people WHERE tg_id BETWEEN 830 AND 835');
     // a new Telegram account opening it from the website is connected to that website account; a driver's account is not
     const NEWT = { id: 810, is_bot: false, first_name: 'New', last_name: 'Phone' };
     o = await open(NEWT, gina, 'accounting');

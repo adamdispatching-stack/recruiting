@@ -382,3 +382,35 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 .wlrow.on .av{background:#fff}
 .tr-av,.av.sm{background:#EAEEF2;color:#465365}
 @media (max-width:900px){.hero .phead{flex-wrap:nowrap}.hero .pacts{margin:0}}
+.bankmsg{width:100%}.bankmsg summary{color:var(--blue);font-size:14px;cursor:pointer}.bankmsg textarea{width:100%;max-width:720px;margin-top:8px}
+
+/* menu: groups with an icon, their pages as plain text on a guide line */
+.railfind{display:flex;align-items:center;gap:9px;height:36px;margin:0 0 10px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#7B8794}
+.railfind:focus-within{border-color:var(--green)}.railfind svg{flex:none;width:16px;height:16px}
+.railfind input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;box-shadow:none;color:var(--ink);font:inherit;font-size:14px}
+.rgroup,.rgroup.shut,.rgroup:not(.shut)+.rgroup.shut{margin-top:2px}
+.railnav nav .rhead,.railnav nav .rhead:hover{justify-content:flex-start;gap:11px;height:36px;color:#263241;font-size:14px;font-weight:600}
+.railnav nav .rhead:hover{background:#F3F5F7}
+.rhead .gl{flex:1;color:inherit;font-size:14px;font-weight:600;text-align:left}
+.rhead .chev,.rgroup.shut .chev,.rhead:hover .chev{flex:none;opacity:.6}
+.rhead .newcount{margin:0}.rgroup:not(.shut) .rhead .newcount{display:none}
+.ritems{display:flex;flex-direction:column;gap:1px;margin:1px 0 8px 18px;padding-left:10px;border-left:1px solid var(--line)}
+.ritems a{position:relative}.railnav nav .ritems a{height:33px;color:#4A5767}
+.railnav nav .ritems a.on{color:var(--green-d)}
+.railnav nav .ritems a.on::before{content:"";display:block;position:absolute;left:-12px;top:7px;bottom:7px;width:3px;border-radius:2px;background:var(--green)}
+#rail nav .miss{display:none}#rail nav.finding .ritems{display:flex}#rail nav.finding .chev{visibility:hidden}
+@media (max-width:900px){.railfind{height:42px}.railfind input{font-size:16px}.railnav nav .rhead,.railnav nav .rhead:hover,.railnav nav .ritems a{height:42px;font-size:15px}}
+
+/* the menu hidden: a strip of icons */
+.railhide{display:grid;flex:none;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:none;color:#7B8794;cursor:pointer}.railhide:hover{background:#F3F5F7;color:var(--head)}
+@media (max-width:900px){.railhide{display:none}}
+@media (min-width:901px){
+  html.slim{--rail:56px}html.slim body{--rail:56px}
+  .slim .rail .plate{padding:14px 8px 12px;overflow-x:hidden}
+  .slim .brand{justify-content:center;padding:0}.slim .brand>a,.slim .railfind,.slim .ritems,.slim .goalring,.slim .acct .who,.slim .acct .av,.slim .acct nav,.slim .rhead .gl,.slim .rhead .chev,.slim .railnav nav a>span,.slim .bell>span{display:none}
+  .slim .railnav nav a,.slim .railnav nav .rhead,.slim .railnav nav .rhead:hover,.slim .rail .bell{position:relative;justify-content:center;gap:0;width:40px;height:38px;padding:0}
+  .slim .whorow{justify-content:center;padding:0}
+  .slim .rgroup:has(a.on) .rhead,.slim .rgroup:has(a.on) .rhead:hover{background:var(--green-t)}.slim .rgroup:has(a.on) .rhead svg{color:var(--green)}
+  .slim .rail .newcount:not([hidden]),.slim .rail .bellcount:not([hidden]),.slim .rgroup:not(.shut) .rhead .newcount:not([hidden]){display:block;position:absolute;top:1px;right:0;min-width:16px;margin:0;padding:0 4px;font-size:10.5px;line-height:15px}
+  .slim #bellpanel{left:66px}
+}

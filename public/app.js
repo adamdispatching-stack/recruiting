@@ -313,6 +313,9 @@ window.App = (() => {
     onboarding: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="m8.5 12.5 2.2 2.2 4.8-4.8"/>',
     trucks: '<path d="M2 6h11v10H2z"/><path d="M13 9h4.5l3.5 3.8V16h-8"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
     hiring: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 10l1.4 1.4 2.6-2.8M8.5 16h7M14.5 10.5h1"/>',
+    panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    headset: '<path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2"/><rect x="3.5" y="13.5" width="4" height="6" rx="1.6"/><rect x="16.5" y="13.5" width="4" height="6" rx="1.6"/><path d="M18.5 19.5c0 1.4-1.6 2-4 2"/>',
     team: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.6-3.4 3-5.4 6-5.4s5.4 2 6 5.4"/><path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M18.2 14.8c1.6.8 2.6 2.6 2.8 5.2"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 5.6l2.1 2.1M17.7 16.3l2.1 2.1M2.5 12h3M18.5 12h3M4.2 18.4l2.1-2.1M17.7 7.7l2.1-2.1"/>',
     password: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
@@ -337,6 +340,17 @@ window.App = (() => {
     facebook: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15.5 8h-1.6c-1.1 0-1.9.8-1.9 1.9V21M9.5 13h5.5"/>'
   };
   const icon = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+  // the menu hidden to a thin strip of icons (computer only), remembered on this computer
+  const slim = () => document.documentElement.classList.contains('slim');
+  function setSlim(v) {
+    document.documentElement.classList.toggle('slim', v);
+    try { localStorage.setItem('railSlim', v ? '1' : ''); } catch (e) { /* storage off */ }
+    const b = $('#rail .railhide'), t = v ? 'Show the menu' : 'Hide the menu'; if (b) { b.title = t + ' (Ctrl+B)'; b.setAttribute('aria-label', t); }
+    window.dispatchEvent(new Event('resize'));
+  }
+  try { if (localStorage.getItem('railSlim')) document.documentElement.classList.add('slim'); } catch (e) { /* storage off */ }
+  const wide = () => window.matchMedia('(min-width:901px)').matches;
+  document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && $('#rail') && wide() && !e.target.isContentEditable) { e.preventDefault(); setSlim(!slim()); } });
   function header(active, extra = '') {
     const admin = S.me.role === 'admin';
     const disp = S.me.role === 'dispatcher';
@@ -358,14 +372,18 @@ window.App = (() => {
         ['System', [['#/settings', 'Settings', 'settings'], ['#/ai', 'AI usage', 'ai'], ['#/map', 'Product map', 'map'], ['/api/export.csv', 'Export leads', 'export']]]]
         : [['Drivers', [['#/telegram', 'Telegram', 'telegram'], ['#/kb', 'Answers for drivers', 'kb'], ['#/school', 'Truck school', 'school'], ['#/journey', 'Driver journey', 'journey', 'map'], ['#/companies', 'Companies', 'companies']]]]),
     ];
-    let shut = admin ? ['Knowledge', 'Company', 'System'] : []; try { const had = localStorage.getItem('railShut3'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
+    let shut = admin ? ['Fleet', 'Dispatch team', 'Knowledge', 'Company', 'System'] : disp ? ['Fleet', 'Knowledge'] : ['Drivers']; try { const had = localStorage.getItem('railShut4'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
+    // an icon only on the groups (and the single pages on top); the pages of a group are plain text under it
+    const GICON = { 'Driver recruiting': 'team', Recruiting: 'team', Fleet: 'trucks', 'Dispatch team': 'headset', Training: 'school', Drivers: 'active', Knowledge: 'kb', Company: 'companies', System: 'settings' };
+    const count = (key) => (key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : '');
     const section = ([label, list]) => { const here = list.some(([, , k]) => k === active); const closed = label && shut.includes(label) && !here;
-      return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${esc(label)}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map(link).join('')}</div></div>` : list.map(link).join(''); };
-    const link = ([href, label, key, ic]) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${icon(ic || key)}<span>${label}</span>${key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : ''}</a>`;
+      return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" title="${esc(label)}" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${icon(GICON[label])}<span class="gl">${esc(label)}</span>${list.map((x) => count(x[2])).join('')}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map((x) => link(x, true)).join('')}</div></div>` : list.map((x) => link(x)).join(''); };
+    const link = ([href, label, key, ic], plain) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${plain === true ? '' : icon(ic || key)}<span>${label}</span>${count(key)}</a>`;
     return `<aside class="rail" id="rail"><div class="o"><div class="plate">
-        <div class="brand"><a href="#/" aria-label="FleetHire Recruiting, home"><svg class="logo" viewBox="0 0 40 28" width="38" height="27" aria-hidden="true"><path d="M2 5.5h21v15H2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 10h8.5l5.5 5.6v4.9H23z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="9" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><circle cx="30" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><path d="M6 10.5h9M6 14.5h6" stroke="#F4B400" stroke-width="2.4" stroke-linecap="round"/></svg><span><b>FleetHire</b><small>Recruiting</small></span></a><button class="navbtn" data-act="navToggle" aria-expanded="false" aria-controls="railnav">${icon('menu')}<span>Menu</span></button></div>
+        <div class="brand"><a href="#/" aria-label="FleetHire Recruiting, home"><svg class="logo" viewBox="0 0 40 28" width="38" height="27" aria-hidden="true"><path d="M2 5.5h21v15H2z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M23 10h8.5l5.5 5.6v4.9H23z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="9" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><circle cx="30" cy="22.5" r="3.2" fill="#0B5B3A" stroke="currentColor" stroke-width="2.4"/><path d="M6 10.5h9M6 14.5h6" stroke="#F4B400" stroke-width="2.4" stroke-linecap="round"/></svg><span><b>FleetHire</b><small>Recruiting</small></span></a><button type="button" class="railhide" data-act="railHide" title="${slim() ? 'Show the menu' : 'Hide the menu'} (Ctrl+B)" aria-label="${slim() ? 'Show the menu' : 'Hide the menu'}">${icon('panel')}</button><button class="navbtn" data-act="navToggle" aria-expanded="false" aria-controls="railnav">${icon('menu')}<span>Menu</span></button></div>
         <div class="railnav" id="railnav">
-          <button type="button" class="bell" data-act="bellOpen" aria-haspopup="dialog">${icon('bell')}<span>Notifications</span><b class="bellcount" ${S.unread ? '' : 'hidden'}>${S.unread > 99 ? '99+' : S.unread || 0}</b></button>
+          <label class="railfind">${icon('search')}<input type="search" id="railfind" placeholder="Find a page" aria-label="Find a page" autocomplete="off"></label>
+          <button type="button" class="bell" title="Notifications" data-act="bellOpen" aria-haspopup="dialog">${icon('bell')}<span>Notifications</span><b class="bellcount" ${S.unread ? '' : 'hidden'}>${S.unread > 99 ? '99+' : S.unread || 0}</b></button>
           <nav aria-label="Sections">${groups.map(section).join('')}</nav>
           <span class="grow"></span>
           ${goalRing()}
@@ -374,6 +392,20 @@ window.App = (() => {
         </div></div></div></aside>${extra ? `<header class="sign"><div class="o"><div class="plate">${extra}</div></div></header>` : ''}`;
   }
   document.addEventListener('click', (e) => { $$('details.menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
+
+  // "Find a page" in the menu: shows the pages that match, Enter opens the first
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'railfind') return;
+    const v = e.target.value.trim().toLowerCase(), nav = $('#rail nav');
+    nav.classList.toggle('finding', !!v);
+    $$('a', nav).forEach((a) => { a.classList.toggle('miss', !!v && !a.textContent.toLowerCase().includes(v)); });
+    $$('.rgroup', nav).forEach((g) => { g.classList.toggle('miss', !!v && !$$('a', g).some((a) => !a.classList.contains('miss'))); });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'railfind') return;
+    if (e.key === 'Enter') { const a = $('#rail nav.finding a:not(.miss)'); if (a) { e.preventDefault(); a.click(); } }
+    else if (e.key === 'Escape') { e.target.value = ''; e.target.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
 
   // ---------- buttons: every [data-act] runs the function registered under that name ----------
   const actions = {};
@@ -417,9 +449,12 @@ window.App = (() => {
     if (onOpen) onOpen(d);
     return d;
   }
-  on('railGroup', (b) => { const g = b.dataset.g; const el = b.closest('.rgroup'); const shutNow = !el.classList.contains('shut'); el.classList.toggle('shut', shutNow); b.setAttribute('aria-expanded', String(!shutNow));
+  on('railHide', () => setSlim(!slim()));
+  on('railGroup', (b) => { const g = b.dataset.g; const el = b.closest('.rgroup');
+    if (slim() && wide()) { setSlim(false); if (!el.classList.contains('shut')) return; } // an icon of the strip: the menu comes back with that group open
+    const shutNow = !el.classList.contains('shut'); el.classList.toggle('shut', shutNow); b.setAttribute('aria-expanded', String(!shutNow));
     // the folds as they are on screen now (a group holding the open page stays open whatever was saved)
-    try { localStorage.setItem('railShut3', JSON.stringify($$('#rail .rgroup.shut .rhead').map((x) => x.dataset.g))); } catch (e) { /* storage off */ } });
+    try { localStorage.setItem('railShut4', JSON.stringify($$('#rail .rgroup.shut .rhead').map((x) => x.dataset.g))); } catch (e) { /* storage off */ } });
   on('closeDialog', () => { const d = $('#dlg'); if (d) d.close(); });
   const dropNotice = (b) => { const el = b.closest('.notice'); const id = +el.dataset.n; el.remove(); seen([id]); const box = $('#notices'); if (box && !box.querySelector('.notice')) box.remove(); };
   on('noticeSeen', (b) => dropNotice(b));
