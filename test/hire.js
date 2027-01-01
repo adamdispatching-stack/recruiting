@@ -281,8 +281,11 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     r = await A('/api/hire'); ok(r.apps.find((a) => a.name === 'Bek Candidate').unread === 2, 'the list shows two new messages');
     ok(r.apps.find((a) => a.name === 'Bek Candidate').lastMsg.text === 'and is there <b>parking</b>?' && r.apps.every((a) => a.lastMsg === null || a.unread || a.lastMsg.text), 'with the latest one to read on the list');
     const nc = await A('/api/leads/new-count'); ok(nc.hire.n === 1 && nc.hire.last > 0 && (await R('/api/leads/new-count')).hire === undefined, 'the menu counts the applicants who wrote, for admins only');
+    const bt = r.apps.find((a) => a.name === 'Bek Candidate'); ok(bt.chat && bt.talk.dir === 'in' && bt.talk.text === 'and is there <b>parking</b>?' && r.apps.some((a) => !a.chat), 'the chat list has the last thing a person wrote, not the bot\'s own line after it');
+    ok((await pg.query("SELECT 1 FROM notices WHERE kind = 'hire' AND link = $1", ['#/hiring?tab=chat&app=' + bek.id])).rows.length > 0, 'the notice opens the chat');
     r = await A('/api/hire/apps/' + bek.id); const ins = r.app.messages.filter((m) => m.dir === 'in');
     ok(r.app.chat && ins.length === 2 && ins[1].text === 'and is there <b>parking</b>?' && r.app.messages.some((m) => m.dir === 'bot' && /personal link/.test(m.text)) && !JSON.stringify(r.app.messages).includes(link1), 'the conversation is on the applicant\'s page, with what the bot did (without the link itself)');
+    await A(`/api/hire/apps/${bek.id}/read`, { method: 'POST', body: { upTo: ins[0].id } }); ok((await A('/api/hire')).apps.find((a) => a.name === 'Bek Candidate').unread === 1, 'a message that came after the ones on the screen stays new');
     await A(`/api/hire/apps/${bek.id}/read`, { method: 'POST' }); ok((await A('/api/hire')).apps.find((a) => a.name === 'Bek Candidate').unread === 0 && (await A('/api/leads/new-count')).hire.n === 0, 'opened, they count as read, in the menu too');
     r = await A(`/api/hire/apps/${bek.id}/messages`, { method: 'POST', body: { text: 'Hi Bek, yes. Come <tomorrow> at 10 & bring your passport.' } }); t = await reply(701);
     ok(r.status === 200 && t.text === 'Hi Bek, yes. Come &lt;tomorrow&gt; at 10 &amp; bring your passport.' && r.app.messages.slice(-1)[0].dir === 'out' && r.app.messages.slice(-1)[0].by_name === 'Admin', 'the recruiter writes to the applicant through the bot, as plain text, and it is kept with who wrote it');
@@ -333,6 +336,7 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(r.app.tell === null && sent701() === before, '"Don\'t send" stops it');
     await P({ status: 'Interview' }); r = await P({ status: 'Not selected' }); t = await reply(701);
     ok(/not move forward/.test(t.text) && !/\d+ of 100|score/i.test(t.text), 'when the minutes are up the bot sends a polite no, without any score');
+    await until(async () => (await A('/api/hire/apps/' + bek.id)).app.intake.noTold, 5000); // it is saved a moment after it is sent
     r = await A('/api/hire/apps/' + bek.id); ok(r.app.tell === null && r.app.intake.noTold && r.app.messages.slice(-1)[0].dir === 'bot', 'it is in the chat on the applicant\'s page');
     await P({ status: 'Interview' }); r = await P({ status: 'Not selected' }); ok(r.app.tell === null, 'the no is sent once only');
     await pg.query(`UPDATE hire_apps SET intake = intake - 'stage2Told' WHERE id = $1`, [bek.id]);

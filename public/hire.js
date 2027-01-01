@@ -54,7 +54,7 @@
   function newsHtml() {
     const list = wrote(); if (!list.length || F.status === NEW) return '';
     return `<section class="hinews" aria-label="New messages"><h3><i aria-hidden="true"></i>New messages from ${plural(list.length, 'applicant')}${list.length > 3 ? `<button type="button" class="linkbtn" data-act="hiFig" data-s="${NEW}">Show all ${list.length}</button>` : ''}</h3>
-      <ul>${list.slice(0, 3).map((a) => `<li>${App.avatar(a.name, 'xs')}<a href="#/hiring?app=${a.id}"><b>${esc(a.name || a.ref)}</b><span class="himsgt">${esc((a.lastMsg || {}).text || '')}</span></a><span class="small mut">${esc(ago((a.lastMsg || {}).at))}${a.unread > 1 ? ` · ${a.unread} new` : ''}</span><a class="btn plain sm" href="#/hiring?app=${a.id}">Reply</a></li>`).join('')}</ul></section>`;
+      <ul>${list.slice(0, 3).map((a) => `<li>${App.avatar(a.name, 'xs')}<a href="#/hiring?tab=chat&app=${a.id}"><b>${esc(a.name || a.ref)}</b><span class="himsgt">${esc((a.lastMsg || {}).text || '')}</span></a><span class="small mut">${esc(ago((a.lastMsg || {}).at))}${a.unread > 1 ? ` · ${a.unread} new` : ''}</span><a class="btn plain sm" href="#/hiring?tab=chat&app=${a.id}">Reply</a></li>`).join('')}</ul></section>`;
   }
   function filtersHtml() {
     const n = (s) => D.apps.filter((a) => a.status === s).length; const nw = wrote().length;
@@ -88,19 +88,100 @@
   async function viewHiring(params) {
     if (S.me.role !== 'admin') return go('#/');
     const appId = +(params.get('app') || 0);
+    if (params.get('tab') === 'chat') return viewChats(appId);
     if (appId) return viewApp(appId);
     const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
     document.title = 'Dispatcher hiring · FleetHire';
     const tab = ['invites', 'job'].includes(params.get('tab')) ? params.get('tab') : 'apps'; const miss = roleMissing();
-    const openInv = D.invites.filter((i) => i.state === 'active').length; const botOpen = D.bot.link && D.bot.open;
-    const t = (k, label, extra = '') => `<a href="#/hiring${k === 'apps' ? '' : '?tab=' + k}"${tab === k ? ' class="on" aria-current="page"' : ''}>${label}${extra}</a>`;
+    const botOpen = D.bot.link && D.bot.open;
     view.innerHTML = header('hiring') + `<main class="hiring">
       ${App.pageHead('Dispatcher hiring', 'Applicants are tested and ranked here. Who moves on is your decision.', `${botOpen ? '<button class="btn plain lg" data-act="hiCopyBot" title="One link for everybody: share it in a job post">Copy the job link</button>' : ''}<button class="btn primary lg" data-act="hiInvite">${App.plus} New invitation</button>`)}
-      <nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>
+      ${tabsHtml(tab, miss)}
       ${tab === 'apps' ? appsTab(miss) : tab === 'invites' ? invTab() : jobTab(miss)}
     </main>`;
     const qEl = $('#hi-q'); if (qEl) { qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); }; drawList(); }
   }
+  function tabsHtml(tab, miss = roleMissing()) {
+    const openInv = D.invites.filter((i) => i.state === 'active').length; const nw = wrote().length;
+    const t = (k, label, extra = '') => `<a href="#/hiring${k === 'apps' ? '' : '?tab=' + k}"${tab === k ? ' class="on" aria-current="page"' : ''}>${label}${extra}</a>`;
+    return `<nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span>`)}${t('chat', 'Messages', `<span class="cnt new" id="hi-tabnew" title="Applicants with new messages"${nw ? '' : ' hidden'}>${nw}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>`;
+  }
+  function drawTabNew() { const b = $('#hi-tabnew'); if (b) { const n = wrote().length; b.textContent = n; b.hidden = !n; } }
+
+  // ---------- messages, as in Telegram: everybody on the left with the last message, the conversation on the right ----------
+  const C = { id: 0, q: '', only: false, drafts: {}, busy: false, timer: null }; // the open chat, the search, and what is typed but not sent, per person
+  const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const dayKey = (iso) => new Date(iso).toDateString();
+  const dayName = (iso) => { const k = dayKey(iso); return k === new Date().toDateString() ? 'Today' : k === new Date(Date.now() - 86400000).toDateString() ? 'Yesterday' : new Date(iso).toLocaleDateString([], { month: 'long', day: 'numeric' }); };
+  const shortWhen = (iso) => (dayKey(iso) === new Date().toDateString() ? clock(iso) : day(iso));
+  function chatListHtml() {
+    const needle = C.q.trim().toLowerCase(); const all = D.apps.filter((a) => a.chat || a.talk);
+    const list = all.filter((a) => (!C.only || a.unread || a.id === C.id) && (!needle || [a.name, a.telegram, a.city, a.ref].some((v) => String(v || '').toLowerCase().includes(needle))))
+      .sort((a, b) => time((b.talk || {}).at) - time((a.talk || {}).at) || b.id - a.id);
+    if (!all.length) return '<p class="hcnone">No chats yet. When somebody registers through the bot, the chat shows here.</p>';
+    if (!list.length) return `<p class="hcnone">${C.only && !needle ? 'No new messages.' : 'Nobody matches this search.'}</p>`;
+    return list.map((a) => { const draft = a.id !== C.id && (C.drafts[a.id] || '').trim(); const t = a.talk;
+      const last = draft ? `<em>Draft:</em> ${esc(draft)}` : t ? `${t.dir === 'out' ? '<i>You:</i> ' : t.dir === 'bot' ? '<i>Bot:</i> ' : ''}${esc(t.text)}` : 'No messages yet';
+      return `<a class="hcrow${a.id === C.id ? ' on' : ''}${a.unread ? ' isnew' : ''}" href="#/hiring?tab=chat&app=${a.id}"${a.id === C.id ? ' aria-current="true"' : ''}>${App.avatar(a.name || a.ref)}<span class="hcl"><b>${esc(a.name || a.ref)}</b><time>${t ? esc(shortWhen(t.at)) : ''}</time><span class="hct">${last}</span>${a.unread ? `<span class="hinew" aria-label="${a.unread} new">${a.unread}</span>` : ''}</span></a>`; }).join('');
+  }
+  function drawChatList() { const el = $('#hc-list'); if (!el) return; el.innerHTML = chatListHtml(); drawTabNew(); const o = $('#hc-only'); if (o) { o.classList.toggle('on', C.only); o.setAttribute('aria-pressed', String(C.only)); } }
+  function bubbles() {
+    if (!A.messages.length) return '<p class="hcnone">No messages yet. Write the first one below.</p>';
+    const firstNew = A.messages.findIndex(isNew);
+    return A.messages.map((m, i) => `${!i || dayKey(m.created_at) !== dayKey(A.messages[i - 1].created_at) ? `<div class="hcday"><span>${esc(dayName(m.created_at))}</span></div>` : ''}${i === firstNew ? '<div class="himnew"><span>New</span></div>' : ''}<div class="hcb hcb-${m.dir}" title="${esc(`${m.dir === 'in' ? A.contact.name || 'Applicant' : m.dir === 'out' ? m.by_name || 'You' : 'The bot'}, ${when(m.created_at)}`)}"><p>${esc(m.text)}</p><time>${esc(clock(m.created_at))}</time></div>`).join('');
+  }
+  function paneHtml() {
+    const a = A; const sub = [a.contact.telegram, a.contact.city].filter(Boolean).join(' · ') || a.ref;
+    return `<header class="hchead"><a class="hcback" href="#/hiring?tab=chat" aria-label="Back to all chats">←</a>${App.avatar(a.contact.name || a.ref)}<div class="hcwho"><b>${esc(a.contact.name || a.ref)}</b><span>${esc(sub)}</span></div>${stBadge(a.status)}<a class="btn plain sm" href="#/hiring?app=${a.id}">Application</a></header>
+      <div class="hctalk" id="hc-talk" tabindex="0" aria-label="Conversation">${bubbles()}</div>
+      ${a.chat ? `<form class="hcform" id="hc-form"><div class="hitpl">${TEMPLATES.map((t, i) => `<button type="button" class="linkbtn" data-act="hiTpl" data-i="${i}">${t[0]}</button>`).join('')}</div><div class="hcline"><textarea id="hi-msg" rows="1" maxlength="3500" placeholder="Write a message" aria-label="Message to ${esc(a.contact.name || 'the applicant')}"></textarea><button class="btn primary">Send</button></div></form>` : '<p class="hcnone">This applicant is not connected to the bot, so you cannot write here.</p>'}`;
+  }
+  const grow = (el) => { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 160) + 'px'; };
+  async function openChat(id) {
+    const pane = $('#hc-pane'); C.id = id; $('#hc').classList.toggle('open', !!id);
+    drawChatList();
+    if (!id) { A = null; document.title = 'Messages · Dispatcher hiring'; pane.innerHTML = '<p class="hcnone hcpick">Choose a chat on the left</p>'; return; }
+    let r; try { r = await api('/api/hire/apps/' + id); } catch (e) { if (C.id === id && $('#hc-pane') === pane) pane.innerHTML = `<p class="hcnone hcpick">${esc(e.message)}</p>`; return; }
+    if (C.id !== id || $('#hc-pane') !== pane) return; // another chat was opened meanwhile
+    A = r.app; P = r; pane.innerHTML = paneHtml(); document.title = `${A.contact.name || A.ref} · Messages`;
+    const talk = $('#hc-talk'); const nw = talk.querySelector('.himnew'); talk.scrollTop = nw ? nw.offsetTop - talk.offsetTop - 12 : talk.scrollHeight;
+    const box = $('#hi-msg');
+    if (box) {
+      box.value = C.drafts[id] || ''; grow(box); box.oninput = () => { C.drafts[id] = box.value; grow(box); };
+      const touch = matchMedia('(pointer: coarse)').matches; if (!touch) box.focus({ preventScroll: true });
+      // Enter sends, as in Telegram; Shift+Enter is a new line (on a phone Enter is always a new line)
+      box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); sendChat(); } };
+      $('#hc-form').onsubmit = (e) => { e.preventDefault(); sendChat(); };
+    }
+    seenHere();
+  }
+  // the open conversation is read: the list and the numbers say so at once
+  function seenHere() { const row = D.apps.find((a) => a.id === C.id); if (row && row.unread) row.unread = 0; markRead(); drawChatList(); }
+  async function sendChat() {
+    const box = $('#hi-msg'); const id = C.id; const text = box.value.trim(); if (!text || C.busy) return;
+    C.busy = true; const b = $('#hc-form .btn'); b.disabled = true; b.textContent = 'Sending…';
+    try {
+      const r = await api(`/api/hire/apps/${id}/messages`, { method: 'POST', body: { text } });
+      const now = box.isConnected ? box.value.trim() : (C.drafts[id] || '').trim(); // what was typed while it was going out stays
+      if (now === text) { delete C.drafts[id]; if (box.isConnected) { box.value = ''; grow(box); } }
+      const row = D.apps.find((a) => a.id === id); if (row) row.talk = { dir: 'out', text: text.slice(0, 160), at: new Date().toISOString() };
+      if (C.id === id && $('#hc-talk')) { A = r.app; const talk = $('#hc-talk'); talk.innerHTML = bubbles(); talk.scrollTop = talk.scrollHeight; seenHere(); } else drawChatList();
+    } catch (e) { toast(e.message, true); }
+    finally { C.busy = false; if (b.isConnected) { b.disabled = false; b.textContent = 'Send'; } }
+  }
+  async function viewChats(id) {
+    // the page is already here: only the conversation changes, the list keeps its place
+    if ($('#hc')) { const live = App.drawing(); if (live()) return openChat(id); }
+    const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
+    document.title = 'Messages · Dispatcher hiring';
+    view.innerHTML = header('hiring') + `<main class="hiring hcpage">${tabsHtml('chat')}
+      <div class="hc" id="hc"><aside class="hcside"><div class="hcfind"><input type="search" id="hc-q" placeholder="Search" aria-label="Search chats" value="${esc(C.q)}"><button type="button" class="hif" id="hc-only" data-act="hcOnly" title="Show only chats with new messages">Unread</button></div><nav id="hc-list" aria-label="Chats"></nav></aside><section class="hcpane" id="hc-pane"></section></div></main>`;
+    $('#hc-q').oninput = (e) => { C.q = e.target.value; drawChatList(); };
+    // while this page is open, look for new messages every 8 seconds instead of 30
+    clearInterval(C.timer); C.timer = setInterval(() => { if (!$('#hc')) { clearInterval(C.timer); C.timer = null; } else document.dispatchEvent(new Event('hireread')); }, 8000);
+    await openChat(id);
+  }
+  on('hcOnly', () => { C.only = !C.only; drawChatList(); });
   function appsTab(miss) {
     const waitingAi = D.apps.filter((a) => a.submittedAt && a.total === null).length;
     const tools = `${D.remind && D.remind.due ? `<button class="btn plain" data-act="hiRemind">Remind ${D.remind.due} unfinished</button>` : ''}${waitingAi && D.ai ? `<button class="btn plain" data-act="hiAiAll">Score ${waitingAi} with AI</button>` : ''}`;
@@ -128,7 +209,14 @@
   // a new message came while the page is open: the list, or the open conversation, shows it by itself
   document.addEventListener('hirenews', async () => {
     try {
-      if ($('#hi-list')) { const next = await api('/api/hire'); if ($('#hi-list')) { D = next; drawList(); } }
+      if ($('#hc')) {
+        const next = await api('/api/hire'); if (!$('#hc')) return; D = next;
+        const id = C.id; const row = id && A && A.id === id && D.apps.find((a) => a.id === id);
+        if (row && row.unread && !document.hidden) {
+          const r = await api('/api/hire/apps/' + id); const talk = $('#hc-talk'); if (!talk || C.id !== id) return drawChatList();
+          const end = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 80; A = r.app; talk.innerHTML = bubbles(); if (end) talk.scrollTop = talk.scrollHeight; seenHere();
+        } else drawChatList();
+      } else if ($('#hi-list')) { const next = await api('/api/hire'); if ($('#hi-list')) { D = next; drawList(); drawTabNew(); } }
       else if ($('#hi-app') && A && A.chat) { const id = A.id; const r = await api('/api/hire/apps/' + id); if (!$('#hi-app') || A.id !== id || r.app.messages.length === A.messages.length) return;
         A.messages = r.app.messages; const box = $('#hi-talk'); if (box) { box.innerHTML = talkHtml(); const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; } markRead(); }
     } catch (e) { /* the next look brings it */ }
@@ -317,7 +405,7 @@ ${esc(b.text)}</p>`
     // somebody who wrote is opened to be answered: start at the conversation, at the first new message
     const nw = $('.himnew'); if (nw) { ch.scrollTop = nw.offsetTop - ch.offsetTop - 8; const c = $('#hi-chat'); window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 72); markRead(); }
   }
-  const markRead = () => { if (A.messages && A.messages.some(isNew)) api(`/api/hire/apps/${A.id}/read`, { method: 'POST' }).then(() => document.dispatchEvent(new Event('hireread'))).catch(() => {}); };
+  const markRead = () => { if (A.messages && A.messages.some(isNew)) api(`/api/hire/apps/${A.id}/read`, { method: 'POST', body: { upTo: A.messages[A.messages.length - 1].id } }).then(() => document.dispatchEvent(new Event('hireread'))).catch(() => {}); };
   // redraw one applicant without losing the place on the page or a note being typed
   function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; const msg = $('#hi-msg') ? $('#hi-msg').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; if ($('#hi-msg')) $('#hi-msg').value = msg; const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; window.scrollTo(0, y); }
   const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);
@@ -331,7 +419,7 @@ ${esc(b.text)}</p>`
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'This erases the result. Click again'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Let them take it again'; } }, 4000); return; }
     await patch({ stage2Again: true }); toast('The computer test is open again');
   });
-  on('hiTpl', (b) => { const el = $('#hi-msg'); el.value = TEMPLATES[+b.dataset.i][1](A.contact.name ? ' ' + A.contact.name.split(' ')[0] : ''); el.focus(); });
+  on('hiTpl', (b) => { const el = $('#hi-msg'); el.value = TEMPLATES[+b.dataset.i][1](A.contact.name ? ' ' + A.contact.name.split(' ')[0] : ''); el.dispatchEvent(new Event('input')); el.focus(); });
   on('hiSend', async (b) => {
     const text = $('#hi-msg').value.trim(); if (!text) return toast('Write the message first', true);
     b.disabled = true; b.textContent = 'Sending…';

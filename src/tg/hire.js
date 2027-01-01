@@ -143,7 +143,7 @@ async function privateMessage(m, me) {
     const kind = m.voice ? 'a voice message' : m.photo ? 'a photo' : m.document ? 'a file' : m.video || m.video_note ? 'a video' : m.sticker ? 'a sticker' : '';
     await keep(app.id, 'in', [what, kind ? `(sent ${kind}, which the website does not show)` : ''].filter(Boolean).join(' ') || '(an empty message)');
     const admins = (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows;
-    for (const u of admins) await db.notify(db.pool, u.id, 'hire', `${(app.contact || {}).name || 'An applicant'} wrote: ${String(what || kind).slice(0, 80)}`, `#/hiring?app=${app.id}`, { merge: true }).catch(() => {});
+    for (const u of admins) await db.notify(db.pool, u.id, 'hire', `${(app.contact || {}).name || 'An applicant'} wrote: ${String(what || kind).slice(0, 80)}`, `#/hiring?tab=chat&app=${app.id}`, { merge: true }).catch(() => {});
     // one short receipt a day, so they know it arrived without the bot chattering
     const recent = (await q(`SELECT 1 FROM hire_msgs WHERE app_id = $1 AND dir = 'bot' AND text LIKE 'Told them%' AND created_at > now() - interval '12 hours'`, [app.id])).rows[0];
     if (!recent) { await say(m.chat.id, 'Your message is passed to the recruiter. The answer will come here.'); await keep(app.id, 'bot', 'Told them the message was passed on.'); }

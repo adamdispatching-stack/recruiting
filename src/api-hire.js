@@ -247,13 +247,16 @@ module.exports = (app) => {
   // the whole page in one call: the job as applicants see it, every invitation, every application
   app.get('/api/hire', admin, wrap(async (req, res) => {
     const inv = await q(`SELECT i.id, i.label, i.created_at, i.expires_at, i.revoked_at, i.opened_at, ${STATE} state, a.id app_id FROM hire_invites i LEFT JOIN hire_apps a ON a.invite_id = i.id ORDER BY i.id DESC`);
-    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.created_at last_at FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
-      LEFT JOIN LATERAL (SELECT text, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true ORDER BY a.id DESC`);
+    const apps = await q(`SELECT a.*, i.label, i.expires_at, i.revoked_at, (SELECT count(*)::int FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' AND m.read_at IS NULL) unread, lm.text last_text, lm.created_at last_at,
+      t.dir talk_dir, t.text talk_text, t.created_at talk_at, EXISTS (SELECT 1 FROM hire_tg g WHERE g.invite_id = a.invite_id) chat FROM hire_apps a JOIN hire_invites i ON i.id = a.invite_id
+      LEFT JOIN LATERAL (SELECT text, created_at FROM hire_msgs m WHERE m.app_id = a.id AND m.dir = 'in' ORDER BY m.id DESC LIMIT 1) lm ON true
+      -- the last line of the conversation: what a person wrote, and the bot's own lines only when nobody wrote yet
+      LEFT JOIN LATERAL (SELECT dir, text, created_at FROM hire_msgs m WHERE m.app_id = a.id ORDER BY (m.dir = 'bot'), m.id DESC LIMIT 1) t ON true ORDER BY a.id DESC`);
     const un = require('./tg/bot').on() ? await unfinished() : []; const due = un.filter((a) => !a.recent);
     const remind = { due: due.length, recent: un.length - due.length, preview: due[0] ? require('./tg/hire').plain(remindText(due[0])) : '' };
     res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_text ? { text: a.last_text.slice(0, 240), at: a.last_at } : null,
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_text ? { text: a.last_text.slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_text ? { dir: a.talk_dir, text: a.talk_text.slice(0, 160), at: a.talk_at } : null,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));
@@ -363,9 +366,10 @@ module.exports = (app) => {
     if (r.error) return res.status(400).json({ error: r.error });
     res.json({ app: await full(id) });
   }));
-  // replies count as read once the recruiter has the page open
+  // replies count as read once the recruiter has the page open. upTo is the last message on the screen: one that
+  // came a moment later stays new.
   app.post('/api/hire/apps/:id/read', admin, wrap(async (req, res) => {
-    await q(`UPDATE hire_msgs SET read_at = now() WHERE app_id = $1 AND dir = 'in' AND read_at IS NULL`, [+req.params.id || 0]);
+    await q(`UPDATE hire_msgs SET read_at = now() WHERE app_id = $1 AND dir = 'in' AND read_at IS NULL AND ($2::int IS NULL OR id <= $2)`, [+req.params.id || 0, parseInt((req.body || {}).upTo, 10) || null]);
     res.json({ ok: true });
   }));
   // the voice message, for the recruiter to listen to
