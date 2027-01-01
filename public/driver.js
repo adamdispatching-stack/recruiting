@@ -26,6 +26,7 @@
           <div class="sub">${[esc(one(d.mode)), d.hiredAt && 'hired ' + esc(dateText(dayOf(d.hiredAt), { year: 'numeric' })), d.ownerId && 'recruited by ' + esc(App.person(d.ownerId))].filter(Boolean).join(' · ')}</div></div>
         <div class="acts">${r.canLead ? `<button class="btn plain" data-act="drvDates">Dates and home time</button><a class="btn plain" href="#/driver/${d.id}">Lead page</a>` : ''}</div></div>
         <dl class="tfacts"><div><dt>Truck</dt><dd>${r.truck ? `<a href="#/truck/${r.truck.id}"><b>${esc(r.truck.unit)}</b></a> ${oilTag(r.truck.oil)}<div class="small mut">${esc(r.truck.details || '')}</div>` : d.ownTruck ? `Own truck: ${esc(d.ownTruck)}` : '<span class="none">No truck</span>'}</dd></div>
+          ${d.relayCompanyId && App.company(d.relayCompanyId) ? `<div><dt>Relay account</dt><dd>${esc(App.company(d.relayCompanyId).name)}</dd></div>` : ''}
           <div><dt>CDL expires</dt><dd class="exp ${cdl.state}">${cdl.html}</dd></div><div><dt>Medical card expires</dt><dd class="exp ${med.state}">${med.html}</dd></div>
           <div><dt>On the road</dt><dd>${road.html}</dd></div></dl></section>
 

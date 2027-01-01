@@ -66,7 +66,7 @@ module.exports = (app) => {
     const updates = (await q(`SELECT u.id, u.checked, u.status, u.place, u.eta, u.load_ref, u.by_role, u.at, u.chat_id::text chat_id FROM tg_updates u WHERE u.driver_id = $1 ORDER BY u.at DESC LIMIT 20`, [d.id])).rows;
     const evs = (await q(`SELECT e.id, e.kind, e.title, e.status, e.cost, e.paid, e.at, e.done_on::text done_on, t.unit FROM truck_events e LEFT JOIN trucks t ON t.id = e.truck_id WHERE e.driver_id = $1 ORDER BY e.at DESC LIMIT 15`, [d.id])).rows;
     res.json({
-      driver: { id: d.id, name: d.name, phone: (d.phones || [])[0] || null, mode: d.mode, status: d.status, companyId: d.company_id, ownerId: d.owner_id, location: d.location,
+      driver: { id: d.id, name: d.name, phone: (d.phones || [])[0] || null, mode: d.mode, status: d.status, companyId: d.company_id, relayCompanyId: d.relay_company_id || null, ownerId: d.owner_id, location: d.location,
         cdlExpires: d.cdl_expires, medExpires: d.med_expires, weeksOut: d.weeks_out === null ? null : +d.weeks_out, daysHome: d.days_home, outSince: d.out_since, leftOn: d.left_on,
         hiredAt: (o && o.completed_at) || d.status_at, ownTruck: [d.truck_year, d.truck_model].filter(Boolean).join(' ') || null },
       truck: t ? { id: t.id, unit: t.unit, details: t.details, oil: fl.oilStatus(t, (await fl.lastOils([t.id]))[t.id]) } : null,

@@ -19,7 +19,7 @@ function toClient(d) {
     lastContactAt: d.last_contact_at, followUp: d.follow_up || null, tags: d.tags, ownerId: d.owner_id, createdBy: d.created_by, lostReason: d.lost_reason, leadAt: d.lead_at,
     weeksOut: d.weeks_out === null || d.weeks_out === undefined ? null : +d.weeks_out, daysHome: d.days_home ?? null, cdlExpires: d.cdl_expires || null, medExpires: d.med_expires || null,
     outSince: d.out_since || null, leftOn: d.left_on || null, leftReason: d.left_reason || null,
-    relayBefore: d.relay_before === undefined ? null : d.relay_before, callPrep: d.call_prep || null, callPrepAt: d.call_prep_at || null, amazonStep: d.amazon_step || null, amazonLog: d.amazon_log || {}, lostNote: d.lost_note || null, stage: d.stage,
+    relayBefore: d.relay_before === undefined ? null : d.relay_before, callPrep: d.call_prep || null, callPrepAt: d.call_prep_at || null, amazonStep: d.amazon_step || null, amazonLog: d.amazon_log || {}, relayCompanyId: d.relay_company_id || null, relayLog: d.relay_log || [], lostNote: d.lost_note || null, stage: d.stage,
     expYears: d.exp_years === null || d.exp_years === undefined ? null : +d.exp_years, experience: d.experience, truckYear: d.truck_year, truckModel: d.truck_model, companyId: d.company_id,
     callback: d.callback_at ? { at: d.callback_at, said: d.callback_said, tz: d.callback_tz, by: d.callback_by, state: d.callback_state } : null,
     licenseState: d.license_state || null, hasSsn4: d.ssn4 !== undefined ? !!d.ssn4 : undefined, ssn4At: d.ssn4_at || null,
@@ -404,6 +404,23 @@ module.exports = (app) => {
           const want = db.amazonIdx(k) >= db.amazonIdx('profile') ? 'Signed up on Relay' : 'Relay invite sent';
           if (db.ROUTE.indexOf(want) > at) { newStatus = want; set.status = want; set.status_locked = true; set.status_at = new Date().toISOString(); log.push(['status', `Status: ${cur.status} → ${want}`]); }
         }
+      }
+    }
+    // the company whose Relay account he is under. Until Amazon verified him a change corrects the pick; after that it is a move
+    // to another company's account, and the earlier one is kept (a pick changed within 10 minutes is a slip, not a move).
+    if (b.relayCompanyId !== undefined) {
+      const to = b.relayCompanyId ? +b.relayCompanyId : null;
+      if (to !== (cur.relay_company_id || null)) {
+        const co = to ? await companyOf(to) : null;
+        if (to && !co) return res.status(400).json({ error: 'That company is not in the list' });
+        const was = Array.isArray(cur.relay_log) ? cur.relay_log : []; const last = was[was.length - 1];
+        const verified = (set.amazon_step !== undefined ? set.amazon_step : cur.amazon_step) === 'verified';
+        const move = !!(co && last && verified && Date.now() - new Date(last.at) > 10 * 60000);
+        const next = move || !last ? [...was] : was.slice(0, -1);
+        const before = next[next.length - 1];
+        if (co && !(before && before.id === co.id)) next.push({ id: co.id, name: co.name, at: new Date().toISOString(), by: u.name });
+        set.relay_company_id = to; set.relay_log = JSON.stringify(next.slice(-20));
+        log.push(['edit', !co ? 'Amazon Relay account: company cleared' : move ? `Amazon Relay account moved from ${last.name} to ${co.name}` : `Amazon Relay account under ${co.name}`]);
       }
     }
     if (edited) log.push(['edit', 'Edited contact details']);

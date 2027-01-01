@@ -242,7 +242,7 @@ module.exports = (app) => {
   // admins
   // =====================================================================================
   const admin = [needUser, needAdmin];
-  const short = (a) => { const s = H.scoreOf(a); const s2 = H2.view(a); return { total: s.total, cats: s.cats, below: s.below, stage2: stage2State(a), stage2Total: s2 ? s2.total : null, stage2Below: !!(s2 && s2.below), stage2Where: a.stage2_where || '', scoredBy: Object.values(s.from).includes('recruiter') ? 'you' : a.ai ? 'ai' : null }; };
+  const short = (a) => { const s = H.scoreOf(a); const s2 = H2.view(a); return { total: s.total, cats: s.cats, below: s.below, stage2: stage2State(a), stage2At: a.stage2_at || null, stage2Total: s2 ? s2.total : null, stage2Below: !!(s2 && s2.below), stage2Where: a.stage2_where || '', scoredBy: Object.values(s.from).includes('recruiter') ? 'you' : a.ai ? 'ai' : null }; };
 
   // the whole page in one call: the job as applicants see it, every invitation, every application
   app.get('/api/hire', admin, wrap(async (req, res) => {

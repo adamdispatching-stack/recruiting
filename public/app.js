@@ -40,6 +40,13 @@ window.App = (() => {
   // Companies (the carriers drivers work for): a colored tag that always carries the name.
   const company = (id) => (S.me && (S.me.companies || []).find((c) => c.id === id)) || null;
   const coTag = (id, big) => { const c = company(id); return c ? `<a class="co c${c.color % 8}${big ? ' big' : ''}" href="#/company/${c.id}">${esc(c.name)}</a>` : ''; };
+  // whose Amazon Relay account: the companies invites really go out from come first
+  const relayOptions = (sel, none = 'Not set') => {
+    const all = S.me.companies || [], top = (S.me.relayCos || []).map(company).filter(Boolean), rest = all.filter((c) => !top.includes(c));
+    const opt = (c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`;
+    return `<option value="">${esc(none)}</option>${top.length && rest.length ? `<optgroup label="Used for invites">${top.map(opt).join('')}</optgroup><optgroup label="Other companies">${rest.map(opt).join('')}</optgroup>` : [...top, ...rest].map(opt).join('')}`;
+  };
+  const relayUsed = (id) => { if (id && !(S.me.relayCos = S.me.relayCos || []).includes(id)) S.me.relayCos.push(id); };
   const coOptions = (sel, none = 'No company yet') => `<option value="">${esc(none)}</option>${(S.me.companies || []).map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}`;
   // A page's title, one line about it, and its main buttons.
   const pageHead = (title, sub, actions = '') => `<div class="phead"><div><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="pacts">${actions}</div>` : ''}</div>`;
@@ -591,5 +598,5 @@ window.App = (() => {
   on('dropKeep', (b) => stillWithUs(+b.closest('[data-drop]').dataset.drop, () => App.render()));
 
   return { COPY_ICON, email, orientationCard, draftsBox, dropDialog, stillWithUs, dropsCard, docsBox, chance, UPD, updText, cbTime, cbChip, moodDots, MOODS, driverHref, $, $$, esc, view, S, fmtPhone, cls, badge, plural, when, shortWhen, tz, tzName, dayOf, today, addDays, dateText, teamTime, teamWhen, fuText, dur, daysSince, person, hasAccess, presence, presenceHtml,
-    api, toast, fail, route, go, render, header, on, onChange, redraw, drawing, every, dialog, meterRow, feedHtml, feedAv, icon, assignPick, phone, pageHead, avatar, initials, plus, ART, company, coTag, coOptions, reloadMe, weekFields, readWeek, hm, DAYS, refreshGoal, goalRing, setGoal, KNAME };
+    api, toast, fail, route, go, render, header, on, onChange, redraw, drawing, every, dialog, meterRow, feedHtml, feedAv, icon, assignPick, phone, pageHead, avatar, initials, plus, ART, company, coTag, coOptions, relayOptions, relayUsed, reloadMe, weekFields, readWeek, hm, DAYS, refreshGoal, goalRing, setGoal, KNAME };
 })();

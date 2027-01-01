@@ -307,7 +307,7 @@
         <td class="tk">${truck}</td>
         <td class="arr" title="${esc(d.arrivalNote || '')}">${whenText(d)}${d.arrivalNote ? `<div class="small mut clip1">${esc(d.arrivalNote)}</div>` : ''}</td>
         <td class="lmsg">${lastMsgCell(d.lastMsg)}</td>
-        <td class="azc"><label class="azchk" title="${azv ? 'Verified by Amazon' : `Amazon Relay: ${az ? az.label : 'not started'}. Tick when Amazon verifies him.`}"><input type="checkbox" data-ch="azVerified" data-id="${d.id}" ${azv ? 'checked' : ''} aria-label="${esc(d.name)} verified on Amazon"></label>${azv ? '' : `<div class="small mut clip1">${az ? esc(az.label) : 'Not started'}</div>`}</td>
+        <td class="azc"><label class="azchk" title="${azv ? 'Verified by Amazon' : `Amazon Relay: ${az ? az.label : 'not started'}. Tick when Amazon verifies him.`}"><input type="checkbox" data-ch="azVerified" data-id="${d.id}" ${azv ? 'checked' : ''} aria-label="${esc(d.name)} verified on Amazon"></label>${azv ? '' : `<div class="small mut clip1">${az ? esc(az.label) : 'Not started'}</div>`}${az || d.relayCompanyId ? `<select class="azsel${d.relayCompanyId ? '' : ' need'}" data-ch="obRelay" data-id="${d.id}" aria-label="Company of ${esc(d.name)}'s Relay account" title="The company his Amazon Relay account is under">${App.relayOptions(d.relayCompanyId, 'Company?')}</select>` : ''}</td>
         <td><div class="obprog"><span class="pbar"><i style="width:${total ? (done / total) * 100 : 0}%"></i></span><span class="cpill${done === total && total ? ' full' : ''}">${done}/${total}</span></div>
           ${next || !total ? `<div class="small mut clip1">${next ? `Next: ${esc(next.label)}` : 'No steps'}</div>` : `<button type="button" class="btn primary sm" data-act="obHire" data-id="${d.id}" data-name="${esc(d.name)}" data-truck="${d.truck || oo ? 1 : 0}">Mark hired</button>`}</td>
         <td class="small">${d.ownerId ? esc(person(d.ownerId)) : '<span class="none">Nobody</span>'}<div class="obacts">${d.telegramLink ? `<a class="obic tg" href="${esc(d.telegramLink)}" target="_blank" rel="noopener noreferrer" title="Open his Telegram group" aria-label="Open ${esc(d.name)}'s Telegram group">${OB_ICON.tg}</a>` : ''}<button type="button" class="obic odrop" data-act="dropRow" data-id="${d.id}" data-name="${esc(d.name)}" title="Dropped out" aria-label="${esc(d.name)} dropped out">${OB_ICON.drop}</button></div></td>
@@ -320,7 +320,7 @@
     const lastMsgCell = (m) => !m ? '<span class="none">No messages</span>'
       : `<div class="small mut">${m.indeed ? 'Indeed' : `<b>${esc(m.who)}</b>, ${esc(App.teamWhen(m.at))}`}</div><div class="clamp lmtext" title="${esc(m.text)}">${esc(m.text) || '<span class="none">(empty)</span>'}</div>`;
     const table = (list, title, oo) => list.length ? `<h3 class="obsub">${title} <span class="cnt">${list.length}</span></h3>
-      <div class="sheet"><table class="board2 obt"><colgroup><col style="width:17%"><col style="width:146px"><col class="cem" style="width:150px"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col class="clm" style="width:200px"><col style="width:92px"><col style="width:150px"><col style="width:9%"><col style="width:40px"></colgroup>
+      <div class="sheet"><table class="board2 obt"><colgroup><col style="width:17%"><col style="width:146px"><col class="cem" style="width:150px"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col class="clm" style="width:200px"><col style="width:124px"><col style="width:140px"><col style="width:9%"><col style="width:40px"></colgroup>
         <thead><tr><th>Driver</th><th>Phone</th><th class="emcell">Email</th><th>Company</th><th>${oo ? 'Their truck' : 'Truck'}</th><th>Arrival</th><th class="lmsg">Last message</th><th title="Verified by Amazon">Amazon ✓</th><th>Progress</th><th>Recruiter</th><th></th></tr></thead><tbody>${list.map((d, k) => row(d, k)).join('')}</tbody></table></div>` : '';
     const byType = (list) => {
       const co = list.filter((d) => d.mode !== 'Owner-operators'), oo = list.filter((d) => d.mode === 'Owner-operators');
@@ -337,6 +337,11 @@
         <span class="small mut">${d.truck ? 'Truck ' + esc(d.truck) + ', ' : ''}hired ${esc(dateText(dayOf(d.hiredAt)))}, ${plural(Math.max(1, Math.round((new Date(d.hiredAt) - new Date(d.startedAt)) / 864e5)), 'day')} in onboarding</span></li>`).join('')}</ul></section>` : ''}
     </main>`;
   }
+  onChange('obRelay', async (el) => {
+    const id = el.value ? +el.value : null;
+    try { await api('/api/drivers/' + el.dataset.id, { method: 'PATCH', body: { relayCompanyId: id } }); App.relayUsed(id); toast(id ? `Relay account: ${App.company(id).name}` : 'Relay company cleared'); } catch (e) { fail(e); }
+    await redraw(viewOnboarding);
+  });
   // Amazon verified, ticked right on the row (unticking puts him back to "Waiting for Amazon")
   onChange('azVerified', async (el) => {
     if (!el.checked && !confirm('Not verified by Amazon after all? He goes back to "Waiting for Amazon".')) { el.checked = true; return; }

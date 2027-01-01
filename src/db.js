@@ -496,6 +496,9 @@ async function migrateNow() {
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS relay_before BOOLEAN;      -- ran Amazon Relay loads before: yes / no / not known yet
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS amazon_step TEXT;          -- where the driver is with Amazon Relay (AMAZON keys)
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS amazon_log JSONB NOT NULL DEFAULT '{}'::jsonb; -- step -> when it was reached
+    -- which company's Amazon Relay account the driver is under (not always the company he drives for), and where it was before
+    ALTER TABLE drivers ADD COLUMN IF NOT EXISTS relay_company_id INT REFERENCES companies(id) ON DELETE SET NULL;
+    ALTER TABLE drivers ADD COLUMN IF NOT EXISTS relay_log JSONB NOT NULL DEFAULT '[]'::jsonb; -- [{ id, name, at, by }]: the first invited him, the rest are moves
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS lost_note TEXT;            -- the recruiter's words on why a lead was lost
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS call_prep JSONB;          -- AI call suggestions for this lead (optional)
     ALTER TABLE drivers ADD COLUMN IF NOT EXISTS call_prep_at TIMESTAMPTZ;

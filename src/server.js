@@ -63,7 +63,9 @@ app.get('/api/me/coaching', needUser, wrap(async (req, res) => {
 app.get('/api/me', needUser, wrap(async (req, res) => {
   const people = await q(`SELECT id, name, role, active FROM users ORDER BY lower(name)`);
   const companies = await q(`SELECT id, name, color FROM companies ORDER BY lower(name)`);
-  res.json({ version: require('../package.json').version, id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role, tz: db.settings.tz, visibility: db.settings.visibility, sources: db.settings.sources,
+  // the companies Relay invites really go out from, most used first: they lead the list when one is picked
+  const relayCos = (await q(`SELECT (relay_log->0->>'id')::int id, count(*)::int n FROM drivers WHERE jsonb_array_length(relay_log) > 0 GROUP BY 1 ORDER BY n DESC, 1`)).rows.map((x) => x.id);
+  res.json({ relayCos, version: require('../package.json').version, id: req.user.id, email: req.user.email, name: req.user.name, role: req.user.role, tz: db.settings.tz, visibility: db.settings.visibility, sources: db.settings.sources,
     fbTargets: db.settings.fbTargets, noAnswerOn: !!(db.settings.noAnswer || {}).on, amazon: db.AMAZON, lostReasons: require('./api-drivers').LOST_REASONS, needReason: [...db.LOST.filter((x) => x !== 'Declined on Indeed'), 'Stalled'],
     idleMinutes: db.settings.hours.idleMinutes, callPoints: db.settings.callPoints, ai: !!process.env.ANTHROPIC_API_KEY, share: !!(db.settings.share && db.settings.share.on),
     people: people.rows, companies: companies.rows, route: db.ROUTE, other: db.OTHER, active: db.ACTIVE, lost: db.LOST, coldDays: db.COLD_DAYS, today: await lib.today() });

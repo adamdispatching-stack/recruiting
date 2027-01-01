@@ -43,7 +43,7 @@ module.exports = (app) => {
   }));
   app.get('/api/onboarding', needUser, wrap(async (req, res) => {
     const params = []; const vis = visSql(req.user, params);
-    const rows = await q(`SELECT d.id, d.name, d.owner_id, d.phones, d.emails, d.mode, d.location, d.company_id, d.amazon_step, d.relay_before, d.truck_year, d.truck_model, d.exp_years, d.weeks_out, d.days_home, d.last_message, o.started_at, o.expected_arrival, o.arrival_note, o.arrived_on, o.telegram_link, o.progress_at, t.unit truck_unit, t.details truck_details
+    const rows = await q(`SELECT d.id, d.name, d.owner_id, d.phones, d.emails, d.mode, d.location, d.company_id, d.relay_company_id, d.amazon_step, d.relay_before, d.truck_year, d.truck_model, d.exp_years, d.weeks_out, d.days_home, d.last_message, o.started_at, o.expected_arrival, o.arrival_note, o.arrived_on, o.telegram_link, o.progress_at, t.unit truck_unit, t.details truck_details
       FROM drivers d JOIN onboarding o ON o.driver_id = d.id LEFT JOIN trucks t ON t.driver_id = d.id
       WHERE d.status = 'Onboarding' ${vis ? 'AND ' + vis : ''} ORDER BY (d.amazon_step = 'verified') DESC NULLS LAST, o.expected_arrival NULLS LAST, o.started_at`, params); // verified on Amazon first
     const ids = rows.rows.map((r) => r.id);
@@ -68,7 +68,7 @@ module.exports = (app) => {
     res.json({ botOn: require('./tg/bot').on(), today: await lib.today(), template: db.settings.checklist, emptyTrucks: empty.rows[0].n,
       drivers: rows.rows.map((r) => ({ orientation: orient[r.id] || null, drafts: bots[r.id] ? bots[r.id].drafts || 0 : 0, drop: bots[r.id] ? bots[r.id].drop_flag || null : null, reach: reach[r.id] || null, bot: bots[r.id] ? { mode: bots[r.id].mode, waitingOn: (bots[r.id].ai_status || {}).waitingOn || null, nextStep: (bots[r.id].ai_status || {}).nextStep || null, suggested: bots[r.id].sugg } : null, id: r.id, name: r.name, ownerId: r.owner_id, phones: r.phones, emails: r.emails || [], mode: r.mode, location: r.location, startedAt: r.started_at, expectedArrival: r.expected_arrival, arrivalNote: r.arrival_note,
         arrivedOn: r.arrived_on, telegramLink: r.telegram_link, progressAt: r.progress_at, companyId: r.company_id, truck: r.truck_unit ? { unit: r.truck_unit, details: r.truck_details } : null,
-        amazonStep: r.amazon_step, relayBefore: r.relay_before, ownTruck: [r.truck_year, r.truck_model].filter(Boolean).join(' ') || null, expYears: r.exp_years === null ? null : +r.exp_years, weeksOut: r.weeks_out === null ? null : +r.weeks_out, daysHome: r.days_home,
+        amazonStep: r.amazon_step, relayCompanyId: r.relay_company_id, relayBefore: r.relay_before, ownTruck: [r.truck_year, r.truck_model].filter(Boolean).join(' ') || null, expYears: r.exp_years === null ? null : +r.exp_years, weeksOut: r.weeks_out === null ? null : +r.weeks_out, daysHome: r.days_home,
         lastMsg: lastMsg[r.id] ? { text: lastMsg[r.id].text || (lastMsg[r.id].media ? '[' + lastMsg[r.id].media + ']' : ''), at: lastMsg[r.id].at, who: lastMsg[r.id].is_bot ? 'Bot' : lastMsg[r.id].by_driver ? 'Driver' : lastMsg[r.id].who || 'Someone' }
           : r.last_message ? { text: r.last_message, indeed: true } : null,
         botGroup: botGrp[r.id] ? { chatId: botGrp[r.id].chat_id, title: botGrp[r.id].title, state: !botGrp[r.id].active ? 'removed' : botGrp[r.id].bot_admin ? 'on' : 'noadmin', lastAt: botGrp[r.id].last_at } : null,

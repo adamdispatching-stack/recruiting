@@ -437,3 +437,15 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 .hibulk select{width:auto;height:34px}.hiall{display:inline-flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}.hiall input,.hick input{width:17px;height:17px;margin:0;accent-color:var(--green);cursor:pointer}
 .hick{display:inline-flex;align-items:center;margin-right:8px;padding:8px 4px 8px 0;vertical-align:middle;cursor:pointer}.hitbl.apps tr>.hirk,.hitbl.apps thead th:first-child{width:88px;white-space:nowrap}.hitbl.apps tr.sel td{background:#F1F8F5}
 @media (max-width:760px){.hitbl.apps tr>.hirk{width:auto}.hitbl.apps tr.sel{background:#F1F8F5}.hibulk{top:48px}}
+
+/* whose Amazon Relay account the driver is under */
+.azco{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:12px 0 0;font-size:14px}
+.azco label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:600}
+.azco select{min-width:190px;max-width:100%}
+.azco select.need,.azsel.need{border-color:#D9A441;background-color:#FFF9EC}
+.azpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:4px 0 14px;max-height:50vh;overflow:auto}
+select.azsel{display:block;width:100%;max-width:104px;min-width:0;height:26px;margin-top:3px;padding:0 4px;font-size:12px;text-overflow:ellipsis}
+/* shortlisted, and finished the computer test in the last 3 days */
+.hidone{margin-top:4px;color:var(--mut);white-space:nowrap}.hidone.on{width:fit-content}.hidone.on,.hifd{padding:1px 8px;border-radius:10px;background:var(--green-t);color:var(--green-d);font-size:12px;font-style:normal;font-weight:700;line-height:18px}
+.hitbl.apps tr.isdone td,.hitbl.apps tr.isdone:hover td{background:#F3F8F6}.hitbl.apps tr.isdone td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+@media (max-width:760px){.hitbl.apps tr.isdone{background:#F3F8F6;box-shadow:inset 3px 0 0 var(--green)}.hitbl.apps tr.isdone td:first-child{box-shadow:none} .hidone{max-width:124px;margin-left:auto;white-space:normal;text-align:right}}

@@ -25,14 +25,20 @@
   // finished the test and waits for a decision: the best score first
   const toReview = () => D.apps.filter((a) => a.status === REVIEW && a.submittedAt).sort((a, b) => (a.total === null) - (b.total === null) || ((a.below || []).length ? 1 : 0) - ((b.below || []).length ? 1 : 0) || (b.total || 0) - (a.total || 0) || time(a.submittedAt) - time(b.submittedAt));
 
+  // shortlisted and finished the computer test in the last 3 days: they wait for the interview, the latest first
+  const PASS = 'Shortlisted', FRESH_MS = 3 * 86400000;
+  const fresh2 = (a) => a.status === PASS && !!a.stage2At && Date.now() - time(a.stage2At) < FRESH_MS;
+  const doneWhen = (iso) => (Date.now() - time(iso) < 86400000 ? ago(iso) : when(iso));
+
   // ---------- the list of applications ----------
   function appRows() {
     const needle = F.q.trim().toLowerCase();
     const list = (F.status === NEW ? wrote() : D.apps.filter((a) => !F.status || a.status === F.status)).filter((a) => !needle || [a.name, a.telegram, a.city, a.label, a.ref].some((v) => String(v || '').toLowerCase().includes(needle)));
     const low = (a) => (a.below && a.below.length ? 1 : 0);
     if (F.status === NEW) return list; // the latest message first
-    if (F.sort === 'score') return list.slice().sort((a, b) => (a.total === null) - (b.total === null) || low(a) - low(b) || (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total) || time(b.submittedAt) - time(a.submittedAt) || b.id - a.id);
-    return list.slice().sort((a, b) => time(b.submittedAt || b.savedAt) - time(a.submittedAt || a.savedAt));
+    const first = (out) => (F.status === PASS ? [...out.filter(fresh2).sort((a, b) => time(b.stage2At) - time(a.stage2At)), ...out.filter((a) => !fresh2(a))] : out); // who just finished the computer test leads Shortlisted
+    if (F.sort === 'score') return first(list.slice().sort((a, b) => (a.total === null) - (b.total === null) || low(a) - low(b) || (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total) || time(b.submittedAt) - time(a.submittedAt) || b.id - a.id));
+    return first(list.slice().sort((a, b) => time(b.submittedAt || b.savedAt) - time(a.submittedAt || a.savedAt)));
   }
   const pcCell = (a) => (a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">Open</span>' : a.stage2 === 'blocked' ? '<span class="small hilow" title="Started twice without finishing">Stuck</span>' : '<span class="none">–</span>');
   const sel = new Set(); // ticked in the list
@@ -54,8 +60,8 @@
     const row = (a) => { const rank = ranked.indexOf(a.id) + 1;
       // the score of every part, for who wants it without opening the applicant
       const parts = a.cats ? Object.keys(D.cats).map((k) => `${D.short[k]}: ${a.cats[k] === null ? 'not marked' : a.cats[k]}`).join('\n') : '';
-      const flags = [a.closed ? '<div class="small mut">Invitation ended</div>' : '', a.below && a.below.length ? `<div class="small hilow">Low: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : '', a.invented ? '<div class="small hilow">Unconfirmed claim</div>' : ''].join('');
-      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : a.status === REVIEW ? ' class="isrev"' : ''}><td class="hirk"><label class="hick"><input type="checkbox" data-ch="hiSel" value="${a.id}" aria-label="Select ${esc(a.name || a.ref)}"${sel.has(a.id) ? ' checked' : ''}></label>${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
+      const flags = [a.status === PASS && a.stage2At ? `<div class="small hidone${fresh2(a) ? ' on' : ''}" title="Finished the computer test ${esc(when(a.stage2At))}">PC test done ${esc(doneWhen(a.stage2At))}</div>` : '', a.closed ? '<div class="small mut">Invitation ended</div>' : '', a.below && a.below.length ? `<div class="small hilow">Low: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : '', a.invented ? '<div class="small hilow">Unconfirmed claim</div>' : ''].join('');
+      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : a.status === REVIEW ? ' class="isrev"' : fresh2(a) ? ' class="isdone"' : ''}><td class="hirk"><label class="hick"><input type="checkbox" data-ch="hiSel" value="${a.id}" aria-label="Select ${esc(a.name || a.ref)}"${sel.has(a.id) ? ' checked' : ''}></label>${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
         <td class="hiwho"><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a>${a.unread ? `<span class="hinew">${a.unread} new</span>` : ''}<div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}</div></td>
         <td class="hista">${stBadge(a.status)}${flags}</td>
         <td class="hiscore" title="${esc(parts)}">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
@@ -77,9 +83,9 @@
       <ul>${list.slice(0, 3).map((a) => `<li>${App.avatar(a.name, 'xs')}<a href="#/hiring?tab=chat&app=${a.id}"><b>${esc(a.name || a.ref)}</b><span class="himsgt">${esc((a.lastMsg || {}).text || '')}</span></a><span class="small mut">${esc(ago((a.lastMsg || {}).at))}${a.unread > 1 ? ` · ${a.unread} new` : ''}</span><a class="btn plain sm" href="#/hiring?tab=chat&app=${a.id}">Reply</a></li>`).join('')}</ul></section>`;
   }
   function filtersHtml() {
-    const n = (s) => D.apps.filter((a) => a.status === s).length; const nw = wrote().length;
-    const b = (s, label, v, cls = '') => `<button type="button" class="hif${cls}${F.status === s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s)}" aria-pressed="${F.status === s}">${label}<b>${v}</b></button>`;
-    return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s), s === REVIEW && n(s) ? ' rev' : '')).join('');
+    const n = (s) => D.apps.filter((a) => a.status === s).length; const nw = wrote().length; const f2 = D.apps.filter(fresh2).length;
+    const b = (s, label, v, cls = '', more = '') => `<button type="button" class="hif${cls}${F.status === s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s)}" aria-pressed="${F.status === s}">${label}<b>${v}</b>${more}</button>`;
+    return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s), s === REVIEW && n(s) ? ' rev' : '', s === PASS && f2 ? `<i class="hifd" title="Finished the computer test in the last 3 days">${f2} done</i>` : '')).join('');
   }
   // the parts that follow the filter and new messages, drawn again without touching the search box
   function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = reviewHtml() + newsHtml(); drawTabNew(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml(); drawBulk();

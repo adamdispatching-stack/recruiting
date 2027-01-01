@@ -222,7 +222,7 @@
         <td class="w"><div class="nx${nx.strong ? ' strong' : ''}"${nx.tip ? ` title="${esc(nx.tip)}"` : ''}>${nx.text ? esc(nx.text) : `<span class="none">${esc(nx.none)}</span>`}</div>${nx.hint ? `<div class="small mut clamp1">${esc(nx.hint)}</div>` : ''}${d.stage === 'red' && (d.lostReason || d.lostNote) ? `<div class="small redwhy">${esc([d.lostReason, d.lostNote].filter(Boolean).join(': '))}</div>` : ''}<div class="moves">${moves(d)}</div></td>
         <td class="w">${dueCell(d, t)}</td>
         <td class="w wlast">${owner}${opensBtn(d.id, d.opens)}</td>
-        <td>${badge(d.status)}${d.amazonStep === 'verified' ? '<span class="azv xs">✓ Amazon</span>' : ''}${d.telegram ? `<span class="tgv xs ${d.telegram}" title="${d.telegram === 'on' ? 'Telegram group linked, the bot is in it' : d.telegram === 'noadmin' ? 'Telegram group linked, but the bot is not an admin there' : 'The bot was removed from the Telegram group'}">${d.telegram === 'removed' ? '✕' : '✓'} Telegram</span>` : ''}${multiTag(d)}${d.relayBefore === true || d.relayBefore === false ? `<div class="small mut relay1" title="Has the driver run Amazon Relay loads before?">Relay before: ${relayTag(d.relayBefore)}</div>` : ''}<div class="small mut upd" title="Last change ${esc(when(d.updatedAt))}">Updated ${esc(shortWhen(d.updatedAt))}</div></td>
+        <td>${badge(d.status)}${d.amazonStep === 'verified' ? '<span class="azv xs">✓ Amazon</span>' : ''}${d.relayCompanyId && App.company(d.relayCompanyId) ? `<div class="small mut relay1" title="The company his Amazon Relay account is under">Relay account: ${esc(App.company(d.relayCompanyId).name)}</div>` : ''}${d.telegram ? `<span class="tgv xs ${d.telegram}" title="${d.telegram === 'on' ? 'Telegram group linked, the bot is in it' : d.telegram === 'noadmin' ? 'Telegram group linked, but the bot is not an admin there' : 'The bot was removed from the Telegram group'}">${d.telegram === 'removed' ? '✕' : '✓'} Telegram</span>` : ''}${multiTag(d)}${d.relayBefore === true || d.relayBefore === false ? `<div class="small mut relay1" title="Has the driver run Amazon Relay loads before?">Relay before: ${relayTag(d.relayBefore)}</div>` : ''}<div class="small mut upd" title="Last change ${esc(when(d.updatedAt))}">Updated ${esc(shortWhen(d.updatedAt))}</div></td>
         <td><div class="note1 clamp">${note || '<span class="none">No notes</span>'}</div>${d.noteCount ? `<div class="small mut">${plural(d.noteCount, 'note')}</div>` : ''}</td>
         <td>${esc(d.source || '') || '<span class="none">No source</span>'}${d.sourceDetail || d.account ? `<div class="small mut clamp1">${esc(d.sourceDetail && d.source !== 'Indeed' ? d.sourceDetail : d.account || d.sourceDetail)}</div>` : ''}<div class="small mut added1" title="Added to the website ${esc(when(d.createdAt))}">Added ${esc(when(d.createdAt))}</div><div class="coline">${App.coTag(d.companyId) || ''}</div></td>
         </tr>`;
@@ -707,7 +707,7 @@
       await again();
     } catch (e) { fail(e); }
   }
-  onChange('status', (el) => (S.me.needReason.includes(el.value) ? askWhy(el.value) : patch({ status: el.value }, el.value === 'Onboarding' ? 'Onboarding started' : 'Status saved')));
+  onChange('status', (el) => (S.me.needReason.includes(el.value) ? askWhy(el.value) : el.value === 'Relay invite sent' ? askRelay({ status: el.value }, 'Status saved') : patch({ status: el.value }, el.value === 'Onboarding' ? 'Onboarding started' : 'Status saved')));
   on('whyEdit', () => askWhy(null));
   // A lost lead needs its reason: ask for it before the status changes. Cancel keeps the old status.
   function askWhy(status) {
@@ -749,12 +749,28 @@
     return `<section class="card azcard${done ? ' verified' : ''}" aria-labelledby="azH"><h3 id="azH">Amazon Relay${done ? '<span class="azv">✓ Amazon verified</span>' : at >= 0 ? `<span class="azstep">Step ${at + 1} of ${steps.length}: ${esc(steps[at].label)}</span>` : '<span class="azstep">Not started</span>'}</h3>
       <ol class="azsteps">${steps.map((x, i) => `<li class="${i <= at ? 'done' : ''}${i === at ? ' now' : ''}"><button type="button" data-act="azStep" data-k="${x.key}" aria-pressed="${i <= at}" title="${esc(x.long)}">
         <span class="azdot">${i <= at ? '✓' : i + 1}</span><span class="azl">${esc(x.label)}</span>${log[x.key] ? `<span class="azt">${esc(shortWhen(log[x.key]))}</span>` : ''}</button></li>`).join('')}</ol>
+      <div class="azco"><label>${done ? 'Relay account is under' : 'Invite sent from'} <select data-ch="relayCo" data-fk="relayCo" class="${at >= 0 && !d.relayCompanyId ? 'need' : ''}">${App.relayOptions(d.relayCompanyId, 'Pick the company')}</select></label>${(d.relayLog || []).length > 1 ? `<span class="small mut">${d.relayLog.map((x, i) => `${i ? 'moved to' : 'Invited by'} ${esc((App.company(x.id) || x).name)} ${esc(shortWhen(x.at))}`).join(', ')}</span>` : done && d.relayCompanyId ? '<span class="small mut">Moved his account? Pick the new company, the old one is remembered.</span>' : ''}</div>
       <p class="aznext"><b>${done ? 'Done:' : 'Next:'}</b> ${esc(AZ_NEXT[done ? 'verified' : d.amazonStep || ''])}</p></section>`;
   }
+  // the invite goes out: from which company? One click answers it and saves the step (or the status) with it
+  function askRelay(body, okText) {
+    const d = cur.driver; const all = S.me.companies || [];
+    if (d.relayCompanyId || !all.length) return patch(body, okText);
+    const top = (S.me.relayCos || []).map(App.company).filter(Boolean); const list = [...top, ...all.filter((c) => !top.includes(c))];
+    dialog(`<div class="dform"><h2>Which company sent the Relay invite?</h2><p class="hint">Saved on ${esc(d.name)}, so you know whose Amazon account the driver is under.</p>
+      <div class="azpick">${list.map((c) => `<button type="button" class="btn plain" data-co="${c.id}">${esc(c.name)}</button>`).join('')}</div>
+      <div class="drow"><button type="button" class="linkbtn" data-co="">I'll pick it later</button><span class="grow"></span><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></div>`, (dl) => {
+      let sent = false;
+      dl.querySelectorAll('[data-co]').forEach((x) => { x.onclick = () => { if (sent) return; sent = true; const id = +x.dataset.co || null; App.relayUsed(id); dl.close(); patch({ ...body, ...(id ? { relayCompanyId: id } : {}) }, id ? `Invite sent from ${App.company(id).name}` : okText); }; });
+      dl.addEventListener('close', () => { if (!sent) again(); }, { once: true }); // puts the status back after Cancel
+    });
+  }
+  onChange('relayCo', (el) => { const id = el.value ? +el.value : null; App.relayUsed(id); patch({ relayCompanyId: id }, id ? `Relay account: ${App.company(id).name}` : 'Relay company cleared'); });
   on('azStep', (b) => {
     const steps = S.me.amazon; const k = b.dataset.k; const to = steps.findIndex((x) => x.key === k); const at = steps.findIndex((x) => x.key === cur.driver.amazonStep);
     if (to === at) { if (confirm(`Go back one step, to ${to ? steps[to - 1].label : 'not started'}?`)) patch({ amazonStep: to ? steps[to - 1].key : null }, 'Amazon step saved'); return; }
     if (to < at && !confirm(`Move back to "${steps[to].label}"?`)) return;
+    if (k === 'invite') return askRelay({ amazonStep: k }, 'Amazon step saved');
     patch({ amazonStep: k }, k === 'verified' ? 'Amazon verified' : 'Amazon step saved');
   });
   onChange('followUp', (el) => patch({ followUp: el.value || null }, el.value ? 'Follow-up saved' : 'Follow-up cleared'));
