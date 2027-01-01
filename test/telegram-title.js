@@ -303,6 +303,15 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     say(U(831, 'Abe', 'Stone'), 'Abe Stone\n021000021\n4455667788990\n12-3456789 start 2027-01-05', A1);
     const kept = await until(async () => (await pg.query("SELECT text FROM tg_messages WHERE chat_id = $1 AND from_id = 831 AND text LIKE 'Abe Stone%'", [A1.id])).rows[0]);
     ok(kept && !/021000021|4455667788990|3456789/.test(kept.text) && /2027-01-05/.test(kept.text), 'his account, routing and EIN numbers are hidden in what is saved');
+    // the chat on the driver's page: his picture is shown, and a message goes out through the bot into the chosen group
+    tg.files['f/CARD'] = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+    push({ message: { message_id: mid++, from: U(831, 'Abe', 'Stone'), chat: A1, date: Math.floor(Date.now() / 1000), photo: [{ file_id: 'CARD', file_size: 7 }] } });
+    const pm = await until(async () => (await web(`/api/drivers/${abe}/tg-chat`)).msgs.find((m) => m.file === 'photo'));
+    const fr = pm && await fetch(`${BASE}/api/drivers/${abe}/tg-file/${A1.id}/${pm.msgId}`, { headers: { cookie } });
+    ok(fr && fr.status === 200 && fr.headers.get('content-type') === 'image/jpeg' && /no-store/.test(fr.headers.get('cache-control')) && (await fr.arrayBuffer()).byteLength === 7, 'a picture from the group is shown on the website');
+    ok(pm && (await fetch(`${BASE}/api/drivers/${gina}/tg-file/${A1.id}/${pm.msgId}`, { headers: { cookie } })).status === 404, 'not through another driver');
+    k = tg.sent.length; await web(`/api/drivers/${abe}/tg-chat`, { method: 'POST', body: { text: 'Got it, thanks', kind: 'accounting' } });
+    ok(sentSince(k).filter((m) => m.chat_id == A1.id && /^Got it, thanks\n<i>\(/.test(m.text)).length === 1 && sentSince(k).length === 1, 'written on the website: the bot sends it to that group only');
     // the driver was added first, the bot last (known from the Dispatch group)
     const bea = await mk('Bea Lake', '6105550282'), A2 = { id: -100822, type: 'supergroup', title: 'Accounting Bea Lake' };
     await pg.query("INSERT INTO tg_people (tg_id, name, role, driver_id) VALUES (832, 'H', 'driver', $1)", [bea]); tg.in = new Set([A2.id + ':832']);

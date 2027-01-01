@@ -35,6 +35,13 @@ const q = db.q;
   const vis = (await A('/api/settings')).visibility;
   ok(vis !== 'own' || (await O(`/api/drivers/${tom}/tg-chat`)).http !== 200, 'another recruiter\'s lead follows the usual "who sees which leads" rule');
 
+  await q("INSERT INTO tg_messages (chat_id, msg_id, from_id, from_name, text, media, file_id, at) SELECT $1, 1000 + n, 221001, 'x', 'busy', NULL, NULL, now() - (n || ' seconds')::interval FROM generate_series(1, 250) n", [DG]);
+  await q("INSERT INTO tg_messages (chat_id, msg_id, from_id, from_name, text, media, file_id, at) VALUES ($1, 2000, 221001, 'x', NULL, 'photo', 'PIC1', now())", [DG]);
+  const ra = await A(`/api/drivers/${tom}/tg-chat`), rr = await R(`/api/drivers/${tom}/tg-chat`);
+  ok(ra.msgs.filter((m) => m.kind === 'dispatch').length === 200 && ra.msgs.some((m) => m.kind === 'eld'), 'a busy group does not push the quiet one out');
+  ok(ra.msgs.at(-1).file === 'photo' && !rr.msgs.at(-1).file && (await R(`/api/drivers/${tom}/tg-file/${DG}/2000`)).http === 403, 'pictures are for admins only');
+  await q('DELETE FROM tg_messages WHERE chat_id = $1 AND msg_id > 1000', [DG]);
+
   // sending
   r = await R(`/api/drivers/${tom}/tg-chat`, { text: '   ' });
   ok(r.http === 400, 'an empty message is refused');

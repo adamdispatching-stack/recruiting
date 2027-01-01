@@ -414,3 +414,12 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
   .slim .rail .newcount:not([hidden]),.slim .rail .bellcount:not([hidden]),.slim .rgroup:not(.shut) .rhead .newcount:not([hidden]){display:block;position:absolute;top:1px;right:0;min-width:16px;margin:0;padding:0 4px;font-size:10.5px;line-height:15px}
   .slim #bellpanel{left:66px}
 }
+
+/* the chat of a driver: one conversation at a time, filling the screen; the status fields wait on Overview */
+.leadin[data-tab=chat] .ctl,.leadin[data-tab=chat] .tags{display:none}
+.leadin .talks{grid-template-columns:minmax(0,1fr);gap:10px}.chsrc{justify-self:start}
+.talks .card{margin:0}.talks[data-src=tg] .indchat,.talks[data-src=indeed] .tgchat{display:none}
+.talks .tgchat{display:flex;flex-direction:column;height:calc(100vh - 316px);height:calc(100dvh - 316px);min-height:380px;padding:0;overflow:hidden}
+.talks .hcform .hint{margin:6px 0 0;font-size:12.5px}.hcn{display:block;margin-bottom:1px;color:var(--green-d);font-size:12.5px;font-weight:600}.hcb-out .hcn{color:#4A5767}
+.hcnone p{margin:0 0 12px}.tgchat>.hcnone{margin:auto}.tgchat>.hctalk+.hcnone{margin:0}
+@media (max-width:900px){.talks .tgchat{height:calc(100dvh - 190px)}.talks .hctalk{padding:12px}}

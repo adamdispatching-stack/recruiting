@@ -603,17 +603,29 @@ module.exports = (app) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;
     const groups = (await q(`SELECT chat_id::text chat_id, title, kind, active FROM tg_chats WHERE driver_id = $1 AND kind IS NOT NULL ORDER BY active DESC, (kind = 'dispatch') DESC, linked_at DESC NULLS LAST`, [d.id])).rows;
     if (!groups.length) return res.json({ groups: [], msgs: [], canSend: false });
-    const rows = (await q(`SELECT m.chat_id::text chat_id, m.msg_id, m.from_name, m.is_bot, m.text, m.media, m.media_note, m.at, p.role, p.driver_id, p.user_id, p.name person
-      FROM tg_messages m LEFT JOIN tg_people p ON p.tg_id = m.from_id WHERE m.chat_id = ANY($1::bigint[]) ORDER BY m.at DESC, m.msg_id DESC LIMIT 300`, [groups.map((g) => g.chat_id)])).rows.reverse();
+    // the latest 200 of each group, so a busy group does not push out a quiet one
+    const rows = (await q(`SELECT m.chat_id::text chat_id, m.msg_id, m.from_name, m.is_bot, m.text, m.media, m.media_note, m.file_id IS NOT NULL has_file, m.at, p.role, p.driver_id, p.user_id, p.name person
+      FROM unnest($1::bigint[]) g(id) CROSS JOIN LATERAL (SELECT * FROM tg_messages x WHERE x.chat_id = g.id ORDER BY x.at DESC, x.msg_id DESC LIMIT 200) m LEFT JOIN tg_people p ON p.tg_id = m.from_id ORDER BY m.at DESC, m.msg_id DESC`, [groups.map((g) => g.chat_id)])).rows.reverse();
     const kindOf = Object.fromEntries(groups.map((g) => [g.chat_id, g.kind]));
     const msgs = rows.map((m) => {
       const by = m.is_bot ? /\n\(([^()\n]+)\)$/.exec(m.text || '') : null; // sent from the website: ends with "(name)"
       const side = by ? 'team' : m.is_bot ? 'bot' : m.role === 'driver' && m.driver_id === d.id ? 'driver' : m.user_id || (m.role && m.role !== 'driver') ? 'team' : 'other';
       return { chatId: m.chat_id, kind: kindOf[m.chat_id], msgId: +m.msg_id, side, who: by ? by[1] : m.is_bot ? 'Bot' : m.person || m.from_name || 'Someone',
-        text: by ? m.text.slice(0, by.index) : m.text || (m.media ? '[' + m.media + ']' : ''), note: m.media_note || null, at: m.at };
+        text: by ? m.text.slice(0, by.index) : m.text || (m.media ? '[' + m.media + ']' : ''), note: m.media_note || null, file: m.has_file && req.user.role === 'admin' ? (m.media === 'photo' || m.media === 'pdf' ? m.media : 'file') : null, at: m.at };
     });
     const to = groups.filter((g) => g.active);
     res.json({ groups: groups.map((g) => ({ chatId: g.chat_id, title: g.title, kind: g.kind, active: g.active })), msgs, canSend: bot.on() && !!to.length, botOn: bot.on(), sendTo: to.map((g) => g.kind) });
+  }));
+  // a picture or PDF from the driver's groups, fetched from Telegram when it is looked at and not kept here. Admins only: it can be an SSN card.
+  app.get('/api/drivers/:id/tg-file/:chat/:msg', needUser, needAdmin, wrap(async (req, res) => {
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
+    if (!/^-?\d{1,18}$/.test(req.params.chat) || !/^\d{1,15}$/.test(req.params.msg)) return res.status(404).json({ error: 'Not found' });
+    const m = (await q(`SELECT m.file_id FROM tg_messages m JOIN tg_chats c ON c.chat_id = m.chat_id WHERE m.chat_id = $1 AND m.msg_id = $2 AND c.driver_id = $3 AND c.kind IS NOT NULL AND m.file_id IS NOT NULL`, [req.params.chat, req.params.msg, d.id])).rows[0];
+    if (!m || !bot.on()) return res.status(404).json({ error: 'Not found' });
+    let buf; try { buf = await bot.download(m.file_id, 20 * 1024 * 1024); } catch (e) { return res.status(502).json({ error: 'Telegram did not give the file' }); }
+    const h = buf.subarray(0, 12), s = h.toString('latin1'); // shown by what it really is, never as a web page
+    const mime = h[0] === 0xff && h[1] === 0xd8 ? 'image/jpeg' : s.startsWith('\x89PNG') ? 'image/png' : s.startsWith('GIF8') ? 'image/gif' : s.startsWith('RIFF') && s.slice(8) === 'WEBP' ? 'image/webp' : s.startsWith('%PDF') ? 'application/pdf' : null;
+    res.set({ 'Content-Type': mime || 'application/octet-stream', 'Content-Disposition': mime ? 'inline' : 'attachment; filename="file"', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(buf);
   }));
   app.post('/api/drivers/:id/tg-chat', needUser, wrap(async (req, res) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;

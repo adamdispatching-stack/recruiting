@@ -777,28 +777,73 @@
   App.route(/^#\/shifts$/, () => { tab = 'desk'; return viewList(); }); // the Shift desk, also from the menu
   App.route(/^#\/telegram\/(-?\d+)$/, viewChat);
   App.tgLeadGroups = leadGroups;
-  // ---------- the Telegram conversation on the lead page, and a box to write in it through the bot ----------
+  // ---------- the Telegram conversation on the lead page: one chat per group, written in through the bot ----------
   const GK = { dispatch: 'Dispatch', eld: 'ELD', accounting: 'Accounting' };
-  async function leadChat(driverId, host, keep) {
-    let r; try { r = await api(`/api/drivers/${driverId}/tg-chat`); } catch (e) { return; }
-    if (!host.isConnected) return;
-    const many = new Set(r.msgs.map((m) => m.chatId)).size > 1;
-    const bubble = (m) => `<div class="msg ${m.side === 'driver' ? 'c' : m.side === 'other' ? 's' : 'd'}"><span class="w">${esc(m.who)}${many ? ' · ' + (GK[m.kind] || m.kind) : ''} <span class="mut">${esc(when(m.at))}</span></span>${esc(m.text)}${m.note ? `<span class="small mut" style="display:block">${esc(m.note)}</span>` : ''}</div>`;
-    const draft = keep || '';
-    host.innerHTML = `<h3>Telegram conversation${r.msgs.length ? ` <span class="small mut">${plural(r.msgs.length, 'message')}${r.msgs.length >= 300 ? ', the latest' : ''}</span>` : ''}</h3>
-      ${!r.groups.length ? '<p class="hint">No Telegram group is linked to this driver yet. Add the bot to his group; it links itself by the name or phone in the title, or link it under Telegram groups above.</p>'
-        : r.msgs.length ? `<div class="convo" id="tgcv">${r.msgs.map(bubble).join('')}</div>` : '<p class="hint">The group is linked, but nothing was written since the bot joined.</p>'}
-      ${r.groups.length ? (r.canSend ? `<form class="tgsay"><textarea name="text" rows="2" maxlength="3000" placeholder="Write to the driver in his Telegram group…" aria-label="Message to the driver's Telegram group">${esc(draft)}</textarea>
-        <div class="tgsayrow">${r.sendTo.length > 1 ? `<select name="kind" aria-label="Which group">${r.sendTo.map((k) => `<option value="${k}">${GK[k] || k} group</option>`).join('')}</select>` : ''}<button class="btn primary">Send through the bot</button><span class="small mut">Goes out as the bot, signed with your name.</span></div></form>`
-        : `<p class="hint">${r.botOn ? 'The bot is no longer in this driver\'s group, so a message cannot be sent from here.' : 'The Telegram bot is not turned on, so a message cannot be sent from here.'}</p>`) : ''}`;
-    const cv = host.querySelector('#tgcv'); if (cv) cv.scrollTop = cv.scrollHeight;
+  const ORDER = Object.keys(GK);
+  const say = { driver: 0, src: '', r: null, drafts: new Map(), busy: false }; // the open chat; what is half written stays with its group
+  const talkEl = () => document.querySelector('.tgchat .hctalk');
+  const toEnd = () => { const el = talkEl(); if (el) el.scrollTop = el.scrollHeight; };
+  const dayOf = (x) => new Date(x).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const timeOf = (x) => new Date(x).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const fileUrl = (m) => `/api/drivers/${say.driver}/tg-file/${m.chatId}/${m.msgId}`;
+  const pic = (m) => (!m.file ? '' : m.file === 'photo' ? `<a class="hcpic" href="${fileUrl(m)}" target="_blank" rel="noopener"><img src="${fileUrl(m)}" alt="Picture from ${esc(m.who)}" loading="lazy"></a>` : `<a class="hcfile" href="${fileUrl(m)}" target="_blank" rel="noopener"><b>${m.file === 'pdf' ? 'PDF' : 'File'}</b><span>Open</span></a>`);
+  function talkHtml(msgs) {
+    return msgs.map((m, i) => { const p = msgs[i - 1]; const out = m.side === 'team', newDay = !p || dayOf(p.at) !== dayOf(m.at);
+      return `${newDay ? `<div class="hcday"><span>${esc(dayOf(m.at))}</span></div>` : ''}<div class="hcb hcb-${m.side === 'bot' ? 'bot' : out ? 'out' : 'in'}">${m.side !== 'bot' && (newDay || p.who !== m.who || p.side !== m.side) ? `<b class="hcn">${esc(m.who)}${m.side === 'driver' ? ' · driver' : ''}</b>` : ''}${pic(m)}${m.text && !(m.file && /^\[\w+\]$/.test(m.text)) ? `<p>${esc(m.text)}</p>` : ''}${m.note ? `<p class="small mut">${esc(m.note)}</p>` : ''}<time>${esc(timeOf(m.at))}</time></div>`; }).join('');
   }
+  const mark = (r) => r.groups.map((g) => g.chatId + g.active).join() + r.canSend + '|' + r.msgs.length + '|' + r.msgs.slice(-3).map((m) => m.chatId + m.msgId + m.text).join();
+  const here = () => say.r.groups.find((g) => g.chatId === say.src);
+  function drawChat(host) {
+    const r = say.r, part = host.closest('.talks'), nav = part.querySelector('.chsrc'), indeed = !!host.dataset.indeed, g = here();
+    part.dataset.src = say.src === 'indeed' ? 'indeed' : 'tg';
+    const tabs = [...r.groups.map((x) => [x.chatId, GK[x.kind] || x.kind]), ...(!r.groups.length ? [['tg', 'Telegram']] : []), ...(indeed ? [['indeed', 'Indeed']] : [])];
+    nav.hidden = tabs.length < 2; nav.innerHTML = tabs.map(([k, l]) => `<button type="button" data-act="tgSrc" data-v="${k}" class="${say.src === k ? 'on' : ''}" aria-pressed="${say.src === k}">${esc(l)}</button>`).join('');
+    if (say.src === 'indeed') { const cv = document.querySelector('#cv'); if (cv) cv.scrollTop = cv.scrollHeight; return; }
+    if (!g) { host.innerHTML = `<div class="hcnone"><p>No Telegram group yet.</p>${r.botOn ? `<button type="button" class="btn primary" data-act="tgNew" data-kind="dispatch" data-driver="${say.driver}">Create the Dispatch group</button>` : '<p>The Telegram bot is not turned on.</p>'}</div>`; return; }
+    const msgs = r.msgs.filter((m) => m.chatId === g.chatId), can = r.botOn && g.active && r.sendTo.includes(g.kind), name = GK[g.kind] || g.kind;
+    host.innerHTML = `<div class="hctalk" tabindex="0" aria-label="${esc(name)} group">${msgs.length ? talkHtml(msgs) : '<p class="hcnone">Nothing was written since the bot joined.</p>'}</div>
+      ${can ? `<form class="hcform tgsay"><div class="hcline"><textarea name="text" rows="1" maxlength="3000" placeholder="Write to ${esc(host.dataset.first)}'s ${esc(name)} group" aria-label="Message to the ${esc(name)} group"></textarea><button class="btn primary">Send</button></div><p class="hint">Sent by the bot with your name. Everyone in the group sees it.</p></form>`
+        : `<p class="hcnone">${r.botOn ? 'The bot is no longer in this group, so you cannot write from here.' : 'The Telegram bot is not turned on, so you cannot write from here.'}</p>`}`;
+    const box = host.querySelector('textarea'); if (box) {
+      const grow = () => { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, 160) + 'px'; }; const touch = matchMedia('(pointer: coarse)').matches;
+      box.value = say.drafts.get(g.chatId) || ''; if (box.value) grow();
+      box.oninput = () => { say.drafts.set(g.chatId, box.value); grow(); };
+      box.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touch) { e.preventDefault(); host.querySelector('form').requestSubmit(); } }; // as in Telegram; Shift+Enter is a new line
+    }
+    toEnd();
+  }
+  async function leadChat(driverId, host) {
+    let r; try { r = await api(`/api/drivers/${driverId}/tg-chat`); } catch (e) { if (host.isConnected) host.innerHTML = `<p class="hcnone">${esc(e.message)}</p>`; return; }
+    if (!host.isConnected) return;
+    if (say.driver !== driverId) { say.driver = driverId; say.src = ''; } // another driver always starts on his Dispatch group
+    r.groups.sort((a, b) => b.active - a.active || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+    say.r = r; if (!(say.src === 'indeed' && host.dataset.indeed) && !here()) say.src = r.groups.length ? r.groups[0].chatId : host.dataset.indeed ? 'indeed' : 'tg';
+    drawChat(host);
+  }
+  on('tgSrc', (b) => { say.src = b.dataset.v; drawChat(document.querySelector('.tgchat')); });
+  // new messages come in by themselves while the chat is on screen
+  async function fresh() {
+    const host = document.querySelector('.tgchat'); if (!host || document.hidden || say.busy || !say.r || say.driver !== +host.dataset.driver || !host.offsetParent) return;
+    const id = say.driver; let r; try { r = await api(`/api/drivers/${id}/tg-chat`); } catch (e) { return; }
+    if (!host.isConnected || say.driver !== id || say.busy || (r.groups.sort((a, b) => b.active - a.active || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), mark(r) === mark(say.r))) return;
+    const was = mark({ ...say.r, msgs: [] }); say.r = r;
+    const el = host.querySelector('.hctalk'), g = here(); if (!el || !g || was !== mark({ ...r, msgs: [] })) return drawChat(host);
+    const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80, top = el.scrollTop; // the box below is left alone
+    el.innerHTML = talkHtml(r.msgs.filter((m) => m.chatId === g.chatId)) || '<p class="hcnone">Nothing was written since the bot joined.</p>'; el.scrollTop = end ? el.scrollHeight : top;
+  }
+  setInterval(fresh, 6000);
+  document.addEventListener('load', (e) => { const el = e.target.closest && e.target.closest('.tgchat .hctalk'); if (el && e.target.tagName === 'IMG' && el.scrollHeight - el.scrollTop - el.clientHeight < e.target.offsetHeight + 120) el.scrollTop = el.scrollHeight; }, true);
+  document.addEventListener('error', (e) => { const a = e.target.closest && e.target.closest('.tgchat .hcpic'); if (a) { a.classList.add('bad'); a.textContent = 'The picture could not be loaded. Click to try again'; } }, true);
+  App.tgChatShown = () => { toEnd(); fresh(); };
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('form.tgsay'); if (!f) return; e.preventDefault();
-    const host = f.closest('.tgchat'); const text = f.text.value.trim(); if (!text) return;
-    const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Sending…';
-    try { await api(`/api/drivers/${host.dataset.driver}/tg-chat`, { method: 'POST', body: { text, kind: f.kind ? f.kind.value : 'dispatch' } }); toast('Sent in the Telegram group'); await leadChat(host.dataset.driver, host); }
-    catch (er) { fail(er); b.disabled = false; b.textContent = 'Send through the bot'; }
+    const text = f.text.value.trim(), g = say.r && here(), id = say.driver; if (!text || !g || say.busy) return;
+    const host = f.closest('.tgchat'), b = f.querySelector('button'); say.busy = true; b.disabled = true; b.textContent = 'Sending…';
+    try {
+      await api(`/api/drivers/${id}/tg-chat`, { method: 'POST', body: { text, kind: g.kind } });
+      if ((say.drafts.get(g.chatId) || '').trim() === text) say.drafts.delete(g.chatId); // what was typed while it was going out stays
+      if (host.isConnected && say.driver === id) { await leadChat(id, host); const box = host.querySelector('textarea'); if (box && !matchMedia('(pointer: coarse)').matches) box.focus({ preventScroll: true }); }
+    } catch (er) { fail(er); } finally { say.busy = false; if (b.isConnected) { b.disabled = false; b.textContent = 'Send'; } }
   });
   App.tgLeadChat = leadChat;
   // ---------- CDL and medical card on a driver's papers: on file or missing, with a button to ask in his Telegram group ----------

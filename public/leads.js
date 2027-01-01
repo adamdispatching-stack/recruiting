@@ -527,7 +527,11 @@
   });
   // A half-written note stays with its lead while the recruiter looks at another one
   const drafts = new Map(); const keepDraft = () => { const n = $('#newNote'); if (n && cur) { if (n.value.trim()) drafts.set(cur.driver.id, n.value); else drafts.delete(cur.driver.id); } };
-  let seen = null, leadTab = 'work'; // stays the same from one lead to the next: on Messages, every next lead opens on its messages
+  let seen = null, leadTab = 'work';
+  // The tab stays the same from one lead to the next, apart for Leads and Onboarding. An admin's onboarding drivers open on their messages.
+  const tabs = { leads: 'work', onboarding: '' };
+  const tabFor = (mode) => tabs[mode] || (S.me.role === 'admin' ? 'chat' : 'work');
+  const TABS = [['work', 'Overview'], ['chat', 'Messages'], ['papers', 'Papers'], ['history', 'History']];
   async function viewDriver(id) {
     const live = App.drawing(); const wl = App.wl; keepDraft();
     let mode = wl.mode() || { '#/leads': 'leads', '#/onboarding': 'onboarding' }[App.cameFrom]; let fresh = false;
@@ -539,6 +543,8 @@
     if (fresh && mode === 'leads') wl.ready.then(() => { if (wl.id === id) return findInList(r.driver); }).catch(() => {});
     const sameLead = cur && cur.driver.id === id && !!$('#wlpane .leadin');
     keepDraft(); const draft = drafts.get(id) || ''; // a half-written note survives a redraw
+    if (!sameLead && mode === 'onboarding' && S.me.role === 'admin') tabs.onboarding = ''; // every driver he opens starts on the messages
+    leadTab = tabFor(mode); const tabList = mode === 'onboarding' && S.me.role === 'admin' ? [TABS[1], TABS[0], TABS[2], TABS[3]] : TABS;
     cur = r; const d = r.driver, a = d.answers || {}, ob = r.onboarding, admin = S.me.role === 'admin', t = today();
     document.title = `${d.name} · FleetHire`;
     const answerKeys = Object.keys(LABELS).filter((k) => a[k]).concat(Object.keys(a).filter((k) => !(k in LABELS) && a[k]));
@@ -602,7 +608,7 @@
         <label class="fld">Source<select name="source">${d.source && S.me.sources.includes(d.source) ? '' : `<option value="">${esc(d.source || 'Not set')}</option>`}${S.me.sources.map((s) => `<option ${s === d.source ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         <label class="fld">Source details<input name="sourceDetail" type="text" maxlength="200" value="${esc(d.sourceDetail || '')}"></label>
         <button class="btn primary">Save</button><button type="button" class="btn plain" data-act="cancelContact">Cancel</button></div></form>
-      <nav class="ltabs" aria-label="Parts of this lead">${[['work', 'Overview'], ['chat', 'Messages'], ['papers', 'Papers'], ['history', 'History']].map(([k, l]) => `<button type="button" data-act="leadTab" data-v="${k}" aria-pressed="${leadTab === k}">${l}</button>`).join('')}</nav>
+      <nav class="ltabs" aria-label="Parts of this lead">${tabList.map(([k, l]) => `<button type="button" data-act="leadTab" data-v="${k}" aria-pressed="${leadTab === k}">${l}</button>`).join('')}</nav>
       <div class="cols" data-part="work">
         <div>
           ${d.aiSummary ? `<section class="card aicard"><div class="ai"><b>AI summary</b>${esc(d.aiSummary)}</div></section>` : ''}
@@ -637,9 +643,10 @@
           ${admin ? '<p class="small" style="text-align:right"><button class="linkbtn red" data-act="delDriver">Delete this driver</button></p>' : ''}
         </div>
       </div>
-      <div class="cols" data-part="chat">
-        <section class="card tgchat" data-driver="${d.id}"><h3>Telegram conversation</h3><p class="hint">Loading…</p></section>
-        <section class="card"><h3>Indeed conversation</h3>${d.transcript ? `<div class="convo" id="cv">${convoHtml(d.transcript)}</div>` : '<p class="hint">No Indeed conversation saved for this driver.</p>'}</section>
+      <div class="talks" data-part="chat" data-src="tg">
+        <nav class="chsrc seg" aria-label="Which conversation" hidden></nav>
+        <section class="card tgchat" data-driver="${d.id}" data-first="${esc(d.name.split(/\s+/)[0])}" data-indeed="${d.transcript ? 1 : ''}"><p class="hint">Loading…</p></section>
+        <section class="card indchat">${d.transcript ? `<div class="convo" id="cv">${convoHtml(d.transcript)}</div>` : ''}</section>
       </div>
       <div data-part="papers">${App.docsBox({ driverId: d.id, kinds: ['cdl', 'medical', 'other'], title: 'Driver papers', hint: 'The CDL and the medical card. Upload them here, or have them sent in his Telegram group: the bot looks at each picture and saves a CDL or medical card here by itself. In the ELD group, /info shares them with the truck papers.' })}</div>
       <div data-part="history"><section class="card"><h3>History</h3>${r.events.length ? `<ol class="tl">${r.events.map((e) => `<li><time>${esc(when(e.t))}${e.who ? `, ${esc(e.who)}` : ''}</time>${esc(e.text)}</li>`).join('')}</ol>` : '<p class="hint">No activity yet.</p>'}</section></div></div>`;
@@ -682,9 +689,10 @@
     App.wl.sync();
   };
   on('leadTab', (b) => {
-    leadTab = b.dataset.v; const el = $('.leadin'); if (!el) return; el.dataset.tab = leadTab;
+    leadTab = b.dataset.v; tabs[App.wl.mode() || 'leads'] = leadTab; const el = $('.leadin'); if (!el) return; el.dataset.tab = leadTab;
     $$('.ltabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     const cv = $('#cv'); if (cv) cv.scrollTop = cv.scrollHeight;
+    if (leadTab === 'chat' && App.tgChatShown) App.tgChatShown();
   });
   async function patch(body, okText) { try { await api('/api/drivers/' + cur.driver.id, { method: 'PATCH', body }); if (okText) toast(okText); await again(); } catch (e) { fail(e); await again(); } }
   async function patchOnb(body, okText) { try { await api(`/api/drivers/${cur.driver.id}/onboarding`, { method: 'PATCH', body }); if (okText) toast(okText); } catch (e) { fail(e); } await again(); }
