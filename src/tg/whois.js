@@ -33,6 +33,7 @@ async function candidates(driverIds) {
   const groupsOf = Object.fromEntries((await q(`SELECT tg_id::text tg_id, count(*)::int n FROM tg_members WHERE tg_id = ANY($1::bigint[]) GROUP BY tg_id`, [tgNums])).rows.map((x) => [x.tg_id, x.n]));
   for (const p of people) p.groups = groupsOf[p.tg_id] || 0;
   const nots = new Set((await q(`SELECT driver_id, tg_id::text tg_id FROM tg_not_driver WHERE driver_id = ANY($1::int[])`, [ids])).rows.map((x) => x.driver_id + ':' + x.tg_id));
+  const came = new Set((await q(`SELECT chat_id, tg_id::text tg_id FROM tg_joins WHERE chat_id = ANY($1::bigint[]) AND at > now() - interval '3 days'`, [chatIds])).rows.map((x) => driverOf[String(x.chat_id)] + ':' + x.tg_id));
   for (const p of people) {
     if (p.user_id || (p.role && p.role !== 'driver')) continue; // our team, dispatchers, ELD, accounting
     for (const d of ids) {
@@ -40,7 +41,7 @@ async function candidates(driverIds) {
       const last = s.last ? { text: s.last.text || (s.last.media ? '[' + s.last.media + ']' : ''), at: s.last.at } : null;
       const x = { tgId: p.tg_id, name: p.name || 'No name', username: p.username || null, linked: p.role === 'driver' && p.driver_id === d,
         otherDriver: p.role === 'driver' && p.driver_id !== d ? { id: p.driver_id, name: p.driver_name } : null, notDriver: nots.has(d + ':' + p.tg_id),
-        groups: p.groups, likelyTeam: p.groups >= TEAM_GROUPS && !p.team_dismissed_at, messages: s.n, last };
+        groups: p.groups, likelyTeam: p.groups >= TEAM_GROUPS && !p.team_dismissed_at, messages: s.n, joined: came.has(d + ':' + p.tg_id), last };
       out[d].people.push(x); if (x.linked) out[d].linked.push(x);
     }
   }
@@ -48,10 +49,10 @@ async function candidates(driverIds) {
   return out;
 }
 
-// "Who is the driver?" is asked only when nobody is linked, about people who wrote and were not ruled out.
+// "Who is the driver?" is asked only when nobody is linked, about people who wrote or just joined, and were not ruled out.
 function toAsk(c) {
   if (!c || c.linked.length) return [];
-  return c.people.filter((p) => p.messages && !p.notDriver && !p.otherDriver && !p.likelyTeam).slice(0, 3);
+  return c.people.filter((p) => (p.messages || p.joined) && !p.notDriver && !p.otherDriver && !p.likelyTeam).slice(0, 3);
 }
 
 // The website's answer. 'driver': this account is the driver's (anyone else linked to this driver is unlinked and

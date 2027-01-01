@@ -238,7 +238,8 @@
           <span class="small mut" style="display:block">Your team wrote: “${esc((m.team || '').slice(0, 240))}”</span></span></li>`).join('')}</ul>
           <p class="small mut">Add or fix the answer in the knowledge below and the bot gets it right next time.</p></details>` : ''}
         ${admin ? `<form id="autoForm" class="autof"><label class="fld">New onboarding groups start in<select name="onbMode">${[['watch', '👀 Watch and learn'], ['assist', '💬 Answer questions'], ['run', '🚀 Run the onboarding']].map(([m, l]) => `<option value="${m}" ${rd.settings.onbMode === m ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label class="chk"><input type="checkbox" name="autoTick" ${rd.settings.autoTick ? 'checked' : ''}> The AI ticks onboarding steps by itself (you can still undo)</label><button class="btn primary sm">Save</button></form>` : ''}</section>
+          <label class="chk"><input type="checkbox" name="autoTick" ${rd.settings.autoTick ? 'checked' : ''}> The AI ticks onboarding steps by itself (you can still undo)</label>
+          <label class="chk"><input type="checkbox" name="greet" ${rd.settings.greet ? 'checked' : ''}> Welcome the driver when they join their Dispatch group, with a short profile</label><button class="btn primary sm">Save</button></form>` : ''}</section>
         ${ln ? learnCard(ln, admin) : ''}
         ${dr ? `        <section class="card autop dautop"><h3>Dispatch autopilot<span class="grow"></span>${dr.ready ? '<span class="onl">Ready to run updates</span>' : '<span class="small mut">Still learning</span>'}</h3>
         <p class="hint">The bot learns from every working driver's dispatch group: how each dispatcher writes and runs updates, the load updates, and each driver (mood, whether he keeps his word). When it is right often enough, the groups can switch to 🚚 Updater.</p>
@@ -546,7 +547,7 @@
     dialog(`<div class="dform tgnew"><h2>Create the ${KIND[kind]} group</h2>
       <ol class="gsteps"><li>In the bot's chat, tap <b>Start</b>, then <b>Create the group</b>.</li><li>Choose to create a new group. Any name is fine.</li></ol>
       <p class="hint" role="status">Waiting for the group. The bot names it and connects it to this driver.</p>
-      <div class="dact"><button type="button" class="btn plain" data-act="closeDialog">Close</button><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open Telegram</a></div></div>`, (d) => {
+      <div class="dact"><button type="button" class="btn plain" data-act="closeDialog">Close</button><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open Telegram</a><button type="button" class="btn plain" data-act="tgShareNew" data-kind="${kind}" data-driver="${driver}">Copy link</button></div><p class="hint tgshare" role="status">Copy link: for a teammate who creates the group instead of you.</p></div>`, (d) => {
       const box = d.querySelector('.tgnew'), end = Date.now() + 30 * 60000;
       const look = async () => {
         if (!box.isConnected || (d.tagName === 'DIALOG' && !d.open)) return;
@@ -571,6 +572,17 @@
         <p class="hint">The code works once, for 7 days.${r.botOn ? '' : ' The bot is not turned on yet: see Telegram manager.'}</p>
         <div class="dact"><button type="button" class="btn primary" data-act="closeDialog">Done</button></div></div>`);
     } catch (e) { fail(e); }
+  });
+  // a link of its own for a teammate: the one behind Open Telegram connects whoever opens it to this person's website account
+  on('tgShareNew', async (b) => {
+    const box = b.closest('.tgnew'); b.disabled = true;
+    try {
+      const { url } = await api(`/api/drivers/${b.dataset.driver}/tg-new-group`, { method: 'POST', body: { kind: b.dataset.kind, share: true } });
+      let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
+      if (!box.isConnected || !box.querySelector('.tgshare')) return;
+      box.querySelector('.tgshare').innerHTML = `${ok ? '<b>Copied.</b> Send it to one teammate, not to the driver.' : '<b>Select the link and copy it.</b> Send it to one teammate, not to the driver.'} It works for 30 minutes and makes one group.<span class="gcopy"><pre>${esc(url)}</pre></span>`;
+      b.textContent = ok ? 'Copied' : 'Copy link'; if (ok) setTimeout(() => { if (b.isConnected) b.textContent = 'Copy link'; }, 2500);
+    } catch (e) { fail(e); } finally { b.disabled = false; }
   });
   on('tgCopyCode', async (b) => { try { await navigator.clipboard.writeText(b.dataset.code); toast('Copied'); } catch (e) { toast('Select the code and copy it', true); } });
   on('tgTab', (b) => { tab = b.dataset.tab; App.render(); });
@@ -669,7 +681,7 @@
       try { await api(`/api/tg/questions/${li.dataset.q}/answer`, { method: 'POST', body: { answer: f.answer.value } }); toast('Sent in the group, and learned'); App.render(); } catch (er) { fail(er); b.disabled = false; } return; }
     const tf = e.target.closest('#teamForm'); if (tf) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { teamReportAt: tf.at.value, teamReport: tf.report.checked, teamFollowups: tf.followups.checked } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
     const wf = e.target.closest('#workForm'); if (wf) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { workMode: wf.workMode.value } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
-    const af = e.target.closest('#autoForm'); if (af) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { onbMode: af.onbMode.value, autoTick: af.autoTick.checked } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
+    const af = e.target.closest('#autoForm'); if (af) { e.preventDefault(); try { await api('/api/tg/autopilot', { method: 'PUT', body: { onbMode: af.onbMode.value, autoTick: af.autoTick.checked, greet: af.greet.checked } }); toast('Saved'); App.render(); } catch (er) { fail(er); } return; }
     const k = e.target.closest('#tgkForm'); if (k) { e.preventDefault(); try { await api('/api/tg/knowledge', { method: 'POST', body: { question: k.question.value, answer: k.answer.value } }); toast('Added'); App.render(); } catch (er) { fail(er); } }
   });
   on('tgkToggle', async (b) => { const li = b.closest('[data-k]'); await api('/api/tg/knowledge/' + li.dataset.k, { method: 'PATCH', body: { active: li.classList.contains('off') } }); App.render(); });

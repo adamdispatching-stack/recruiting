@@ -36,6 +36,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   const stageOf = async (id) => (await A('/api/drivers?limit=500')).drivers.find((d) => d.id === id).stage;
   const p = await mk('Pipe Line', 'Interested');
   ok((await stageOf(p)) === 'new', 'a lead just given is New');
+  ok((await A('/api/drivers/' + p)).driver.stage === 'new', 'the opened lead says its stage too (its buttons depend on it)');
   await A(`/api/drivers/${p}/notes`, { method: 'POST', body: { kind: 'call', outcome: 'No answer', indeed: false } });
   ok((await stageOf(p)) === 'new', 'no answer: still New');
   await A(`/api/drivers/${p}/notes`, { method: 'POST', body: { body: 'Two years CDL-A, can start Monday' } });

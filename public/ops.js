@@ -45,7 +45,7 @@
       [a.emptyTrucks, (n) => `${pl(n, 'empty truck', 'empty trucks')}`, 'Ready for a driver', '#/trucks', 'View trucks', 'g']];
     const urgent = items.filter((x) => x[0] && x[5] === 'r').length;
     const nextStep = (d) => d.followUp ? (d.followUp <= r.today ? `<span class="fu due">${esc(fuText(d.followUp))}</span>` : esc(fuText(d.followUp))) : '<span class="none">No follow-up</span>';
-    return `<main class="dash"><div class="hero"><picture class="heroimg" aria-hidden="true"><source srcset="/img/hero.webp" type="image/webp"><img src="/img/hero.jpg" alt=""></picture>
+    return `<main class="dash"><div class="hero">
         ${App.pageHead('Recruiting overview', '', '<button class="btn primary lg" data-act="addLead">' + App.plus + ' Add lead</button>')}
         <div class="greet"><h2>${greet()}, ${firstName()}</h2>${urgent ? `<span class="ok warn">${pl(urgent, 'thing needs', 'things need')} attention</span>` : '<span class="ok">Your team is on track</span>'}</div></div>
       <div class="tiles">${App.tile('lead', r.trend.leads[0], 'new leads, last 30 days', { href: '#/leads', trend: trendHtml(r.trend.leads) })}${App.tile('clip', r.trend.onboarded[0], 'started onboarding, 30 days', { href: '#/onboarding', trend: trendHtml(r.trend.onboarded) })}
@@ -132,7 +132,7 @@
   function myDay(r) {
     const s = r.stats; const c = Object.fromEntries(r.pipeline.map((x) => [x.status, x.n]));
     const stages = S.me.route.filter((x) => x !== 'Invited'); const max = Math.max(1, ...stages.map((x) => c[x] || 0));
-    return `<main class="dash"><div class="hero"><picture class="heroimg" aria-hidden="true"><source srcset="/img/hero.webp" type="image/webp"><img src="/img/hero.jpg" alt=""></picture>
+    return `<main class="dash"><div class="hero">
         ${App.pageHead('My day', '', '<button class="btn primary lg" data-act="addLead">' + App.plus + ' Add lead</button>')}
         <div class="greet"><h2>${greet()}, ${firstName()}</h2>${s.due ? `<span class="ok warn">${plural(s.due, 'follow-up')} due</span>` : '<span class="ok">No follow-ups waiting</span>'}</div></div>
       <div class="tiles five">${App.tile('cal', s.due, 'follow-ups due', { tone: s.due ? 'r' : '', href: '#/leads?owner=me&due=1' })}${App.tile('warn', s.cold, 'leads going cold', { tone: s.cold ? 'y' : '', href: '#/leads?owner=me&cold=1' })}
@@ -194,7 +194,77 @@
     msg: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     bot: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>',
   };
+  // ---------- the list beside the opened driver ----------
+  const SEARCH = '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.6 10.6 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  const ob = { r: null, q: '', f: '' }; const SOON_DAYS = 3;
+  const dayDiff = (a, b) => Math.round((new Date(b + 'T12:00:00Z') - new Date(a + 'T12:00:00Z')) / 864e5);
+  const near = (d, t) => d.arrivedOn || !d.expectedArrival || dayDiff(t, d.expectedArrival) <= SOON_DAYS;
+  const noTruck = (d) => !d.truck && d.mode !== 'Owner-operators';
+  const isReady = (d) => d.items.length > 0 && d.items.every((i) => i.done);
+  const isLate = (d, t) => !d.arrivedOn && d.expectedArrival && d.expectedArrival < t;
+  // What needs a person now, the most urgent first: [filter, short text, tone]
+  function needs(d, t) {
+    const x = [];
+    if (d.drop) x.push(['drop', 'Says he is not coming', 'late']);
+    if (isLate(d, t)) x.push(['late', `Late ${plural(-dayDiff(t, d.expectedArrival), 'day')}`, 'late']);
+    if (isReady(d)) x.push(['ready', 'Ready to mark hired', 'go']);
+    if (d.drafts) x.push(['reply', 'A reply is ready to send', 'new']);
+    if (!d.arrivedOn && !d.expectedArrival) x.push(['nodate', 'No arrival date', 'soon']);
+    if (noTruck(d) && near(d, t)) x.push(['truck', 'No truck yet', 'soon']);
+    if (!x.length && (d.needed || []).length) x.push(['set', `Set: ${d.needed.join(', ')}`, 'soon']);
+    return x;
+  }
+  const OB_FILTERS = [['', 'All'], ['late', 'Late'], ['nodate', 'No date'], ['truck', 'No truck'], ['ready', 'Ready']];
+  const obShown = () => { const q = ob.q.trim().toLowerCase(), digits = q.replace(/\D/g, '');
+    return ob.r.drivers.filter((d) => (!ob.f || needs(d, ob.r.today).some((n) => n[0] === ob.f)) && (!q || [d.name, d.location, (d.emails || []).join(' '), d.truck && d.truck.unit, d.ownerId ? person(d.ownerId) : ''].join(' ').toLowerCase().includes(q) || (digits.length > 2 && (d.phones || []).some((p) => p.replace(/\D/g, '').includes(digits))))); };
+  const obGroups = () => { const t = ob.r.today, l = obShown(); return [[`Arriving in the next ${SOON_DAYS} days`, l.filter((d) => near(d, t))], ['Later, follow up', l.filter((d) => !near(d, t))]].filter((g) => g[1].length); };
+  function obRow(d, t) {
+    const done = d.items.filter((i) => i.done).length, total = d.items.length, next = d.items.find((i) => !i.done), n = needs(d, t)[0];
+    const day = d.arrivedOn ? 'Arrived' : d.expectedArrival ? dayDiff(t, d.expectedArrival) === 0 ? 'Today' : dayDiff(t, d.expectedArrival) === 1 ? 'Tomorrow' : dateText(d.expectedArrival) : '';
+    return `<a class="wlrow" href="#/driver/${d.id}" data-id="${d.id}">${App.avatar(d.name)}<span class="wlr"><span class="wl1"><b>${esc(d.name)}</b><span class="wld${isLate(d, t) ? ' late' : day === 'Today' || day === 'Tomorrow' ? ' soon' : ''}">${esc(day)}</span></span>
+      <span class="wl2">${n ? `<em class="${n[2]}">${esc(n[1])}</em>` : next ? `Next: ${esc(next.label)}` : 'No steps'}</span>
+      <span class="wl3"><span class="wlbarp" role="img" aria-label="${done} of ${total} steps done"><i style="width:${total ? (done / total) * 100 : 0}%"></i></span><span class="wlcnt">${done}/${total}</span>${S.me.role === 'admin' ? `<i>${d.ownerId ? esc(person(d.ownerId).split(' ')[0]) : 'No recruiter'}</i>` : ''}</span></span></a>`;
+  }
+  let obLoads = 0;
+  async function obSync(keep) {
+    const id = ++obLoads; const r = await api('/api/onboarding'); if (id !== obLoads || !$('#obl')) return;
+    const open = App.wl.id; // just hired or moved out: stays in the list until the next driver is opened
+    const was = keep && ob.r ? ob.r.drivers.findIndex((d) => d.id === open) : -1;
+    if (was >= 0 && !r.drivers.some((d) => d.id === open)) r.drivers.splice(was, 0, { ...ob.r.drivers[was], gone: true });
+    ob.r = r; drawOb(keep);
+  }
+  function drawOb(keep) {
+    const box = $('#obl'); if (!box || !ob.r) return; const t = ob.r.today;
+    $('#obf').innerHTML = OB_FILTERS.map(([k, l]) => [k, l, k ? ob.r.drivers.filter((d) => needs(d, t).some((n) => n[0] === k)).length : ob.r.drivers.length]).filter(([k, , n]) => !k || n || ob.f === k)
+      .map(([k, l, n]) => `<button type="button" class="hif${ob.f === k ? ' on' : ''}" data-act="obFilter" data-v="${k}" aria-pressed="${ob.f === k}">${l} <b>${n}</b></button>`).join('');
+    const g = obGroups();
+    App.wl.fill(box, (g.map(([title, l]) => `<h3 class="wlg">${title} <span>${l.length}</span></h3>${l.map((d) => obRow(d, t)).join('')}`).join('')
+      || `<p class="wlnone">${ob.r.drivers.length ? 'Nobody matches. <button type="button" class="linkbtn" data-act="obFilter" data-v="">Show everyone</button>' : 'Nobody is in onboarding. Open a lead and choose Start onboarding. <a href="#/leads">Go to leads</a>'}</p>`)
+      + (ob.r.hired.length && !ob.f && !ob.q ? `<details class="wlhired"><summary>Hired in the last 30 days <span>${ob.r.hired.length}</span></summary>${ob.r.hired.map((d) => `<a href="#/driver/${d.id}"><b>${esc(d.name)}</b><span>${esc(dateText(dayOf(d.hiredAt)))}${d.truck ? ', truck ' + esc(d.truck) : ''}</span></a>`).join('')}</details>` : ''));
+    if (!keep) box.scrollTop = 0; App.wl.drawHome(); App.wl.mark();
+  }
+  on('obFilter', (b) => { ob.f = b.dataset.v; if (!ob.f) { ob.q = ''; const q = $('#obq'); if (q) q.value = ''; } drawOb(); });
+  App.wl.add('onboarding', {
+    label: 'Onboarding', hash: '#/onboarding',
+    side: () => `<div class="wltop"><h1>Onboarding</h1><span class="grow"></span>${App.wl.toggle('onboarding', true)}</div>
+      <div class="tools"><label class="search">${SEARCH}<input id="obq" type="search" placeholder="Search name, phone, truck" aria-label="Search drivers in onboarding" value="${esc(ob.q)}"></label></div><div id="obf" class="hifs wlf" aria-label="Show"></div><div id="obl" class="wllist"></div>`,
+    bind: () => { $('#obq').oninput = (e) => { ob.q = e.target.value; drawOb(); }; }, sync: (keep) => obSync(keep).catch(fail),
+    ids: () => (ob.r ? obGroups().flatMap((g) => g[1].map((d) => d.id)) : []),
+    home: () => {
+      if (!ob.r) return '<div class="loading">Loading…</div>'; const t = ob.r.today;
+      const rank = { drop: 0, late: 1, ready: 2, reply: 3, nodate: 4, truck: 5, set: 6 };
+      const todo = ob.r.drivers.map((d) => [d, needs(d, t)]).filter((x) => x[1].length).sort((a, b) => rank[a[1][0][0]] - rank[b[1][0][0]]);
+      return `<h2>${todo.length ? 'Needs you now' : ob.r.drivers.length ? 'Everybody is on track' : 'Nobody is in onboarding'}</h2>
+        <p>${ob.r.drivers.length ? `${plural(ob.r.drivers.length, 'driver')} in onboarding, ${plural(ob.r.emptyTrucks, 'empty truck')}. Choose a driver to open him here.` : 'Open a lead and choose Start onboarding.'}</p>
+        ${todo.length ? `<ul class="wlneed">${todo.map(([d, n]) => `<li><a href="#/driver/${d.id}"><b>${esc(d.name)}</b><span>${n.map((x) => `<em class="${x[2]}">${esc(x[1])}</em>`).join('')}</span></a></li>`).join('')}</ul>` : ''}`;
+    }
+  });
   async function viewOnboarding() {
+    if (!App.wl.table('onboarding')) {
+      App.drawing(); document.title = 'Onboarding · FleetHire';
+      if (!App.wl.show('onboarding')) App.wl.ready = obSync(true).catch(fail);
+      return App.wl.home();
+    }
     const live = App.drawing(); const r = await api('/api/onboarding'); if (!live()) return; const t = r.today;
     document.title = 'Onboarding · FleetHire';
     const arriving = r.drivers.filter((d) => !d.arrivedOn && d.expectedArrival && d.expectedArrival >= t && d.expectedArrival <= addDays(t, 7)).length;
@@ -257,7 +327,7 @@
       return table(co, 'Company drivers', false) + table(oo, 'Owner operators', true);
     };
     const soon = r.drivers.filter(isSoon), later = r.drivers.filter((d) => !isSoon(d));
-    view.innerHTML = header('onboarding') + `<main>${App.pageHead('Driver onboarding', "Track each driver's onboarding progress and readiness to be hired.")}
+    view.innerHTML = header('onboarding') + `<main>${App.pageHead('Driver onboarding', "Track each driver's onboarding progress and readiness to be hired.", App.wl.toggle('onboarding'))}
       <div class="tiles mini">${tile('people', r.drivers.length, 'in onboarding', { on: true })}${tile('cal', arriving, 'arriving within 7 days')}${tile('warn', late, 'past the arrival date', { tone: late ? 'y' : '' })}${tile('check', ready, 'ready to mark hired')}${tile('truck', r.emptyTrucks, 'empty trucks', { href: '#/trucks' })}</div>
       ${r.drivers.length ? `<section class="obsec"><h2>Arriving in the next ${SOON} days <span class="cnt">${soon.length}</span></h2><p class="hint">Late arrivals, drivers with no arrival date yet, and drivers already at the truck are here too.</p>
           ${soon.length ? byType(soon) : '<p class="hint obnone">Nobody is arriving in the next 3 days.</p>'}</section>
@@ -386,6 +456,6 @@
   App.route(/^#\/onboarding$/, viewOnboarding);
   on('obHire', async (b) => { if (!confirm(`Mark ${b.dataset.name} as hired?${+b.dataset.truck ? '' : ' He has no truck yet.'} He moves to Active drivers.`)) return;
     b.disabled = true; try { await api('/api/drivers/' + b.dataset.id, { method: 'PATCH', body: { status: 'Hired' } }); toast(`${b.dataset.name} is hired`); App.render(); } catch (e) { b.disabled = false; fail(e); } });
-  on('dropRow', (b) => App.dropDialog({ id: +b.dataset.id, name: b.dataset.name }, () => App.render()));
+  on('dropRow', (b) => App.dropDialog({ id: +b.dataset.id, name: b.dataset.name }, () => (App.wl.isOpen(b.dataset.id) ? App.wl.leave() : App.render())));
   App.route(/^#\/trucks$/, viewTrucks);
 })();

@@ -187,6 +187,7 @@ module.exports = (app) => {
     const ev = await q(`SELECT t, type, text, who FROM driver_events WHERE driver_id = $1 ORDER BY t DESC LIMIT 200`, [d.id]);
     const ops = require('./api-ops');
     const opens = (await q(`SELECT count(*)::int n FROM activity WHERE driver_id = $1 AND type = 'open'`, [d.id])).rows[0].n;
+    d.stage = (await q(`SELECT ${db.stageSql()} stage FROM drivers d WHERE d.id = $1`, [d.id])).rows[0].stage;
     res.json({ opens, driver: toClient(d),
       notes: notes.rows.map((n) => ({ id: n.id, body: n.body, kind: n.kind, outcome: n.outcome, author: n.author || (n.source ? 'Chrome extension (' + n.source.slice(4) + ')' : 'Unknown'), mine: n.user_id === req.user.id, fromExtension: !!n.source, createdAt: n.created_at, updatedAt: n.updated_at })),
       events: ev.rows, onboarding: await ops.onboardingOf(d.id), orientation: await require('./orientation').list(d.id), lostReasons: LOST_REASONS, needed: (await require('./needed').neededFor([d.id]))[d.id] || [], indeedMsgs: await outbox.ofDriver(d.id),

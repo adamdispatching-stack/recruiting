@@ -171,7 +171,7 @@ window.App = (() => {
     if (!S.me || S.me.role !== 'member') return '';
     const g = S.goal; if (!g || !g.on) return '<span class="goalring" hidden></span>';
     const pc = Math.min(100, g.pct || 0);
-    const streak = g.streak ? `<span class="gstreak">🔥 ${g.streak}-day streak${g.atStake ? '<em>keep it going today</em>' : ''}</span>` : '<span class="gstreak none">Finish today to start a streak</span>';
+    const streak = g.streak ? `<span class="gstreak">${g.streak}-day streak${g.atStake ? '<em>keep it going today</em>' : ''}</span>` : '<span class="gstreak none">Finish today to start a streak</span>';
     return `<a class="goalring${g.met ? ' met' : ''}" href="#/facebook" title="Today's Facebook targets">
       <svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true"><circle cx="32" cy="32" r="${RING_R}" class="trk"/><circle cx="32" cy="32" r="${RING_R}" class="val" stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C * (1 - pc / 100)}" transform="rotate(-90 32 32)"/></svg>
       <b class="gpct">${g.met ? '✓' : pc + '%'}</b>
@@ -277,8 +277,10 @@ window.App = (() => {
       if (!busy) redraw(fn).catch(() => {});
     }, ms);
   }
+  let lastPath = '';
   async function render() {
     const h = location.hash || '#/';
+    if (h.split('?')[0] !== lastPath) { App.cameFrom = lastPath; lastPath = h.split('?')[0]; } // the page before this one
     clearInterval(ticker); ticker = null;
     if (!S.me && h !== '#/login') { try { S.me = await api('/api/me'); S.meAt = Date.now(); startSignals(); } catch (e) { return; } }
     // names of people and the lead sources can change while the site is open: refresh them now and then
@@ -334,7 +336,7 @@ window.App = (() => {
     shop: '<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 018 0v2"/>',
     facebook: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15.5 8h-1.6c-1.1 0-1.9.8-1.9 1.9V21M9.5 13h5.5"/>'
   };
-  const icon = (k) => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+  const icon = (k) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
   function header(active, extra = '') {
     const admin = S.me.role === 'admin';
     const disp = S.me.role === 'dispatcher';
@@ -356,7 +358,7 @@ window.App = (() => {
         ['System', [['#/settings', 'Settings', 'settings'], ['#/ai', 'AI usage', 'ai'], ['#/map', 'Product map', 'map'], ['/api/export.csv', 'Export leads', 'export']]]]
         : [['Drivers', [['#/telegram', 'Telegram', 'telegram'], ['#/kb', 'Answers for drivers', 'kb'], ['#/school', 'Truck school', 'school'], ['#/journey', 'Driver journey', 'journey', 'map'], ['#/companies', 'Companies', 'companies']]]]),
     ];
-    let shut = admin ? ['System'] : []; try { const had = localStorage.getItem('railShut2'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
+    let shut = admin ? ['Knowledge', 'Company', 'System'] : []; try { const had = localStorage.getItem('railShut3'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
     const section = ([label, list]) => { const here = list.some(([, , k]) => k === active); const closed = label && shut.includes(label) && !here;
       return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${esc(label)}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map(link).join('')}</div></div>` : list.map(link).join(''); };
     const link = ([href, label, key, ic]) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${icon(ic || key)}<span>${label}</span>${key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : ''}</a>`;
@@ -367,9 +369,8 @@ window.App = (() => {
           <nav aria-label="Sections">${groups.map(section).join('')}</nav>
           <span class="grow"></span>
           ${goalRing()}
-          <div class="acct"><div class="who"><b>${esc(S.me.name)}</b><span>${admin ? 'Admin' : disp ? 'Dispatcher' : 'Recruiter'}${S.me.version ? ` · v${esc(S.me.version)}` : ''}</span></div>
-            <nav aria-label="Account">${admin ? '' : link(['#/team/me', 'My activity', 'team']) + link(['#/settings', 'Password', 'settings', 'password'])}
-              <button data-act="logout">${icon('out')}<span>Sign out</span></button></nav></div>
+          <div class="acct"><div class="whorow">${avatar(S.me.name, 'sm')}<div class="who"><b>${esc(S.me.name)}</b><span>${admin ? 'Admin' : disp ? 'Dispatcher' : 'Recruiter'}${S.me.version ? ` · v${esc(S.me.version)}` : ''}</span></div><button type="button" class="outbtn" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
+            ${admin ? '' : `<nav aria-label="Account">${link(['#/team/me', 'My activity', 'team'])}${link(['#/settings', 'Password', 'settings', 'password'])}</nav>`}</div>
         </div></div></div></aside>${extra ? `<header class="sign"><div class="o"><div class="plate">${extra}</div></div></header>` : ''}`;
   }
   document.addEventListener('click', (e) => { $$('details.menu[open]').forEach((m) => { if (!m.contains(e.target)) m.open = false; }); });
@@ -418,7 +419,7 @@ window.App = (() => {
   }
   on('railGroup', (b) => { const g = b.dataset.g; const el = b.closest('.rgroup'); const shutNow = !el.classList.contains('shut'); el.classList.toggle('shut', shutNow); b.setAttribute('aria-expanded', String(!shutNow));
     // the folds as they are on screen now (a group holding the open page stays open whatever was saved)
-    try { localStorage.setItem('railShut2', JSON.stringify($$('#rail .rgroup.shut .rhead').map((x) => x.dataset.g))); } catch (e) { /* storage off */ } });
+    try { localStorage.setItem('railShut3', JSON.stringify($$('#rail .rgroup.shut .rhead').map((x) => x.dataset.g))); } catch (e) { /* storage off */ } });
   on('closeDialog', () => { const d = $('#dlg'); if (d) d.close(); });
   const dropNotice = (b) => { const el = b.closest('.notice'); const id = +el.dataset.n; el.remove(); seen([id]); const box = $('#notices'); if (box && !box.querySelector('.notice')) box.remove(); };
   on('noticeSeen', (b) => dropNotice(b));
@@ -550,7 +551,7 @@ window.App = (() => {
     ${x.dropping.length ? `<p class="small"><b>Says he is not coming</b> (confirm)</p><ul class="list">${x.dropping.map((d) => `<li data-drop="${d.id}" data-name="${esc(d.name)}" data-quote="${esc(d.quote)}" data-reason="${esc(d.reason || '')}"><div class="grow"><a href="#/driver/${d.id}"><b>${esc(d.name)}</b></a> <span class="small mut">${esc(person(d.ownerId) || '')}</span><div class="small">"${esc(d.quote)}"</div></div>
       <button type="button" class="btn danger sm" data-act="dropIt">Dropped out</button><button type="button" class="btn plain sm" data-act="dropKeep">Still with us</button></li>`).join('')}</ul>` : ''}
     ${x.dropped.length ? `<p class="small"><b>Dropped out, last 7 days</b> (${x.dropped.length})</p><ul class="list">${x.dropped.map((d) => `<li><div class="grow"><a href="#/driver/${d.id}"><b>${esc(d.name)}</b></a> <span class="small mut">${esc(person(d.ownerId) || '')} · ${esc(when(d.at))}</span><div class="small">${esc(d.reason || 'no reason')}${d.note ? `: ${esc(d.note)}` : ''}</div></div></li>`).join('')}</ul>` : ''}</section>`);
-  on('dropIt', (b) => { const li = b.closest('[data-drop]'); dropDialog({ id: +li.dataset.drop, name: li.dataset.name, quote: li.dataset.quote, reason: li.dataset.reason }, () => App.render()); });
+  on('dropIt', (b) => { const li = b.closest('[data-drop]'); dropDialog({ id: +li.dataset.drop, name: li.dataset.name, quote: li.dataset.quote, reason: li.dataset.reason }, () => (App.wl.isOpen(li.dataset.drop) ? App.wl.leave() : App.render())); });
   on('dropKeep', (b) => stillWithUs(+b.closest('[data-drop]').dataset.drop, () => App.render()));
 
   return { COPY_ICON, email, orientationCard, draftsBox, dropDialog, stillWithUs, dropsCard, docsBox, chance, UPD, updText, cbTime, cbChip, moodDots, MOODS, driverHref, $, $$, esc, view, S, fmtPhone, cls, badge, plural, when, shortWhen, tz, tzName, dayOf, today, addDays, dateText, teamTime, teamWhen, fuText, dur, daysSince, person, hasAccess, presence, presenceHtml,

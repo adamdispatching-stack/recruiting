@@ -560,6 +560,9 @@ async function migrateNow() {
     ALTER TABLE tg_chats ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'watch';
     ALTER TABLE onboarding ADD COLUMN IF NOT EXISTS note_by TEXT;
     -- the bot's history: what it did, and how people reacted (buttons, emoji, replies)
+    -- who came into a group and when, and which drivers the bot has welcomed (once each)
+    CREATE TABLE IF NOT EXISTS tg_joins (chat_id BIGINT NOT NULL, tg_id BIGINT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now(), asked BOOLEAN NOT NULL DEFAULT false, PRIMARY KEY (chat_id, tg_id));
+    CREATE TABLE IF NOT EXISTS tg_greeted (driver_id INT PRIMARY KEY REFERENCES drivers(id) ON DELETE CASCADE, chat_id BIGINT, at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE IF NOT EXISTS tg_log (id SERIAL PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), chat_id BIGINT, driver_id INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, who_tg BIGINT, who TEXT);
     CREATE INDEX IF NOT EXISTS tg_log_at ON tg_log(at DESC);
     CREATE INDEX IF NOT EXISTS tg_log_chat ON tg_log(chat_id, at DESC);
@@ -994,7 +997,7 @@ const DEFAULTS = {
   // Telegram bot: ELD team checks after the setup (times in the team's time zone, for how many days; 0 = always),
   // a second tag if nobody answers after remindMin, and the daily AI summary of each group
   // onbMode: how the bot starts in a new onboarding group (watch / assist / run); autoTick: the AI ticks onboarding steps itself
-  tg: { eldTimes: ['11:00', '18:00'], eldDays: 14, remindMin: 90, summaryAt: '21:00', eldTeam: [], autoPhone: true, workMode: 'watch', onbMode: 'watch', autoTick: false, readEvery: 25, autoAccounts: true, kbAuto: true,
+  tg: { eldTimes: ['11:00', '18:00'], eldDays: 14, remindMin: 90, summaryAt: '21:00', eldTeam: [], autoPhone: true, workMode: 'watch', onbMode: 'watch', autoTick: false, greet: true, readEvery: 25, autoAccounts: true, kbAuto: true,
     // the shift desk: who is on shift (team time zone), where the bot asks (private chat with the bot, or the group), minutes before asking the others
     desk: { on: true, where: 'private', answerMin: 15, hubs: ['Chambersburg', 'Baltimore', 'Hazleton', 'Kearny'], routines: { board: true, boardMin: 45, notes: true, notesMin: 45 }, shifts: [{ name: 'Day', start: '06:00', end: '14:00', people: [] }, { name: 'Evening', start: '14:00', end: '22:00', people: [] }, { name: 'Night', start: '22:00', end: '06:00', people: [] }] } },
   // After a call with no answer (or a voicemail), the Chrome extension sends this Indeed message to the driver.

@@ -134,7 +134,7 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
 (async () => {
   execSync(`pkill -f "node src/serve[r].js" || true; sleep 0.4; su postgres -c "psql -q -h /tmp -p 5433 -c 'DROP DATABASE IF EXISTS recruiting_test' -c 'CREATE DATABASE recruiting_test'"`, { stdio: 'ignore' });
   const env = { ...process.env, DATABASE_URL: DB, PGSSL: 'off', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'test-password-123', PORT: '3999',
-    TELEGRAM_BOT_TOKEN: '999:test', TG_CASE_MS: '1500', TG_API_BASE: 'http://localhost:4999', TG_POLL_SECONDS: '1', TG_TICK_MS: '1000', TG_GRP_HOLD_MS: '2000', TG_NO_QUIET: '1', TG_DIGEST_MS: '1000', TG_DIGEST_SETTLE_MIN: '0.03', TG_PROFILE_MS: '1500', TG_TEAM_MS: '1000', TG_DISP_MIN_MSGS: '2', ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998' };
+    TELEGRAM_BOT_TOKEN: '999:test', TG_CASE_MS: '1500', TG_API_BASE: 'http://localhost:4999', TG_POLL_SECONDS: '1', TG_TICK_MS: '1000', TG_GRP_HOLD_MS: '2000', TG_GREET_MS: '1000', TG_NO_QUIET: '1', TG_DIGEST_MS: '1000', TG_DIGEST_SETTLE_MIN: '0.03', TG_PROFILE_MS: '1500', TG_TEAM_MS: '1000', TG_DISP_MIN_MSGS: '2', ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998' };
   require('child_process').spawn('node', ['src/server.js'], { cwd: __dirname + '/..', env, stdio: ['ignore', require('fs').openSync('/tmp/server.log', 'w'), require('fs').openSync('/tmp/server.log', 'a')], detached: true }).unref();
   let cookie = '';
   const web = async (path, opts = {}) => { const r = await fetch(BASE + path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', Cookie: opts.cookie || cookie }, body: opts.body ? JSON.stringify(opts.body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !opts.cookie) cookie = sc.split(';')[0]; const t = await r.text(); try { return { status: r.status, ...JSON.parse(t) }; } catch (e) { return { status: r.status, text: t }; } };
@@ -209,8 +209,8 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   added(K2, UPD);
   ok(await until(async () => ((await pg.query(`SELECT driver_id, kind FROM tg_chats WHERE chat_id = $1`, [K2.id])).rows[0] || {}).kind === 'eld'), 'from then on, groups they add connect by themselves (by name too)');
 
-  // ---------- "Create group" on the driver's page ----------
-  {
+  // ---------- "Create group" on the driver's page, and the welcome: run on their own by test/telegram-groups.js ----------
+  if (process.env.TG_PART === 'groups') {
     tg.counts = tg.counts || {}; tg.invites = true;
     const row = async (id) => (await pg.query('SELECT title, kind, driver_id, invite_link, active FROM tg_chats WHERE chat_id = $1', [id])).rows[0] || {};
     const shared = (from, req, chat_id, title) => push({ message: { message_id: mid++, from, chat: { id: from.id, type: 'private' }, date: Math.floor(Date.now() / 1000), chat_shared: { request_id: req, chat_id, title } } });
@@ -256,6 +256,38 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     const hal = (await web('/api/drivers', { method: 'POST', body: { name: 'Hal Hunter', source: 'Indeed', phone: '6105550179', ownerId: rita } })).id;
     o = await open(RITA, gina, 'accounting'); added({ id: -100893, type: 'supergroup', title: 'Hal Hunter' }, RITA);
     ok(await until(async () => (await row(-100893)).driver_id === hal), 'another group added meanwhile still connects by its title');
+    // ---------- the welcome when the driver joins ----------
+    const join = (chat, ...who) => push({ message: { message_id: mid++, from: who[0], chat, date: Math.floor(Date.now() / 1000), new_chat_members: who } });
+    const U = (id, first_name, last_name, username) => ({ id, is_bot: false, first_name, last_name, username });
+    await pg.query("UPDATE drivers SET mode = 'Company drivers', exp_years = 6, location = 'Philadelphia, PA', weeks_out = 3, days_home = 1, red_flags = 'SECRETFLAG', ai_summary = 'SECRETNOTE', emails = '{gus@x.test}' WHERE id = $1", [gus]);
+    await web('/api/drivers/' + gus, { method: 'PATCH', body: { status: 'Onboarding' } });
+    await pg.query("UPDATE onboarding SET expected_arrival = current_date + 5 WHERE driver_id = $1", [gus]);
+    k = tg.sent.length; join(G1b, RITA, U(820, 'Night', 'Dispatch')); await sleep(1500);
+    ok(!inChat(k, G1b).length, 'our team joining the group: no welcome');
+    join(G1b, U(821, 'Gus', 'G', 'gus_g'));
+    const hi = await until(() => inChat(k, G1b)[0]);
+    ok(hi && /Welcome, @gus_g!/.test(hi.text) && /Company driver, 6 years with a CDL-A/.test(hi.text) && /From Philadelphia, PA/.test(hi.text) && /Starts \w+, \w+ \d+/.test(hi.text) && /3 weeks on the road, then 1 day home/.test(hi.text) && /Recruiter: Rita Recruiter/.test(hi.text), 'the driver joins a Watch group: welcomed, with a short profile');
+    ok(hi && !/SECRET|gus@x|555/.test(hi.text) && !/I answer/.test(hi.text), 'no notes, flags, email or phone in it, and no promise to answer in Watch');
+    ok((await pg.query('SELECT role, driver_id FROM tg_people WHERE tg_id = 821')).rows[0].driver_id === gus, 'the driver\'s Telegram account is known from then on');
+    join(G1b, U(821, 'Gus', 'G', 'gus_g')); await sleep(1500);
+    ok(inChat(k, G1b).length === 1, 'leaving and joining again: welcomed once');
+    // another name: the recruiter is asked, the welcome goes out once the driver is picked; ELD groups stay silent
+    const G3 = { id: -100805, type: 'supergroup', title: 'Hal Hunter' }; await pg.query('UPDATE tg_chats SET chat_id = $1 WHERE driver_id = $2', [G3.id, hal]);
+    k = tg.sent.length; join(G3, U(822, 'Blue', 'Sky')); join(G2, U(823, 'Gina', 'Gold'));
+    ok(await until(async () => (await pg.query("SELECT 1 FROM notices WHERE user_id = $1 AND text LIKE 'Blue Sky joined Hal Hunter''s group. Is this the driver?%'", [rita])).rows[0]) && !inChat(k, G3).length, 'somebody with another name: the recruiter is asked, nothing is written');
+    ok((await web(`/api/drivers/${hal}/tg-people`)).ask.includes('822'), 'the driver\'s page asks "Who is the driver?" right away');
+    await web(`/api/drivers/${hal}/tg-people`, { method: 'POST', body: { tgId: '822', is: 'driver' } });
+    ok(await until(() => inChat(k, G3).some((m) => /Welcome, <a href="tg:\/\/user\?id=822">Hal<\/a>/.test(m.text))), 'picked on the website: welcomed');
+    ok(!inChat(k, G2).length, 'nothing in the ELD group');
+    // switched off, and an old group of a working driver
+    const ivy = (await web('/api/drivers', { method: 'POST', body: { name: 'Ivy Irons', source: 'Indeed', phone: '6105550170', ownerId: rita } })).id, G4 = { id: -100806, type: 'supergroup', title: 'Ivy Irons' };
+    added(G4, RITA); await until(async () => (await row(G4.id)).driver_id === ivy);
+    await web('/api/tg/autopilot', { method: 'PUT', body: { greet: false } }); k = tg.sent.length; join(G4, U(824, 'Ivy', 'Irons')); await sleep(1500);
+    ok(!inChat(k, G4).length, 'switched off: no welcome');
+    await pg.query("UPDATE drivers SET status = 'Hired' WHERE id = $1", [ivy]); await pg.query("UPDATE tg_chats SET linked_at = now() - interval '60 days' WHERE chat_id = $1", [G4.id]);
+    await web('/api/tg/autopilot', { method: 'PUT', body: { greet: true } }); await sleep(2200);
+    ok(!inChat(k, G4).length, 'a working driver back in an old group: no welcome');
+    await pg.query('DELETE FROM tg_people WHERE tg_id BETWEEN 820 AND 824');
     // a new Telegram account opening it from the website is connected to that website account; a driver's account is not
     const NEWT = { id: 810, is_bot: false, first_name: 'New', last_name: 'Phone' };
     o = await open(NEWT, gina, 'accounting');
@@ -264,9 +296,17 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     const r2 = await web(`/api/drivers/${gina}/tg-new-group`, { method: 'POST', body: { kind: 'accounting' } }); k = tg.sent.length;
     priv({ id: 811, is_bot: false, first_name: 'A', last_name: 'Driver' }, '/start ' + r2.url.split('start=')[1]);
     ok(await until(() => sentSince(k).some((m) => m.chat_id === 811 && /Only our team/.test(m.text))), 'a driver who gets the link cannot use it');
+    // "Copy link", passed on to a teammate: the group is made, but his Telegram is not tied to the account of whoever copied it
+    const MATE = { id: 812, is_bot: false, first_name: 'Team', last_name: 'Mate' }; const gil = (await web('/api/drivers', { method: 'POST', body: { name: 'Gil Grant', source: 'Indeed', phone: '6105550263', ownerId: rita } })).id;
+    const r3 = await web(`/api/drivers/${gil}/tg-new-group`, { method: 'POST', body: { kind: 'eld', share: true } }); k = tg.sent.length; priv(MATE, '/start ' + r3.url.split('start=')[1]);
+    const sm = await until(() => sentSince(k).find((x) => x.chat_id === 812 && x.reply_markup && x.reply_markup.keyboard));
+    ok(sm && !/connected to the website/.test(sm.text) && !(await pg.query('SELECT user_id FROM tg_people WHERE tg_id = 812')).rows[0].user_id, 'a copied link does not connect the teammate to somebody else\'s website account');
+    const G9 = { id: -100809, type: 'supergroup', title: 'x' }; tg.counts[G9.id] = 2; added(G9, MATE); await sleep(300); shared(MATE, sm.reply_markup.keyboard[0][0].request_chat.request_id, G9.id, G9.title);
+    ok(await until(async () => { const x = await row(G9.id); return x.driver_id === gil && x.kind === 'eld' && /Gil Grant/.test(x.title); }), 'the group the teammate makes is named and connected to the driver');
     await pg.query("UPDATE tg_links SET created_at = now() - interval '31 minutes' WHERE used_at IS NULL"); k = tg.sent.length; shared(NEWT, o.rc.request_id, -100804, 'Late');
     await sleep(1500); ok(!(await row(-100804)).driver_id, 'after 30 minutes the button does nothing');
-    await pg.query('DELETE FROM tg_people WHERE tg_id IN (810, 811)'); tg.invites = false;
+    await pg.query('DELETE FROM tg_people WHERE tg_id IN (810, 811, 812)'); tg.invites = false;
+    await pg.end(); process.exit();
   }
 
   // the MVR and the drug test, in Paul's group, the bot watching

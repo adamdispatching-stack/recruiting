@@ -1,0 +1,85 @@
+// The welcome when a driver joins their own Dispatch group: a greeting and a few lines from their profile. It goes
+// out once per driver, in every mode (Watch too: it answers the join), unless it is switched off or the bot is paused.
+// Only plain facts are shown, because the driver and the whole group read it: never notes, scores, phone or papers.
+// Who is the driver: the account already set as the driver, or a newcomer with the driver's name. Anyone else is not
+// greeted; the recruiter is asked, and the greeting goes out as soon as the driver's account is known.
+const db = require('../db');
+const { q } = db;
+const bot = () => require('./bot');
+const on = () => (db.settings.tg || {}).greet !== false;
+const DAYS = 3; // a driver recognized later than this after joining is not welcomed any more
+const TEAM_WORD = /dispatch|\beld\b|account|safety|fleet|support|recruit|update|manager|office/i;
+const words = (s) => bot().latin(s).split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+
+function sameName(driver, person) {
+  if (TEAM_WORD.test(person || '')) return false;
+  const d = words(driver), p = new Set(words(person));
+  return !!d.length && (p.has(d[0]) || p.has(d[d.length - 1]));
+}
+// A few facts, only the ones we have
+function profileLines(d, today) {
+  const n = (x, w) => `${+x} ${w}${+x === 1 ? '' : 's'}`;
+  const kind = d.mode === 'Owner-operators' ? 'Owner-operator' : d.mode ? 'Company driver' : '';
+  const exp = +d.exp_years > 0 ? `${n(d.exp_years, 'year')} with a CDL-A` : '';
+  const own = d.mode === 'Owner-operators' ? [d.truck_year, d.truck_model].filter(Boolean).join(' ') : '';
+  const day = (x) => new Date(x + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return [[kind, exp].filter(Boolean).join(', '), d.location ? `From ${d.location}` : '', d.unit ? `Truck ${d.unit}${d.details ? ` (${d.details})` : ''}` : own ? `Own truck: ${own}` : '',
+    d.arrive && !d.arrived_on && d.arrive >= today ? `Starts ${day(d.arrive)}` : '',
+    +d.weeks_out > 0 ? `${n(d.weeks_out, 'week')} on the road${+d.days_home > 0 ? `, then ${n(d.days_home, 'day')} home` : ''}` : '',
+    d.company ? `Company: ${d.company}` : '', d.owner_name ? `Recruiter: ${d.owner_name}` : ''].filter(Boolean);
+}
+async function text(driverId, person) {
+  const B = bot();
+  const d = (await q(`SELECT d.name, d.mode, d.status, d.location, d.exp_years, d.truck_year, d.truck_model, d.weeks_out, d.days_home, u.name owner_name, co.name company, t.unit, t.details,
+      to_char(o.expected_arrival, 'YYYY-MM-DD') arrive, o.arrived_on, c.mode bot_mode, (now() AT TIME ZONE $2)::date::text today
+    FROM drivers d LEFT JOIN users u ON u.id = d.owner_id AND u.active LEFT JOIN companies co ON co.id = d.company_id LEFT JOIN trucks t ON t.driver_id = d.id
+    LEFT JOIN onboarding o ON o.driver_id = d.id LEFT JOIN onb_cases c ON c.driver_id = d.id WHERE d.id = $1 LIMIT 1`, [driverId, db.settings.tz])).rows[0];
+  const lines = profileLines(d, d.today), answers = d.status !== 'Hired' && ['assist', 'run'].includes(d.bot_mode);
+  const first = person && person.username ? '@' + B.esc(person.username) : person ? `<a href="tg://user?id=${person.tg_id}">${B.esc(d.name.split(/\s+/)[0])}</a>` : `<b>${B.esc(d.name.split(/\s+/)[0])}</b>`;
+  return `👋 Welcome, ${first}! This is your group with our team. Write here any time you need something${answers ? ': I answer what I know and get the team for the rest' : ''}.`
+    + `\n\n🚚 <b>${B.esc(d.name)}</b>${lines.map((l) => `\n• ${B.esc(l)}`).join('')}${lines.length ? '\n\nIs something here not right? Tell us here.' : ''}`;
+}
+// Someone came into a group (a message in that chat is being handled)
+async function joined(chat, p) {
+  await q(`INSERT INTO tg_joins (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT (chat_id, tg_id) DO UPDATE SET at = now(), asked = false`, [chat.chat_id, p.tg_id]);
+  await settle(chat.chat_id, p.tg_id);
+}
+async function settle(chatId, tgId) {
+  const B = bot();
+  const r = (await q(`SELECT c.kind, c.driver_id, c.linked_at > now() - interval '30 days' AS fresh, d.name, d.status, d.owner_id, j.asked, p.tg_id::text tg_id, p.name pname, p.username, p.role, p.user_id, p.driver_id pdriver,
+      (SELECT count(*)::int FROM tg_members m WHERE m.tg_id = p.tg_id) groups,
+      EXISTS (SELECT 1 FROM tg_messages m WHERE m.chat_id = c.chat_id AND m.from_id = p.tg_id AND m.at < j.at - interval '1 minute') wrote,
+      EXISTS (SELECT 1 FROM tg_greeted g WHERE g.driver_id = d.id) done, EXISTS (SELECT 1 FROM tg_not_driver n WHERE n.driver_id = d.id AND n.tg_id = p.tg_id) ruled,
+      EXISTS (SELECT 1 FROM tg_people x WHERE x.role = 'driver' AND x.driver_id = d.id AND x.tg_id <> p.tg_id) other
+    FROM tg_joins j JOIN tg_chats c ON c.chat_id = j.chat_id AND c.active JOIN drivers d ON d.id = c.driver_id AND d.left_on IS NULL JOIN tg_people p ON p.tg_id = j.tg_id
+    WHERE j.chat_id = $1 AND j.tg_id = $2 AND j.at > now() - make_interval(days => $3)`, [chatId, tgId, DAYS])).rows[0];
+  if (!r || r.kind !== 'dispatch' || r.done || r.ruled || r.wrote || (r.status === 'Hired' && !r.fresh)) return false;
+  let driver = r.role === 'driver' && r.pdriver === r.driver_id;
+  if (!driver) {
+    if (r.user_id || r.role || r.other || r.groups >= require('./whois').TEAM_GROUPS) return false; // our team, somebody else's driver, or the driver is another account
+    if (sameName(r.name, r.pname)) { await q(`UPDATE tg_people SET role = 'driver', driver_id = $2 WHERE tg_id = $1 AND role IS NULL`, [r.tg_id, r.driver_id]); driver = true; }
+    else if (on() && !r.asked && !TEAM_WORD.test(r.pname || '')) {
+      await q(`UPDATE tg_joins SET asked = true WHERE chat_id = $1 AND tg_id = $2`, [chatId, tgId]);
+      const to = r.owner_id ? [r.owner_id] : (await q(`SELECT id FROM users WHERE active AND role = 'admin'`)).rows.map((u) => u.id);
+      for (const id of to) await db.notify(db.pool, id, 'tg', `${r.pname || 'Someone'} joined ${r.name}'s group. Is this the driver? Pick it on the driver's page, and the bot welcomes them.`, '#/driver/' + r.driver_id, { driverId: r.driver_id });
+    }
+  }
+  if (!driver || !on() || B.paused()) return false;
+  if (!(await q(`INSERT INTO tg_greeted (driver_id, chat_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING driver_id`, [r.driver_id, chatId])).rows[0]) return false;
+  const undo = () => q(`DELETE FROM tg_greeted WHERE driver_id = $1`, [r.driver_id]);
+  try {
+    const m = await B.inChat(chatId, async () => B.send(chatId, await text(r.driver_id, r))); // an answer to the join, so Watch does not hold it
+    if (!m || !m.message_id) { await undo(); return false; }
+  } catch (e) { await undo(); throw e; }
+  await require('../lib').history(r.driver_id, 'Welcomed in the Telegram group', 'Bot', 'telegram').catch(() => {});
+  return true;
+}
+// Joined a while ago and only now known as the driver (picked on the website, or recognized from what they wrote)
+async function tick() {
+  if (!bot().state.me || !on() || bot().paused()) return;
+  for (const j of (await q(`SELECT j.chat_id, j.tg_id FROM tg_joins j JOIN tg_chats c ON c.chat_id = j.chat_id AND c.active AND c.kind = 'dispatch' JOIN tg_people p ON p.tg_id = j.tg_id AND p.user_id IS NULL AND (p.role IS NULL OR p.driver_id = c.driver_id)
+    WHERE j.at > now() - make_interval(days => $1) AND NOT EXISTS (SELECT 1 FROM tg_greeted g WHERE g.driver_id = c.driver_id)`, [DAYS])).rows)
+    await settle(j.chat_id, j.tg_id).catch((e) => console.error('tg greet', e.message));
+}
+function start() { const run = require('../solo')(tick); setInterval(() => run().catch((e) => console.error('tg greet', e.message)), +process.env.TG_GREET_MS || 60000); }
+module.exports = { start, tick, joined, text, sameName, profileLines };

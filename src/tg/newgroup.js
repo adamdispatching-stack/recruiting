@@ -12,6 +12,7 @@ const START = /^\s*\/start(?:@\w+)?\s+grp_([A-Za-z0-9_-]{8,50})\s*$/;
 const KEY = (tgId) => 'grp:' + tgId;
 const AGAIN = 'Press <b>Create group</b> on the driver\'s page again.';
 
+// userId null: a link made to be shared. Whoever opens it only creates the group; no website account is tied to it.
 async function makeLink(driverId, kind, userId) {
   const me = bot().state.me; if (!me) return null;
   const code = crypto.randomBytes(18).toString('base64url');

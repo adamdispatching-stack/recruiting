@@ -650,6 +650,7 @@ module.exports = (app) => {
     const text = is === 'driver' ? `Telegram: ${names} is the driver's account` : `Telegram: ${names} ${list.length > 1 ? 'are' : 'is'} not the driver`;
     await lib.history(d.id, text, req.user.name);
     await bot.log('fact', `${text} (${d.name}, set by ${req.user.name} on the website)`, { driverId: d.id }).catch(() => {});
+    if (is === 'driver') require('./tg/greet').tick().catch((e) => console.error('tg greet', e.message)); // just joined: welcomed now
     res.json({ ok: true, unlinked });
   }));
   // a likely team member who is not on the team: stop suggesting them
@@ -724,7 +725,7 @@ module.exports = (app) => {
     const ready = judged >= 15 && stepAcc >= 0.9 && qa.total >= 20 && botShare >= 0.7;
     res.json({ steps: { confirmed: right, rejected: c('rejected') + c('undone'), auto: c('auto'), waiting: c('suggested'), accuracy: stepAcc }, knowledge: kn, questions: { byBot: qa.bot, total: qa.total, share: botShare },
       self: { ...sg, total: sgTotal, accuracy: sgAcc, canTry: sgTotal >= 20 && sgAcc >= 0.8, misses: misses.map((m) => ({ id: m.id, driverId: m.driver_id, name: m.name, asked: m.driver_text, draft: m.draft, team: m.team_text, grade: m.grade, note: m.grade_note, at: m.graded_at })) },
-      modes: Object.fromEntries(modes.map((m) => [m.mode, m.n])), ready, settings: { onbMode: (db.settings.tg || {}).onbMode || 'watch', autoTick: !!(db.settings.tg || {}).autoTick } });
+      modes: Object.fromEntries(modes.map((m) => [m.mode, m.n])), ready, settings: { onbMode: (db.settings.tg || {}).onbMode || 'watch', autoTick: !!(db.settings.tg || {}).autoTick, greet: (db.settings.tg || {}).greet !== false } });
   }));
   // ---------- how the bot teaches itself (tg/learn.js) ----------
   app.get('/api/tg/learning', needUser, wrap(async (req, res) => {
@@ -760,10 +761,11 @@ module.exports = (app) => {
     if (b.workMode !== undefined) { if (!['watch', 'updater'].includes(b.workMode)) return res.status(400).json({ error: 'Pick watch or updater' }); v.workMode = b.workMode; }
     if (b.onbMode !== undefined) { if (!['watch', 'assist', 'run'].includes(b.onbMode)) return res.status(400).json({ error: 'Pick watch, assist or run' }); v.onbMode = b.onbMode; }
     if (b.autoTick !== undefined) v.autoTick = !!b.autoTick;
+    if (b.greet !== undefined) v.greet = !!b.greet; // welcome the driver, with a short profile, when they join their group
     if (b.paused !== undefined) { v.paused = !!b.paused; await bot.log('mode', v.paused ? `${req.user.name} paused the bot everywhere` : `${req.user.name} resumed the bot`, { who: { name: req.user.name } }).catch(() => {}); }
     if (b.skillAuto !== undefined) v.skillAuto = !!b.skillAuto; // the bot answers the topics it has proven by itself
     await db.saveSetting('tg', v);
-    await lib.act(req.user, 'admin', null, `${b.workMode !== undefined ? `Working drivers' groups start in "${v.workMode}". ` : ''}Onboarding bot: new groups start in "${v.onbMode}"${v.autoTick ? ', the AI ticks steps itself' : ''}`);
+    await lib.act(req.user, 'admin', null, `${b.workMode !== undefined ? `Working drivers' groups start in "${v.workMode}". ` : ''}Onboarding bot: new groups start in "${v.onbMode}"${v.autoTick ? ', the AI ticks steps itself' : ''}${v.greet === false ? ', no welcome when the driver joins' : ''}`);
     res.json({ ok: true, ...v });
   }));
   // "Create group": a link that opens the bot, which shows Telegram's own screen to create the group (src/tg/newgroup.js)
@@ -772,7 +774,7 @@ module.exports = (app) => {
     const kind = (req.body || {}).kind;
     if (!['dispatch', 'eld', 'accounting'].includes(kind)) return res.status(400).json({ error: 'Pick the kind of group' });
     if ((await q(`SELECT 1 FROM tg_chats WHERE driver_id = $1 AND kind = $2 AND active`, [d.id, kind])).rows[0]) return res.status(409).json({ error: 'This driver already has that group. Reload the page.' });
-    const url = await require('./tg/newgroup').makeLink(d.id, kind, req.user.id);
+    const url = await require('./tg/newgroup').makeLink(d.id, kind, (req.body || {}).share ? null : req.user.id); // a link to pass on must not connect the other person's Telegram to this account
     if (!url) return res.status(409).json({ error: 'The Telegram bot is not running. Try again in a minute.' });
     res.json({ url });
   }));

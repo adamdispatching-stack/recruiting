@@ -49,7 +49,8 @@ const paused = () => !!(db.settings.tg || {}).paused;
 // ---------- Watch means silent ----------
 // In a driver's own group (kind "dispatch") that is in Watch, the bot writes only
 //   - what a person sends through it (human: true: a reply from the website, a button like "ask for the CDL"), and
-//   - its answer to something that was just written or tapped in that same group (a command, a button).
+//   - its answer to something that was just written or tapped in that same group (a command, a button),
+//   - the welcome when the driver joins (greet.js; switched off on Telegram → Autopilot).
 // Anything it would write there on its own (a reminder, a follow-up, a question from a timer) is held back and noted
 // in the log, whichever feature tried. A group is in Watch unless it was set to post updates (a working driver's
 // group in "updater") or the driver's onboarding is in Assist or Run.
@@ -478,7 +479,7 @@ async function handleUpdate(u) {
     // the new id may be known already (the bot's "added" message came first): what the old one was connected to wins
     const dup = await q(`DELETE FROM tg_chats n USING tg_chats o WHERE n.chat_id = $2 AND o.chat_id = $1 AND n.kind IS NULL AND o.kind IS NOT NULL`, [m.chat.id, m.migrate_to_chat_id]);
     if (dup.rowCount) await doneWaiting(m.migrate_to_chat_id, null, 'connected');
-    for (const t of ['tg_chats', 'tg_messages', 'tg_members', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
+    for (const t of ['tg_chats', 'tg_messages', 'tg_members', 'tg_joins', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
     return;
   }
   if (m.chat.type === 'private') {
@@ -506,7 +507,8 @@ async function handleUpdate(u) {
   }
   const chat = await chatOf(m.chat); const who = m.from && !m.from.is_bot ? await person(m.from) : null;
   if (who) await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, who.tg_id]);
-  for (const nm of m.new_chat_members || []) { if (nm.is_bot) continue; const p = await person(nm); await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, p.tg_id]); }
+  for (const nm of m.new_chat_members || []) { if (nm.is_bot) continue; const p = await person(nm); await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, p.tg_id]);
+    await require('./greet').joined(chat, p).catch((e) => console.error('tg greet', e.message)); } // the driver is welcomed
   if (m.left_chat_member && !m.left_chat_member.is_bot) await q(`DELETE FROM tg_members WHERE chat_id = $1 AND tg_id = $2`, [chat.chat_id, m.left_chat_member.id]);
   if (m.new_chat_title) { await q(`UPDATE tg_chats SET title = $2 WHERE chat_id = $1`, [chat.chat_id, m.new_chat_title]); if (m.from && state.me && m.from.id === state.me.id) return; /* the bot named it itself */ return autoRegister({ ...m.chat, title: m.new_chat_title }, who, { renamed: true }); }
   if (!m.text && !m.caption && !m.photo && !m.document && !m.location && !m.voice) return;

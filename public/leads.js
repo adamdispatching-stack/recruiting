@@ -24,14 +24,22 @@
     ? `<span class="multi xs" title="The same phone, email or chat came in through: ${esc(d.accounts.join(', '))}">${d.accounts.length} Indeed accounts</span>`
     : d.sameName ? `<span class="multi maybe xs" title="${plural(d.sameName, 'other lead')} with the same name, phone or email. It may be the same driver: open the lead to compare.">Maybe a duplicate</span>`
       : d.mixed ? '<span class="multi maybe xs" title="This lead holds two Indeed chats and two phone numbers. It may be two drivers with one name: open it to check.">Check: maybe 2 drivers</span>' : '');
-  async function load(more) {
+  async function load(more, keep, current = () => true) {
     const v = list.view, st = list.status;
     const p = new URLSearchParams({ q: list.q, status: st === ACTIVE_STAGE ? '' : st, working: st === ACTIVE_STAGE ? 1 : '', stage: list.stage, account: list.account, mode: list.mode, multi: list.multi,
       today: v === 'today' ? 1 : '', overdue: v === 'overdue' ? 1 : '', due: v === 'due' ? 1 : '', cold: v === 'cold' ? 1 : '',
-      owner: list.owner, source: list.source, company: list.company, sort: list.sort, limit: 100, offset: more ? list.rows.length : 0 });
+      owner: list.owner, source: list.source, company: list.company, sort: list.sort, limit: keep ? Math.min(500, Math.max(100, list.rows.length)) : 100, offset: more ? list.rows.length : 0 });
     const r = await api('/api/drivers?' + p);
-    list.rows = more ? list.rows.concat(r.drivers) : r.drivers; list.total = r.total; list.counts = r.counts; list.stages = r.stages; list.accounts = r.accounts;
-    if (!more) list.sel.clear();
+    if (!current()) return; // a newer search is on its way
+    list.rows = more ? list.rows.concat(r.drivers.filter((d) => !list.rows.some((x) => x.id === d.id))) : keep ? sameOrder(r.drivers) : r.drivers; list.total = r.total; list.counts = r.counts; list.stages = r.stages; list.accounts = r.accounts;
+    if (!more && !keep) list.sel.clear();
+  }
+  // While somebody works through the list its order stays: newcomers on top, the rest where they were. The opened lead
+  // keeps its place even when it has just moved to another stage, so "next" is still the one after it.
+  function sameOrder(fresh) {
+    const now = new Map(fresh.map((d) => [d.id, d])), had = new Set(list.rows.map((d) => d.id));
+    const open = App.wl.mode() === 'leads' ? App.wl.id : null;
+    return fresh.filter((d) => !had.has(d.id)).concat(list.rows.map((d) => now.get(d.id) || (d.id === open ? { ...d, ...(cur && cur.driver.id === open ? { ...cur.driver, dueToday: false, overdue: false } : {}) } : null)).filter(Boolean));
   }
   // everyone starts on their own new leads; set once per sign-in, so a
   // filter they pick sticks until they reset it
@@ -53,9 +61,19 @@
       if (list.view && params.get('sort') === null) list.sort = 'due'; else list.sort = list.stage === 'new' ? 'assigned' : 'updated';
       history.replaceState(null, '', '#/leads');
     }
-    view.innerHTML = header('leads') + `<main>${App.pageHead('Driver leads', 'Work the new ones first, then move each driver along to hired.', `<button class="btn primary lg" data-act="addLead">${App.plus} Add lead</button>`)}
+    App.drawing(); // a lead still loading must not be drawn over the list
+    if (!App.wl.table('leads')) {
+      const linked = [...params.keys()].length > 0, fresh = App.wl.show('leads');
+      if (!fresh) { if (linked) setBoxes(); App.wl.ready = refresh(false, !linked); }
+      return App.wl.home();
+    }
+    view.innerHTML = header('leads') + `<main>${App.pageHead('Driver leads', 'Work the new ones first, then move each driver along to hired.', `${App.wl.toggle('leads')}<button class="btn primary lg" data-act="addLead">${App.plus} Add lead</button>`)}
       <nav id="stages" class="stages" aria-label="Stages"></nav>
-      <section class="fcard" aria-label="Filters"><div class="tools">
+      <section class="fcard" aria-label="Filters">${tools()}</section><div id="bulk" class="bulk" hidden></div><div id="lst"></div></main>`;
+    bindTools(); await refresh();
+  }
+  // the search and the filters, the same in the table and in the list
+  const tools = () => `<div class="tools">
         <label class="search">${ICON_SEARCH}<input id="q" type="search" placeholder="Search name, phone, email, city, notes" aria-label="Search leads"></label>
         <select id="fOwner" class="pick" aria-label="Recruiter"><option value="me">My leads</option><option value="">All recruiters</option><option value="none">No recruiter</option>${S.me.people.filter((p) => p.id !== S.me.id && p.role !== 'dispatcher').map((p) => `<option value="${p.id}">${esc(p.name)}${p.active ? '' : ' (no access)'}</option>`).join('')}</select>
         <button type="button" class="pick morebtn" id="moreBtn" data-act="leadMore" aria-expanded="false">More filters</button>
@@ -68,12 +86,49 @@
         <select id="fMulti" class="pick" aria-label="Number of Indeed accounts"><option value="">Any number of Indeed accounts</option><option value="1">Several accounts or maybe duplicates</option></select>
         <select id="fMode" class="pick" aria-label="Driver type"><option value="">All types</option><option value="Company drivers">Company drivers</option><option value="Owner-operators">Owner operators</option></select>
         ${(S.me.companies || []).length ? `<select id="fCo" class="pick" aria-label="Company"><option value="">All companies</option>${S.me.companies.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="none">No company</option></select>` : ''}
-        <label class="wvsort">Sort <select id="fSort" class="pick" aria-label="Sort"><option value="assigned">Newest assigned</option><option value="due">What's due first</option><option value="updated">Newest activity</option><option value="followup">Follow-up date</option><option value="name">Name A to Z</option><option value="created">Newest added</option></select></label></div></div></section><div id="bulk" class="bulk" hidden></div><div id="lst"></div></main>`;
+        <label class="wvsort">Sort <select id="fSort" class="pick" aria-label="Sort"><option value="assigned">Newest assigned</option><option value="due">What's due first</option><option value="updated">Newest activity</option><option value="followup">Follow-up date</option><option value="name">Name A to Z</option><option value="created">Newest added</option></select></label></div></div>`;
+  function setBoxes() {
     $('#q').value = list.q; $('#fMulti').value = list.multi; $('#fMode').value = list.mode; $('#fSort').value = list.sort; $('#fOwner').value = list.owner; $('#fSource').value = list.source;
-    let t; $('#q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { list.q = e.target.value; refresh(); }, 250); };
     if ($('#fCo')) $('#fCo').value = list.company;
+  }
+  function bindTools() {
+    setBoxes();
+    let t; $('#q').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { list.q = e.target.value; refresh(); }, 250); };
     for (const [id, key] of [['fAcct', 'account'], ['fMulti', 'multi'], ['fMode', 'mode'], ['fSort', 'sort'], ['fOwner', 'owner'], ['fSource', 'source'], ['fCo', 'company'], ['fStage', 'status'], ['fView', 'view']]) if ($('#' + id)) $('#' + id).onchange = (e) => { list[key] = e.target.value; if ((key === 'status' || key === 'view') && list[key]) list.stage = ''; if (key === 'view' && list[key]) { list.sort = 'due'; $('#fSort').value = 'due'; } refresh(); };
-    await refresh();
+  }
+  // ---------- the list beside the opened lead ----------
+  // One row: who and when, what kind of driver, what to do next. Blue dot: nobody has opened this lead yet.
+  function sideRow(d, t) {
+    const nx = nextAction(d); const cb = d.callback && d.callback.state === 'due' ? d.callback : null;
+    const due = cb ? `<span class="wld ${d.overdue ? 'late' : d.dueToday ? 'soon' : ''}">${esc(App.cbTime(cb))}</span>`
+      : d.followUp && d.followUp < t ? '<span class="wld late">Overdue</span>' : d.followUp === t ? '<span class="wld soon">Today</span>'
+        : d.followUp ? `<span class="wld">${esc(dateText(d.followUp))}</span>` : `<span class="wld">${esc(shortWhen(d.stage === 'new' ? d.assignedAt || d.createdAt : d.updatedAt))}</span>`;
+    const where = [one(d.mode), d.location || (d.answers || {}).home].filter(Boolean).map(esc).join(', ') || 'No details yet';
+    const tag = list.stage === d.stage ? '' : `<span class="wlt st-${d.stage}">${stageName(d.stage)}</span>`;
+    const note = d.stage === 'red' ? [d.lostReason, d.lostNote].filter(Boolean).join(': ') || d.status : d.stage === 'hired' ? 'Hired' : nx.text || d.status;
+    return `<a class="wlrow${d.opens ? '' : ' unseen'}" href="#/driver/${d.id}" data-id="${d.id}">${App.avatar(d.name)}<span class="wlr"><span class="wl1"><b>${esc(d.name)}</b>${due}</span>
+      <span class="wl2">${where}</span><span class="wl3${nx.strong ? ' strong' : ''}"><span>${esc(note)}</span>${tag}${S.me.role === 'admin' && list.owner !== String(d.ownerId) ? `<i>${d.ownerId ? esc(person(d.ownerId).split(' ')[0]) : 'No recruiter'}</i>` : ''}</span></span></a>`;
+  }
+  const pressed = { today: 'due today', overdue: 'overdue', cold: 'going cold' };
+  App.wl.add('leads', {
+    label: 'Leads', hash: '#/leads',
+    side: () => `<div class="wltop"><h1>Leads</h1><span class="grow"></span>${App.wl.toggle('leads', true)}<button class="btn primary sm" data-act="addLead">${App.plus} Add lead</button></div>
+      <nav id="stages" class="stages" aria-label="Stages"></nav>${tools()}<div id="lst" class="wllist"></div>`,
+    bind: bindTools, sync: (keep) => refresh(false, keep),
+    ids: () => list.rows.map((d) => d.id), total: () => Math.max(list.total, list.rows.length), hasMore: () => list.rows.length < list.total,
+    more: async () => { const n = list.rows.length; if (n >= list.total) return false; await refresh(true); return list.rows.length > n; },
+    home: () => {
+      const n = (k) => list.counts.reduce((s, x) => s + (x[k] || 0), 0);
+      const todo = ['overdue', 'today', 'cold'].filter((k) => n(k));
+      return `<h2>Choose a driver from the list</h2><p>The lead opens here and the list stays, so the next driver is one click away.</p>
+        ${todo.length ? `<div class="wltodo">${todo.map((k) => `<button type="button" class="${k}" data-act="leadDue" data-v="${k}"><b>${n(k)}</b><span>${pressed[k]}</span></button>`).join('')}</div>` : ''}`;
+    }
+  });
+  on('leadDue', (b) => { list.view = b.dataset.v; list.stage = ''; list.status = ''; list.sort = 'due'; refresh(); });
+  // A lead opened from another page (a notification, the dashboard): show the stage it is in, when the filters are untouched
+  async function findInList(d) {
+    if (!isDefault() || list.stage === d.stage || list.rows.some((x) => x.id === d.id)) return;
+    list.stage = d.stage; list.sort = d.stage === 'new' ? 'assigned' : 'updated'; await refresh();
   }
   // What to do next with a lead: a call-back the driver asked for first, then going cold, then the next step of its stage
   const NEXT_SHORT = { Invited: 'Wait for his reply', Replied: 'Call him', Interested: 'Get his email', 'Email collected': 'Send the Relay invite', 'Relay invite sent': 'Check his Relay sign-up',
@@ -104,9 +159,10 @@
     refresh();
   });
   document.addEventListener('newleads', () => { // a lead arrived while the page is open: show it, unless they are in the middle of something
-    if (location.hash === '#/leads' && $('#stages') && !list.sel.size && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) refresh();
+    const side = App.wl.mode() === 'leads'; if (!side && location.hash !== '#/leads') return; const a = document.activeElement;
+    if ($('#stages') && !list.sel.size && !(/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && (!side || a.closest('.wlside')))) refresh(false, side);
   });
-  const moved = async (id, body, text) => { await api('/api/drivers/' + id, { method: 'PATCH', body }); toast(text); document.dispatchEvent(new Event('leadmoved')); await refresh(); };
+  const moved = async (id, body, text) => { await api('/api/drivers/' + id, { method: 'PATCH', body }); toast(text); document.dispatchEvent(new Event('leadmoved')); await (App.wl.isOpen(id) ? again() : refresh()); };
   on('toProcess', (b) => moved(b.dataset.lead, { working: true }, 'Moved to In process'));
   on('toOnboarding', (b) => { if (confirm(`${b.dataset.name} wants to apply: start onboarding?`)) return moved(b.dataset.lead, { status: 'Onboarding' }, 'Moved to Onboarding'); });
   on('toReopen', (b) => moved(b.dataset.lead, { status: 'Interested', working: true }, 'Back in In process'));
@@ -122,7 +178,8 @@
       e.preventDefault();
       try {
         await api('/api/drivers/' + b.dataset.lead, { method: 'PATCH', body: { status: f.elements.status.value, lostReason: f.elements.why.value, lostNote: f.elements.words.value } });
-        document.getElementById('dlg').close(); toast('Moved to Red zone'); document.dispatchEvent(new Event('leadmoved')); await refresh();
+        document.getElementById('dlg').close(); toast('Moved to Red zone'); document.dispatchEvent(new Event('leadmoved'));
+        if (App.wl.isOpen(b.dataset.lead)) App.wl.leave(); else await refresh();
       } catch (err) { fail(err); }
     };
   });
@@ -137,10 +194,11 @@
   }
   // A small team's list stays short at first: invite them to add the next driver.
   const addMoreArt = () => `<div class="emptyart">${App.ART.truck}<h2>Your next great driver is one conversation away.</h2><p>Add a lead to start recruiting, track their progress, and move them toward hire.</p><button class="btn primary lg" data-act="addLead">${App.plus} Add a lead</button></div>`;
-  async function refresh(more) {
-    const live = App.drawing();
-    try { await load(more); } catch (e) { return fail(e); }
-    if (!live() || !$('#lst')) return;
+  let refreshes = 0; // its own count: a lead being opened at the same moment must not cancel the list
+  async function refresh(more, keep) {
+    const id = ++refreshes;
+    try { await load(more, keep, () => id === refreshes); } catch (e) { return fail(e); }
+    if (id !== refreshes || !$('#lst')) return;
     const admin = S.me.role === 'admin';
     // each tab's number follows the search and every filter
     $('#stages').innerHTML = STAGES.map(([k, l, hint]) => `<button type="button" class="stage st-${k}${list.stage === k ? ' on' : ''}${list.stages[k] ? '' : ' zero'}" data-act="leadStage" data-v="${k}" aria-pressed="${list.stage === k}"><span class="stl">${l}</span><b>${list.stages[k] || 0}</b><small>${esc(hint)}</small></button>`).join('');
@@ -153,8 +211,8 @@
     $('#fSort').value = list.sort; showMore();
     const acc = $('#fAcct'); acc.hidden = list.accounts.length < 2 && !list.account;
     acc.innerHTML = '<option value="">All Indeed accounts</option>' + list.accounts.map((a) => `<option ${a === list.account ? 'selected' : ''}>${esc(a)}</option>`).join('');
-    const t = today();
-    const rows = list.rows.map((d) => {
+    const t = today(); const side = $('#lst').classList.contains('wllist');
+    const rows = side ? list.rows.map((d) => sideRow(d, t)).join('') : list.rows.map((d) => {
       const nx = nextAction(d);
       const note = d.redFlags ? `<span class="k flag">Flag</span>${esc(d.redFlags)}` : d.lastNote ? `<span class="k you">Note</span>${esc(d.lastNote)}` : d.aiSummary ? `<span class="k ai">AI</span>${esc(d.aiSummary)}` : '';
       const where = [one(d.mode), d.location || (d.answers || {}).home].filter(Boolean).map(esc).join(', ');
@@ -170,13 +228,14 @@
         </tr>`;
     }).join('');
     const any = sum('n');
-    $('#lst').innerHTML = list.rows.length ? `<div class="sheet"><table class="leads wk"><colgroup>${admin ? '<col style="width:38px">' : ''}<col style="width:235px"><col style="width:195px"><col style="width:90px"><col style="width:${admin ? 158 : 135}px"><col style="width:150px"><col><col style="width:165px"></colgroup>
+    const html = list.rows.length && side ? rows + (list.rows.length < list.total ? `<button class="btn plain more" data-act="moreLeads">Show more (${list.total - list.rows.length} left)</button>` : '') : list.rows.length ? `<div class="sheet"><table class="leads wk"><colgroup>${admin ? '<col style="width:38px">' : ''}<col style="width:235px"><col style="width:195px"><col style="width:90px"><col style="width:${admin ? 158 : 135}px"><col style="width:150px"><col><col style="width:165px"></colgroup>
         <thead><tr>${admin ? '<th class="cb w"><input type="checkbox" id="selAll" aria-label="Select all shown"></th>' : ''}<th class="w">Driver</th><th class="w">Next action</th><th class="w">Due</th><th class="w wlast">Owner</th><th>Status</th><th>Notes</th><th>Source, company</th></tr></thead><tbody>${rows}</tbody></table></div>
         ${list.rows.length < list.total ? `<button class="btn plain more" data-act="moreLeads">Show more (${list.total - list.rows.length} left)</button>` : ''}
         ${any < 5 && isDefault() ? addMoreArt() : ''}`
       : list.stage && STAGES.some(([k]) => k !== list.stage && list.stages[k]) ? `<div class="empty"><p>${list.q ? `Nothing in ${stageName(list.stage)} matches your search. Found in:` : list.stage === 'new' && isDefault() ? 'No new leads waiting. Carry on with:' : `Nothing in ${stageName(list.stage)}. There are leads in:`}</p>${STAGES.filter(([k]) => k !== list.stage && list.stages[k]).map(([k, l]) => `<button class="btn plain" data-act="leadStage" data-v="${k}">${l} (${list.stages[k]})</button>`).join(' ')}</div>`
       : isDefault() ? `<div class="empty"><p>${any ? 'No leads in this stage.' : 'No leads are assigned to you yet. New leads are shared between recruiters as they come in.'}</p><button class="btn plain" data-act="allLeads">See all recruiters' leads</button></div>`
       : (any || list.q || list.owner || list.source || list.mode || list.account || list.company || list.multi ? '<div class="empty"><p>No leads match these filters.</p><button class="btn plain" data-act="clearFilters">Clear filters</button></div>' : addMoreArt());
+    if (side) { App.wl.fill($('#lst'), html); if (!keep && !more) $('#lst').scrollTop = 0; App.wl.drawHome(); App.wl.mark(); } else $('#lst').innerHTML = html;
     drawBulk();
   }
   function drawBulk() {
@@ -212,12 +271,13 @@
   });
   on('moreLeads', () => refresh(true));
   on('allLeads', () => { list.owner = ''; refresh(); const o = $('#fOwner'); if (o) o.value = ''; });
-  on('clearFilters', () => { setDefaults(); moreOpen = false; if (location.hash === '#/leads') viewLeads(new URLSearchParams()); else go('#/leads'); });
+  on('clearFilters', () => { setDefaults(); moreOpen = false; if ($('#stages')) { setBoxes(); refresh(); } else go('#/leads'); });
   on('leadMore', () => { moreOpen = !moreOpen; showMore(); });
   // the extra filters (source, driver type, company, Indeed account) open on a button that says how many are on
   function showMore() {
     const n = MORE.filter((k) => list[k]).length; const b = $('#moreBtn'), box = $('#moreFil'); if (!b || !box) return;
-    box.hidden = !(moreOpen || n); b.textContent = n ? `More filters · ${n}` : 'More filters'; b.classList.toggle('set', !!n); b.setAttribute('aria-expanded', String(!box.hidden));
+    box.hidden = !(moreOpen || (n && App.wl.mode() !== 'leads')); // in the list the button's number is enough
+    b.textContent = n ? `More filters · ${n}` : 'More filters'; b.classList.toggle('set', !!n); b.setAttribute('aria-expanded', String(!box.hidden));
     const r = $('#resetF'); if (r) r.hidden = isDefault();
   }
   on('bulkClear', () => { list.sel.clear(); $$('[data-sel]').forEach((c) => { c.checked = false; }); drawBulk(); });
@@ -419,7 +479,7 @@
   function onbCard(d, ob, needed = []) {
     const done = ob.items.filter((i) => i.done).length, total = ob.items.length, left = total - done;
     const trucks = (ob.truck ? [ob.truck] : []).concat(ob.freeTrucks);
-    return `${cur && cur.dropFlag ? `<p class="dropline" data-drop="${d.id}" data-name="${esc(d.name)}" data-quote="${esc(cur.dropFlag.quote)}" data-reason="${esc(cur.dropFlag.reason || '')}"><b>Says he is not coming:</b> "${esc(cur.dropFlag.quote)}" <button type="button" class="btn danger sm" data-act="dropIt">Dropped out</button> <button type="button" class="btn plain sm" data-act="dropKeep">Still with us</button></p>` : ''}<section class="card onb" id="onb"><h3>Onboarding<span class="grow"></span>${d.status === 'Onboarding' ? `<button type="button" class="linkbtn danger" data-act="dropRow" data-id="${d.id}" data-name="${esc(d.name)}">Dropped out</button>` : ''}<span class="prog"><b>${done} of ${total}</b> steps done<span class="meter"><i style="width:${total ? (done / total) * 100 : 0}%"></i></span></span></h3>
+    return `${cur && cur.dropFlag ? `<p class="dropline" data-drop="${d.id}" data-name="${esc(d.name)}" data-quote="${esc(cur.dropFlag.quote)}" data-reason="${esc(cur.dropFlag.reason || '')}"><b>Says he is not coming:</b> "${esc(cur.dropFlag.quote)}" <button type="button" class="btn danger sm" data-act="dropIt">Dropped out</button> <button type="button" class="btn plain sm" data-act="dropKeep">Still with us</button></p>` : ''}<section class="card onb" id="onb"><h3>Onboarding<span class="grow"></span><span class="prog"><b>${done} of ${total}</b> steps done<span class="meter"><i style="width:${total ? (done / total) * 100 : 0}%"></i></span></span></h3>
       ${needed.length ? `<div class="needbox" role="alert"><b>Needed now:</b> set the ${esc(needed.length < 2 ? needed[0] : needed.slice(0, -1).join(', ') + ' and ' + needed[needed.length - 1])}. ${needed.includes('arrival date') ? 'The driver is verified on Amazon, so plan the start date with them.' : 'The driver is verified on Amazon and starts within 3 days.'}${needed.includes('company') ? ' The company is set at the top of this page.' : ''}</div>` : ''}
       <p class="hint lead">Started ${esc(dateText(dayOf(ob.startedAt)))}${ob.startedBy ? ' by ' + esc(ob.startedBy) : ''}${ob.completedAt ? `. Hired ${esc(dateText(dayOf(ob.completedAt)))}.` : '.'}</p>
       <div class="tggroups" aria-live="polite"></div>
@@ -465,11 +525,20 @@
   on('ssn4Link', async (b) => {
     try { const r = await api(`/api/drivers/${cur.driver.id}/ssn4-link`, { method: 'POST' }); await navigator.clipboard.writeText(r.text).catch(() => {}); b.textContent = 'Copied: paste it to the driver'; toast('Copied. Paste it in the group or a text to the driver.'); } catch (e) { fail(e); }
   });
+  // A half-written note stays with its lead while the recruiter looks at another one
+  const drafts = new Map(); const keepDraft = () => { const n = $('#newNote'); if (n && cur) { if (n.value.trim()) drafts.set(cur.driver.id, n.value); else drafts.delete(cur.driver.id); } };
+  let seen = null, leadTab = 'work'; // stays the same from one lead to the next: on Messages, every next lead opens on its messages
   async function viewDriver(id) {
-    const live = App.drawing();
-    let r; try { r = await api('/api/drivers/' + id); r.tips = (await api('/api/coaching?driver=' + id).catch(() => ({ tips: [] }))).tips; } catch (e) { if (live()) view.innerHTML = header('leads') + `<main><a class="back" href="#/leads">← Leads</a><div class="empty"><p>${esc(e.message)}</p></div></main>`; return; }
+    const live = App.drawing(); const wl = App.wl; keepDraft();
+    let mode = wl.mode() || { '#/leads': 'leads', '#/onboarding': 'onboarding' }[App.cameFrom]; let fresh = false;
+    const enter = () => { fresh = wl.show(mode); wl.open(id); const p = $('#wlpane'); if (fresh || !p.querySelector('.leadin')) p.innerHTML = '<div class="loading">Loading…</div>'; else p.setAttribute('aria-busy', 'true'); };
+    if (mode) enter();
+    let r; try { r = await api('/api/drivers/' + id); r.tips = (await api('/api/coaching?driver=' + id).catch(() => ({ tips: [] }))).tips; } catch (e) { if (!live()) return; if (!mode) { mode = 'leads'; enter(); } $('#wlpane').removeAttribute('aria-busy'); $('#wlpane').innerHTML = `<a class="back wlback" href="${wl.back()}">← Back to the list</a><div class="empty"><p>${esc(e.message)}</p></div>`; return; }
     if (!live()) return;
-    const draft = cur && cur.driver.id === id && $('#newNote') ? $('#newNote').value : ''; // a half-written note survives a redraw
+    if (!mode) { mode = r.driver.status === 'Onboarding' ? 'onboarding' : 'leads'; enter(); }
+    if (fresh && mode === 'leads') wl.ready.then(() => { if (wl.id === id) return findInList(r.driver); }).catch(() => {});
+    const sameLead = cur && cur.driver.id === id && !!$('#wlpane .leadin');
+    keepDraft(); const draft = drafts.get(id) || ''; // a half-written note survives a redraw
     cur = r; const d = r.driver, a = d.answers || {}, ob = r.onboarding, admin = S.me.role === 'admin', t = today();
     document.title = `${d.name} · FleetHire`;
     const answerKeys = Object.keys(LABELS).filter((k) => a[k]).concat(Object.keys(a).filter((k) => !(k in LABELS) && a[k]));
@@ -485,8 +554,14 @@
       ${n.mine || admin ? '<button class="linkbtn" data-act="editNote">Edit</button><button class="linkbtn red" data-act="delNote">Delete</button>' : ''}</div><div class="body">${esc(n.body)}</div>${imHtml(n)}</li>`;
     const sourceLine = [d.source, d.sourceDetail].filter(Boolean).map(esc).join(', ');
     const onb = ob ? onbCard(d, ob, r.needed || []) : '';
-    view.innerHTML = header('leads') + `<main>
-      <a class="back" href="#/leads">← Leads</a>
+    const row = list.rows.find((x) => x.id === id); if (row && !row.opens) { row.opens = 1; const el = $(`.wlrow[data-id="${id}"]`); if (el) el.classList.remove('unseen'); }
+    const act = (name, text, cls) => `<button type="button" class="btn sm ${cls}" data-act="${name}" data-lead="${d.id}" data-id="${d.id}" data-name="${esc(d.name)}">${text}</button>`;
+    const pane = $('#wlpane'); pane.removeAttribute('aria-busy');
+    pane.innerHTML = `<div class="leadin" data-tab="${leadTab}">
+      <div class="wlbar"><a class="wlback" href="${wl.back()}" aria-label="Back to the list">←</a>${wl.steps()}<b class="wlname">${esc(d.name)}</b><span class="grow"></span>
+        ${['new', 'process'].includes(d.stage) ? act('toRed', 'Red zone', 'plain tored') : ''}${d.status === 'Onboarding' ? act('dropRow', 'Dropped out', 'plain tored') : ''}${d.stage === 'red' ? act('toReopen', 'Reopen', 'plain') : ''}
+        ${d.stage === 'new' ? act('toProcess', 'In process', 'plain') : ''}${!ob || !['Onboarding', 'Hired'].includes(d.status) ? act('startOnb', ob ? 'Back to onboarding' : 'Start onboarding', 'plain') : ''}
+        ${(d.phones || [])[0] ? `<a class="btn primary sm" href="tel:${esc(d.phones[0])}">Call</a>` : ''}</div>
       <section class="dhead">
         <div class="top">
           <div class="who"><h2>${esc(d.name)}<button type="button" class="cpy" data-copy="${esc(d.name)}" title="Copy ${esc(d.name)}" aria-label="Copy name ${esc(d.name)}">${App.COPY_ICON}</button>${App.coTag(d.companyId, true)}</h2>
@@ -496,9 +571,7 @@
           </div>
           <div class="acts">
             ${admin ? `<div class="ownbox"><span>Recruiter</span>${App.assignPick(d, 'big')}</div>` : ''}${opensBtn(d.id, r.opens, true)}
-            ${(d.phones || [])[0] ? `<a class="btn primary" href="tel:${esc(d.phones[0])}">Call</a>` : ''}
             ${/^https:\/\//.test(d.conversationUrl || '') ? `<a class="btn plain" href="${esc(d.conversationUrl)}" target="_blank" rel="noopener noreferrer">Open on Indeed</a>` : ''}
-            ${!ob || !['Onboarding', 'Hired'].includes(d.status) ? `<button class="btn plain" data-act="startOnb">${ob ? 'Back to onboarding' : 'Start onboarding'}</button>` : ''}
           </div>
         </div>
         <div class="ctl">
@@ -529,11 +602,12 @@
         <label class="fld">Source<select name="source">${d.source && S.me.sources.includes(d.source) ? '' : `<option value="">${esc(d.source || 'Not set')}</option>`}${S.me.sources.map((s) => `<option ${s === d.source ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
         <label class="fld">Source details<input name="sourceDetail" type="text" maxlength="200" value="${esc(d.sourceDetail || '')}"></label>
         <button class="btn primary">Save</button><button type="button" class="btn plain" data-act="cancelContact">Cancel</button></div></form>
-      <div class="cols">
+      <nav class="ltabs" aria-label="Parts of this lead">${[['work', 'Overview'], ['chat', 'Messages'], ['papers', 'Papers'], ['history', 'History']].map(([k, l]) => `<button type="button" data-act="leadTab" data-v="${k}" aria-pressed="${leadTab === k}">${l}</button>`).join('')}</nav>
+      <div class="cols" data-part="work">
         <div>
+          ${d.aiSummary ? `<section class="card aicard"><div class="ai"><b>AI summary</b>${esc(d.aiSummary)}</div></section>` : ''}
           ${d.status === 'Onboarding' ? onb : ''}
           ${d.status === 'Hired' ? '<section class="card"><div class="tggroups" aria-live="polite"></div></section>' : ''}
-          <section class="card dprof" id="dprof" hidden></section>
           ${amazonCard(d)}
           ${callGuide(d, ob, r.notes)}
           ${r.tips && r.tips.length ? `<section class="card tipcard"><h3>Coaching on this lead</h3>${r.tips.map((t) => `<div class="tip${t.seenAt ? '' : ' new'}"><p>${esc(t.tip)}</p><div class="small mut">${esc(t.by || '')} to ${esc(t.user)} · ${esc(App.teamWhen(t.at))}${t.reply ? ` · reply: ${esc(t.reply)}` : t.seenAt ? ' · seen' : ''}</div></div>`).join('')}</section>` : ''}
@@ -549,28 +623,34 @@
                 <button type="button" class="btn plain sm" data-act="logContact" data-kind="email" data-outcome="Sent">Emailed</button></div>${r.indeedChat && S.me.noAnswerOn ? '<p class="hint imhint">No answer or voicemail: Chrome also sends an Indeed message in this driver\'s chat.</p>' : ''}</form>
             ${r.notes.length ? `<ul class="notes">${r.notes.map(noteHtml).join('')}</ul>` : '<p class="hint" style="margin:10px 0 0">No notes yet.</p>'}
           </section>
-          <section class="card"><h3>Indeed conversation</h3>${d.transcript ? `<div class="convo" id="cv">${convoHtml(d.transcript)}</div>` : '<p class="hint">No Indeed conversation saved for this driver.</p>'}</section>
-          <section class="card tgchat" data-driver="${d.id}"><h3>Telegram conversation</h3><p class="hint">Loading…</p></section>
           ${d.status !== 'Onboarding' ? onb : ''}
         </div>
         <div>
           ${d.status === 'Hired' ? activeCard(d) : ''}
-          ${d.aiSummary ? `<section class="card"><div class="ai"><b>AI summary</b>${esc(d.aiSummary)}</div></section>` : ''}
           ${d.status === 'Onboarding' ? '<div id="leadDrafts"></div>' : ''}${cur && cur.orientation ? App.orientationCard(d.id, cur.orientation) : ''}
-          ${App.docsBox({ driverId: d.id, kinds: ['cdl', 'medical', 'other'], title: 'Driver papers', hint: 'The CDL and the medical card. Upload them here, or have them sent in his Telegram group: the bot looks at each picture and saves a CDL or medical card here by itself. In the ELD group, /info shares them with the truck papers.' })}
+          <section class="card dprof" id="dprof" hidden></section>
           <section class="card"><h3>Profile</h3><dl class="facts">
             ${[['Status', `${badge(d.status)}${d.statusLocked ? ' <span class="small mut">set by hand</span>' : ''}`], ['Company', App.coTag(d.companyId)], ['Driver type', esc(one(d.mode))],
               ['CDL-A experience', d.expYears !== null && d.expYears !== undefined ? esc(plural(d.expYears, 'year')) : ''], ['Drove', esc(d.experience || '')], ['Ran Amazon Relay before', d.relayBefore === true ? 'Yes' : d.relayBefore === false ? 'No' : ''], ['Working period', esc(App.periodText(d))], ['Their truck', esc([d.truckYear, d.truckModel].filter(Boolean).join(' '))], ['Recruiter', esc(person(d.ownerId))], ['Found through', sourceLine], ['Job', esc(d.job)], [(d.accounts || []).length > 1 ? 'Indeed accounts' : 'Indeed account', (d.accounts || []).length > 1 ? `<span class="multi">${d.accounts.length} accounts</span> ${esc(d.accounts.join(', '))}` : esc(d.account)], ['Maybe the same driver', '<span id="sameName"></span>'], ['Added to the website', esc([when(d.createdAt), person(d.createdBy) ? 'by ' + person(d.createdBy) : ''].filter(Boolean).join(', '))], ['Became a lead', esc(when(d.leadAt))], ['Invited', esc(when(d.invitedAt))], ['Last contact', esc(when(d.lastContactAt))], ['Indeed profile', esc(d.profileSummary)]]
               .concat(answerKeys.map((k) => [label(k), esc(a[k])])).filter(([, v]) => v).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}
           </dl></section>
-          <section class="card"><h3>History</h3>${r.events.length ? `<ol class="tl">${r.events.map((e) => `<li><time>${esc(when(e.t))}${e.who ? `, ${esc(e.who)}` : ''}</time>${esc(e.text)}</li>`).join('')}</ol>` : '<p class="hint">No activity yet.</p>'}</section>
           ${admin ? '<p class="small" style="text-align:right"><button class="linkbtn red" data-act="delDriver">Delete this driver</button></p>' : ''}
         </div>
-      </div></main>`;
+      </div>
+      <div class="cols" data-part="chat">
+        <section class="card tgchat" data-driver="${d.id}"><h3>Telegram conversation</h3><p class="hint">Loading…</p></section>
+        <section class="card"><h3>Indeed conversation</h3>${d.transcript ? `<div class="convo" id="cv">${convoHtml(d.transcript)}</div>` : '<p class="hint">No Indeed conversation saved for this driver.</p>'}</section>
+      </div>
+      <div data-part="papers">${App.docsBox({ driverId: d.id, kinds: ['cdl', 'medical', 'other'], title: 'Driver papers', hint: 'The CDL and the medical card. Upload them here, or have them sent in his Telegram group: the bot looks at each picture and saves a CDL or medical card here by itself. In the ELD group, /info shares them with the truck papers.' })}</div>
+      <div data-part="history"><section class="card"><h3>History</h3>${r.events.length ? `<ol class="tl">${r.events.map((e) => `<li><time>${esc(when(e.t))}${e.who ? `, ${esc(e.who)}` : ''}</time>${esc(e.text)}</li>`).join('')}</ol>` : '<p class="hint">No activity yet.</p>'}</section></div></div>`;
+    wl.mark(); if (!sameLead) window.scrollTo(0, 0);
+    // the name in the bar appears once the heading has scrolled away under it
+    if (seen) seen.disconnect(); seen = new IntersectionObserver(([e]) => { const n = $('.wlname'); if (n) n.classList.toggle('show', !e.isIntersecting); }, { rootMargin: '-60px 0px 0px' }); seen.observe($('.leadin .dhead h2'));
     const cv = $('#cv'); if (cv) cv.scrollTop = cv.scrollHeight;
     if (draft) $('#newNote').value = draft;
     $('#tagIn').onkeydown = (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); patch({ tags: [...(d.tags || []), e.target.value.trim()] }, 'Tag added'); } };
     $('#noteForm').onsubmit = (e) => { e.preventDefault(); addNote(); };
+    $('#newNote').oninput = keepDraft;
     $('#newNote').onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(); } };
     $('#contactForm').onsubmit = (e) => {
       e.preventDefault(); const f = new FormData(e.target); const split = (v) => String(v || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
@@ -596,14 +676,24 @@
     const dp = document.getElementById('dprof'); if (dp && App.profileCard && S.me.role !== 'member') App.profileCard(d.id, dp, d.status === 'Hired' || d.status === 'Onboarding');
     const sf = $('#stepForm'); if (sf) sf.onsubmit = async (e) => { e.preventDefault(); const v = sf.label.value.trim(); if (!v) return; try { await api(`/api/drivers/${d.id}/checklist`, { method: 'POST', body: { label: v } }); toast('Step added'); again(); } catch (err) { fail(err); } };
   }
-  const again = () => redraw(() => viewDriver(cur.driver.id));
+  // After a save: this lead again, and its row in the list. Not when the recruiter has already moved on to another one.
+  const again = async () => {
+    if (location.hash.split('?')[0] === '#/driver/' + cur.driver.id) await redraw(() => viewDriver(cur.driver.id));
+    App.wl.sync();
+  };
+  on('leadTab', (b) => {
+    leadTab = b.dataset.v; const el = $('.leadin'); if (!el) return; el.dataset.tab = leadTab;
+    $$('.ltabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const cv = $('#cv'); if (cv) cv.scrollTop = cv.scrollHeight;
+  });
   async function patch(body, okText) { try { await api('/api/drivers/' + cur.driver.id, { method: 'PATCH', body }); if (okText) toast(okText); await again(); } catch (e) { fail(e); await again(); } }
   async function patchOnb(body, okText) { try { await api(`/api/drivers/${cur.driver.id}/onboarding`, { method: 'PATCH', body }); if (okText) toast(okText); } catch (e) { fail(e); } await again(); }
   async function addNote(extra = {}) {
     const box = $('#newNote'); const body = box.value.trim(); if (!body && !extra.kind) { box.focus(); return; }
     if (extra.kind === 'call' && extra.outcome === 'Talked' && body.length < 20) { toast('Write what you talked about first, then click "Called, talked"', true); box.classList.add('need'); box.focus(); return; }
+    const id = cur.driver.id;
     try {
-      const r = await api(`/api/drivers/${cur.driver.id}/notes`, { method: 'POST', body: { body, ...extra } }); box.value = '';
+      const r = await api(`/api/drivers/${id}/notes`, { method: 'POST', body: { body, ...extra } }); box.value = ''; drafts.delete(id);
       const ix = r.indeed;
       toast(ix && ix.queued ? 'Call logged. An Indeed message goes out from Chrome' : ix && ix.skip && (ix.why === 'recent' || ix.why === 'lost') ? `Call logged. No Indeed message: ${ix.skip}` : extra.kind ? 'Contact logged' : 'Note added');
       await again();
@@ -713,7 +803,7 @@
   on('cancelNote', again);
   on('saveNote', async (b) => { const li = b.closest('[data-note]'); await api('/api/notes/' + li.dataset.note, { method: 'PATCH', body: { body: li.querySelector('textarea').value } }); toast('Note saved'); again(); });
   on('delNote', async (b) => { if (!confirm('Delete this entry?')) return; await api('/api/notes/' + b.closest('[data-note]').dataset.note, { method: 'DELETE' }); toast('Deleted'); again(); });
-  on('delDriver', async () => { if (!confirm(`Delete ${cur.driver.name} and all their notes? This cannot be undone.`)) return; await api('/api/drivers/' + cur.driver.id, { method: 'DELETE' }); toast('Driver deleted'); go('#/leads'); });
+  on('delDriver', async () => { if (!confirm(`Delete ${cur.driver.name} and all their notes? This cannot be undone.`)) return; await api('/api/drivers/' + cur.driver.id, { method: 'DELETE' }); toast('Driver deleted'); drafts.delete(cur.driver.id); cur = null; App.wl.leave(); });
   on('stepNote', (b) => {
     const li = b.closest('[data-step]'); if (li.querySelector('.snedit')) return;
     const it = cur.onboarding.items.find((i) => i.id === +li.dataset.step);
@@ -726,5 +816,5 @@
   document.addEventListener('click', (e) => { const x = e.target.closest('[data-tag]'); if (x && cur) patch({ tags: (cur.driver.tags || []).filter((t) => t !== x.dataset.tag) }, 'Tag removed'); });
 
   App.route(/^#\/leads$/, viewLeads);
-  App.route(/^#\/driver\/(\d+)$/, (id) => viewDriver(+id));
+  App.route(/^#\/driver\/(\d+)$/, (id) => { const same = App.wl.mode() && App.wl.id === +id; return viewDriver(+id).then(() => { if (same) App.wl.sync(); }); });
 })();
