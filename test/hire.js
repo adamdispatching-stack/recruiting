@@ -375,6 +375,20 @@ const reply = async (id) => { const m = await until(() => { const all = tg.sent.
     ok(r.status === 200 && r.app.tell === null && r.app.intake.stage2Told && /passed stage 1/.test(t.text), '"Send now" sends it straight away');
     before = sent701(); await sleep(2500); ok(sent701() === before, 'and not a second time');
     ok((await A(`/api/hire/apps/${app.id}/tell`, { method: 'POST', body: { now: true } })).status === 400 && (await R(`/api/hire/apps/${bek.id}/tell`, { method: 'POST', body: {} })).status === 403, 'nothing to send is refused, and only admins can do it');
+    // ---------- several at once ----------
+    { const B = (body, who = A) => who('/api/hire/bulk', { method: 'POST', body }); const st = async (id) => (await A('/api/hire/apps/' + id)).app;
+      const mk = async (name, sent, tg) => { const i = (await pg.query("INSERT INTO hire_invites (label, token_hash, code_hash, expires_at) VALUES ($1, md5(random()::text), md5(random()::text), now() + interval '1 day') RETURNING id", [name])).rows[0].id;
+        const x = (await pg.query('INSERT INTO hire_apps (invite_id, contact, submitted_at, status) VALUES ($1, $2::jsonb, $3, $4) RETURNING id', [i, JSON.stringify({ name }), sent ? new Date() : null, sent ? 'Needs review' : 'In progress'])).rows[0].id;
+        if (tg) await pg.query("INSERT INTO hire_tg (tg_id, chat_id, step, data, invite_id) VALUES ($1, $1, 'done', '{}', $2)", [tg, i]); return x; };
+      const b1 = await mk('Bulk One', true, 781), b2 = await mk('Bulk Two', true, 782), b3 = await mk('Bulk Three', false, 783), b4 = await mk('Bulk Four', true, null);
+      ok((await B({ ids: [b1], status: 'Hired' }, R)).status === 403 && (await B({ ids: [b1], delete: true }, N)).status === 401 && (await B({ ids: [], delete: true })).status === 400 && (await B({ ids: [b1], status: 'Nope' })).status === 400 && (await st(b1)).status === 'Needs review', 'only admins change several at once, and nonsense is refused');
+      r = await B({ ids: [b1, b3, b4], status: 'Interview' }); ok(r.done === 2 && r.skipped === 1 && r.told === 0 && (await st(b3)).status === 'In progress' && (await st(b4)).status === 'Interview', 'one status for all of them; somebody who did not finish is left alone');
+      const li = (await A('/api/hire')).apps.find((x) => x.id === b2); ok(li.tells.includes('Not selected') && li.tells.includes('Shortlisted'), 'the page knows who the bot would write to');
+      r = await B({ ids: [b2, b4], status: 'Not selected', tell: false }); await sleep(3000); ok(r.done === 2 && r.told === 0 && (await st(b2)).tell === null && !tg.sent.some((x) => +x.chat_id === 782), '"Set without telling" sends nothing');
+      r = await B({ ids: [b1, b3], status: 'Not selected' }); t = await reply(781); ok(r.done === 2 && r.told === 1 && /not move forward/.test(t.text) && !tg.sent.some((x) => +x.chat_id === 783), 'with telling, the bot writes to those who finished the test');
+      const before4 = (await A('/api/hire')).apps.length; r = await B({ ids: [b1, b2, b3, b4, 999999], delete: true });
+      ok(r.done === 4 && (await A('/api/hire')).apps.length === before4 - 4 && (await A('/api/hire/apps/' + b1)).status === 404 && (await pg.query('SELECT count(*)::int n FROM hire_msgs WHERE app_id = $1', [b1])).rows[0].n === 0, 'delete takes them away with their messages, and nobody else');
+      tgSay(783, '/start job'); t = await reply(783); ok(/closed/.test(t.text) && !/apply#/.test(t.text), 'somebody deleted cannot take the test again through the bot'); }
     await A('/api/hire/role', { method: 'PUT', body: { title: 'Dispatcher', minutes: 30, expireDays: 7, botOpen: false } });
     tgSay(704, '/start job'); t = await reply(704); ok(/closed right now/.test(t.text) && (await pg.query('SELECT count(*)::int n FROM hire_tg WHERE tg_id = 704')).rows[0].n === 0, 'when registration is stopped, new people are told so');
     ok((await R(`/api/hire/apps/${bek.id}/certificate`)).status === 403 && (await N(`/api/hire/apps/${bek.id}/tg-stage2`, { method: 'POST' })).status === 401, 'the certificate and the bot message are for admins only');

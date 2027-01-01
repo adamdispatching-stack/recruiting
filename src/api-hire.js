@@ -257,7 +257,7 @@ module.exports = (app) => {
     const line = require('./tg/hire').lineOf;
     res.json({ remind, role: role(), expireDays: +(db.settings.hire || {}).expireDays || 7, bot: { on: require('./tg/bot').on(), open: (db.settings.hire || {}).botOpen !== false, link: require('./tg/hire').shareLink(), site: !!require('./tg/hire').site() }, statuses: H.STATUSES, weights: H.WEIGHTS, cats: H.CATS, short: H.SHORT, minimum: H.MINIMUM, ai: require('./claude').on(),
       invites: inv.rows.map((i) => ({ id: i.id, label: i.label, state: i.state, createdAt: i.created_at, expiresAt: i.expires_at, openedAt: i.opened_at, appId: i.app_id })),
-      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, lastMsg: a.last_at ? { text: line(a.last_text, a.last_media).slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_at ? { dir: a.talk_dir, text: line(a.talk_text, a.talk_media).slice(0, 160), at: a.talk_at } : null,
+      apps: apps.rows.map((a) => ({ id: a.id, ref: refOf(a.id), label: a.label, name: (a.contact || {}).name || '', telegram: (a.contact || {}).telegram || '', city: (a.contact || {}).city || '', status: a.status, viaBot: !!(a.intake && a.intake.from === 'telegram'), unread: a.unread || 0, tells: a.chat && require('./tg/bot').on() ? ['Shortlisted', 'Not selected'].filter((s) => s !== a.status && tellKind({ ...a, status: s })) : [], lastMsg: a.last_at ? { text: line(a.last_text, a.last_media).slice(0, 240), at: a.last_at } : null, chat: a.chat, talk: a.talk_at ? { dir: a.talk_dir, text: line(a.talk_text, a.talk_media).slice(0, 160), at: a.talk_at } : null,
         startedAt: a.started_at, savedAt: a.saved_at, submittedAt: a.submitted_at, summary: (a.ai || {}).summary || '', invented: !!(a.ai || {}).invented, aiError: a.ai_error || '', notes: (a.notes || []).length,
         closed: !a.submitted_at && (!!a.revoked_at || new Date(a.expires_at) <= new Date()), ...(a.submitted_at ? short(a) : { total: null, cats: null, below: [], stage2: 'wait', stage2Total: null, stage2Below: false, stage2Where: '', scoredBy: null }) })) });
   }));
@@ -399,6 +399,38 @@ module.exports = (app) => {
     res.set({ 'Content-Type': v.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(v.data);
   }));
   // status, the recruiter's own marks (they win over the AI's), the interview scorecard
+  // a new status, and the bot's message that goes with it a few minutes later (not when tell is false)
+  const setStatus = async (a, status, user, tell = true) => {
+    await q(`UPDATE hire_apps SET status = $2 WHERE id = $1`, [a.id, status]);
+    await act(user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(a.id)}: ${status}`);
+    if (status === a.status) return null;
+    const kind = tell && require('./tg/bot').on() && (await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0] ? tellKind({ ...a, status }) : null;
+    await q(`UPDATE hire_apps SET tell_kind = $2, tell_due = CASE WHEN $2::text IS NULL THEN NULL ELSE now() + make_interval(secs => $3) END WHERE id = $1`, [a.id, kind, TELL_DELAY()]);
+    return kind;
+  };
+  // several applicants at once: one status for all of them, or delete them with everything they sent. Somebody from the
+  // bot who is deleted stays known to the bot, so the test cannot be taken a second time.
+  app.post('/api/hire/bulk', admin, wrap(async (req, res) => {
+    const b = req.body || {}; const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number))].filter((n) => Number.isInteger(n) && n > 0) : [];
+    if (!ids.length) return res.status(400).json({ error: 'Select applicants first' });
+    if (ids.length > 1000) return res.status(400).json({ error: 'At most 1000 at once' });
+    const list = (await q(`SELECT * FROM hire_apps WHERE id = ANY($1::int[]) ORDER BY id`, [ids])).rows;
+    if (b.delete === true) {
+      const gone = (await q(`DELETE FROM hire_invites WHERE id = ANY($1::int[]) RETURNING id`, [list.map((a) => a.invite_id)])).rows.length;
+      const names = list.map((a) => (a.contact || {}).name || refOf(a.id));
+      if (gone) await act(req.user, 'admin', null, `Deleted ${gone} dispatcher applicant${gone === 1 ? '' : 's'}: ${names.slice(0, 20).join(', ')}${names.length > 20 ? ` and ${names.length - 20} more` : ''}`);
+      return res.json({ done: gone, skipped: 0, told: 0 });
+    }
+    if (!H.STATUSES.includes(b.status) || b.status === 'In progress') return res.status(400).json({ error: 'No such status' });
+    let done = 0, skipped = 0, told = 0;
+    for (const a of list) {
+      if (!a.submitted_at && b.status !== 'Not selected') { skipped++; continue; } // the test is not finished: nothing to move on yet
+      if (a.status === b.status) { done++; continue; }
+      if (await setStatus(a, b.status, req.user, b.tell !== false)) told++;
+      done++;
+    }
+    res.json({ done, skipped, told });
+  }));
   app.patch('/api/hire/apps/:id', admin, wrap(async (req, res) => {
     const id = +req.params.id || 0; const b = req.body || {};
     const a = (await q(`SELECT * FROM hire_apps WHERE id = $1`, [id])).rows[0]; if (!a) return res.status(404).json({ error: 'Application not found' });
@@ -406,12 +438,7 @@ module.exports = (app) => {
       if (!H.STATUSES.includes(b.status)) return res.status(400).json({ error: 'No such status' });
       if (!a.submitted_at && !['In progress', 'Not selected'].includes(b.status)) return res.status(400).json({ error: 'This application is not submitted yet' });
       if (a.submitted_at && b.status === 'In progress') return res.status(400).json({ error: 'A submitted application cannot go back to In progress' });
-      await q(`UPDATE hire_apps SET status = $2 WHERE id = $1`, [id, b.status]);
-      await act(req.user, 'admin', null, `Dispatcher applicant ${(a.contact || {}).name || refOf(id)}: ${b.status}`);
-      if (b.status !== a.status) {
-        const kind = require('./tg/bot').on() && (await q(`SELECT 1 FROM hire_tg WHERE invite_id = $1`, [a.invite_id])).rows[0] ? tellKind({ ...a, status: b.status }) : null;
-        await q(`UPDATE hire_apps SET tell_kind = $2, tell_due = CASE WHEN $2::text IS NULL THEN NULL ELSE now() + make_interval(secs => $3) END WHERE id = $1`, [id, kind, TELL_DELAY()]);
-      }
+      await setStatus(a, b.status, req.user);
     }
     if (b.scores && typeof b.scores === 'object') {
       const set = { ...(a.scores || {}) };

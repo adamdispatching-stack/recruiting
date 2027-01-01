@@ -35,6 +35,16 @@
     return list.slice().sort((a, b) => time(b.submittedAt || b.savedAt) - time(a.submittedAt || a.savedAt));
   }
   const pcCell = (a) => (a.stage2 === 'done' ? `<b class="${a.stage2Below ? 'hilow' : ''}" title="Computer test${a.stage2Where ? ', taken at ' + (a.stage2Where === 'office' ? 'the office' : 'home') : ''}">${a.stage2Total}</b>` : a.stage2 === 'open' ? '<span class="small mut" title="Open, not taken yet">Open</span>' : a.stage2 === 'blocked' ? '<span class="small hilow" title="Started twice without finishing">Stuck</span>' : '<span class="none">–</span>');
+  const sel = new Set(); // ticked in the list
+  const picked = () => appRows().filter((a) => sel.has(a.id)); // only what is on the screen: a search or a filter never acts on somebody hidden
+  function bulkHtml() {
+    const list = appRows(); if (!list.length) return ''; const n = picked().length; const ended = F.status === 'In progress' ? list.filter((a) => a.closed).length : 0;
+    return `<label class="hiall"><input type="checkbox" data-ch="hiAll"${n === list.length ? ' checked' : ''}>${n ? `<b>${n} selected</b>` : `Select all ${list.length}`}</label>
+      ${ended && ended < list.length && !n ? `<button type="button" class="linkbtn" data-act="hiEnded">Select the ${ended} whose link ran out</button>` : ''}
+      ${n ? `<select data-ch="hiBulkStatus" aria-label="Set the status of the selected"><option value="">Set status</option>${D.statuses.filter((s) => s !== 'In progress').map((s) => `<option>${esc(s)}</option>`).join('')}</select><button type="button" class="btn danger sm" data-act="hiBulkDel">Delete</button><button type="button" class="linkbtn" data-act="hiNone">Clear</button>` : ''}`;
+  }
+  function drawBulk() { const el = $('#hi-bulk'); if (!el) return; el.innerHTML = bulkHtml(); el.hidden = !el.innerHTML; el.classList.toggle('on', !!picked().length); const all = el.querySelector('[data-ch=hiAll]'); const n = picked().length; if (all) all.indeterminate = n > 0 && n < appRows().length;
+    document.querySelectorAll('#hi-list input[data-ch=hiSel]').forEach((x) => { x.checked = sel.has(+x.value); x.closest('tr').classList.toggle('sel', x.checked); }); }
   function listHtml() {
     const list = appRows();
     // the rank counts scored applications only, among everyone (not only the rows the filter leaves)
@@ -45,7 +55,7 @@
       // the score of every part, for who wants it without opening the applicant
       const parts = a.cats ? Object.keys(D.cats).map((k) => `${D.short[k]}: ${a.cats[k] === null ? 'not marked' : a.cats[k]}`).join('\n') : '';
       const flags = [a.closed ? '<div class="small mut">Invitation ended</div>' : '', a.below && a.below.length ? `<div class="small hilow">Low: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : '', a.invented ? '<div class="small hilow">Unconfirmed claim</div>' : ''].join('');
-      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : a.status === REVIEW ? ' class="isrev"' : ''}><td class="hirk">${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
+      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : a.status === REVIEW ? ' class="isrev"' : ''}><td class="hirk"><label class="hick"><input type="checkbox" data-ch="hiSel" value="${a.id}" aria-label="Select ${esc(a.name || a.ref)}"${sel.has(a.id) ? ' checked' : ''}></label>${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
         <td class="hiwho"><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a>${a.unread ? `<span class="hinew">${a.unread} new</span>` : ''}<div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}</div></td>
         <td class="hista">${stBadge(a.status)}${flags}</td>
         <td class="hiscore" title="${esc(parts)}">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
@@ -72,7 +82,7 @@
     return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s), s === REVIEW && n(s) ? ' rev' : '')).join('');
   }
   // the parts that follow the filter and new messages, drawn again without touching the search box
-  function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = reviewHtml() + newsHtml(); drawTabNew(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml();
+  function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = reviewHtml() + newsHtml(); drawTabNew(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml(); drawBulk();
     document.querySelectorAll('.hisort button').forEach((x) => x.classList.toggle('on', x.dataset.v === F.sort)); $('.hisort').hidden = F.status === NEW; }
   function invHtml() {
     const list = D.invites.filter((i) => !F.inv || i.state === F.inv);
@@ -100,7 +110,7 @@
     const appId = +(params.get('app') || 0);
     if (params.get('tab') === 'chat') return viewChats(appId);
     if (appId) return viewApp(appId);
-    const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
+    sel.clear(); const live = App.drawing(); D = await api('/api/hire'); if (!live()) return;
     document.title = 'Dispatcher hiring · FleetHire';
     const tab = ['invites', 'job'].includes(params.get('tab')) ? params.get('tab') : 'apps'; const miss = roleMissing();
     const botOpen = D.bot.link && D.bot.open;
@@ -109,7 +119,7 @@
       ${tabsHtml(tab, miss)}
       ${tab === 'apps' ? appsTab(miss) : tab === 'invites' ? invTab() : jobTab(miss)}
     </main>`;
-    const qEl = $('#hi-q'); if (qEl) { qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); }; drawList(); }
+    const qEl = $('#hi-q'); if (qEl) { qEl.oninput = () => { F.q = qEl.value; $('#hi-list').innerHTML = listHtml(); drawBulk(); }; drawList(); }
   }
   function tabsHtml(tab, miss = roleMissing()) {
     const openInv = D.invites.filter((i) => i.state === 'active').length; const nw = wrote().length;
@@ -207,7 +217,7 @@
       <div class="hifs" id="hi-filters" role="group" aria-label="Show"></div>
       <section class="card hilist"><div class="hifilters"><input type="search" id="hi-q" placeholder="Search name, Telegram or city" value="${esc(F.q)}" aria-label="Search applicants">
           <div class="seg hisort" role="group" aria-label="Order"><button type="button" data-act="hiSort" data-v="score">Best score</button><button type="button" data-act="hiSort" data-v="new">Newest</button></div>${tools}</div>
-        <div id="hi-list"></div></section>
+        <div id="hi-bulk" class="hibulk" hidden></div><div id="hi-list"></div></section>
       <details class="hihow"><summary>How the score works</summary><p class="hint">The phone test score is ${Object.keys(D.weights).map((k) => `${D.weights[k]}% ${D.short[k].toLowerCase()}`).join(', ')}. ${Object.keys(D.minimum).map((k) => D.short[k]).join(' and ')} also have a minimum of ${Object.values(D.minimum)[0]}: anyone under it is listed after everyone who passes. Experience, self-rated English and word counts play no part. The PC test opens for an applicant when you set the status to Shortlisted.</p></details>`;
   }
   function invTab() {
@@ -247,11 +257,37 @@
   on('hiRemindGo', async (b) => { b.disabled = true; b.textContent = 'Sending…';
     try { const r = await api('/api/hire/remind', { method: 'POST' }); const d = $('#dlg'); if (d) d.close(); toast(r.failed ? `Reminded ${r.sent}. ${r.failed} not delivered (they blocked the bot)` : `Reminded ${r.sent}`, !!r.failed); App.render(); }
     catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Send'; } });
-  on('hiFig', (b) => { F.status = b.dataset.s; drawList(); });
+  onChange('hiSel', (el) => { if (el.checked) sel.add(+el.value); else sel.delete(+el.value); drawBulk(); });
+  onChange('hiAll', () => { const list = appRows(); const all = picked().length === list.length; sel.clear(); if (!all) list.forEach((a) => sel.add(a.id)); drawBulk(); });
+  on('hiNone', () => { sel.clear(); drawBulk(); });
+  on('hiEnded', () => { sel.clear(); appRows().filter((a) => a.closed).forEach((a) => sel.add(a.id)); drawBulk(); });
+  const names = (l) => `${l.slice(0, 5).map((a) => esc(a.name || a.ref)).join(', ')}${l.length > 5 ? ` and ${l.length - 5} more` : ''}`;
+  let bulk = null; // what the open window is about
+  onChange('hiBulkStatus', (el) => {
+    const status = el.value; el.value = ''; if (!status) return; const all = picked(); const list = all.filter((a) => a.submittedAt || status === 'Not selected'); const skip = all.length - list.length; const told = list.filter((a) => a.tells.includes(status)).length;
+    if (!list.length) return toast(`They have not finished the test, so they cannot be set to ${status}`, true);
+    bulk = { ids: list.map((a) => a.id), status };
+    dialog(`<div class="dform"><h2>Set ${plural(list.length, 'applicant')} to ${esc(status)}?</h2><p>${names(list)}</p>
+      ${skip ? `<p class="hint">${skip} more did not finish the test and will stay as they are.</p>` : ''}
+      ${told ? `<p class="hiwarn">${status === 'Shortlisted' ? `The bot will tell ${told} of them that they passed and can take the computer test.` : `The bot will send ${told} of them a polite no.`} It goes out in about 5 minutes. Changing the status back before then stops it.</p>` : '<p class="hint">The bot does not write to anybody about this.</p>'}
+      <div class="acts"><button type="button" class="btn primary" data-act="hiBulkGo" data-tell="1">${told ? `Set and tell ${told}` : 'Set status'}</button>${told ? '<button type="button" class="btn plain" data-act="hiBulkGo" data-tell="0">Set without telling</button>' : ''}<button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></div>`);
+  });
+  on('hiBulkDel', () => { const list = picked(); if (!list.length) return; const done = list.filter((a) => a.submittedAt).length; bulk = { ids: list.map((a) => a.id), delete: true };
+    dialog(`<div class="dform"><h2>Delete ${plural(list.length, 'applicant')}?</h2><p>${names(list)}</p>
+      <p class="hiwarn">This cannot be undone. Their answers, voice messages, certificates, scores, notes and chats are deleted too.${done ? ` ${done} of them finished the test.` : ''}</p><p class="hint">The bot does not tell them. Anybody who came through the bot cannot register again. To keep the record, use the status Not selected.</p>
+      <div class="acts"><button type="button" class="btn danger" data-act="hiBulkGo">Delete ${list.length}</button><button type="button" class="btn plain" data-act="closeDialog">Cancel</button></div></div>`); });
+  on('hiBulkGo', async (b) => {
+    if (!bulk || b.disabled) return; const box = b.closest('.acts'); box.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    try { const r = await api('/api/hire/bulk', { method: 'POST', body: { ...bulk, tell: b.dataset.tell !== '0' } });
+      toast(bulk.delete ? `Deleted ${plural(r.done, 'applicant')}` : `${plural(r.done, 'applicant')}: ${bulk.status}${r.told ? `. The bot tells ${r.told} in about 5 minutes` : ''}`);
+      bulk = null; $('#dlg').close(); document.dispatchEvent(new Event('hireread')); App.render();
+    } catch (e) { toast(e.message, true); box.querySelectorAll('button').forEach((x) => { x.disabled = false; }); }
+  });
+  on('hiFig', (b) => { sel.clear(); F.status = b.dataset.s; drawList(); });
   on('hiClear', () => { F.status = ''; F.q = ''; $('#hi-q').value = ''; drawList(); });
   on('hiSort', (b) => { F.sort = b.dataset.v; drawList(); });
   onChange('hiInvState', (el) => { F.inv = el.value; $('#hi-inv').innerHTML = invHtml(); });
-  document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-app]'); if (tr && !e.target.closest('a,button')) go('#/hiring?app=' + tr.dataset.app); });
+  document.addEventListener('click', (e) => { const tr = e.target.closest('tr[data-app]'); if (tr && !e.target.closest('a,button,label,input')) go('#/hiring?app=' + tr.dataset.app); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('tr[data-app]')) go('#/hiring?app=' + e.target.dataset.app); });
   on('hiRoleSave', async () => {
     const body = {}; for (const k of ['title', 'shift', 'tz', 'pay', 'terms', 'office', 'equipment', 'about', 'minutes', 'expireDays']) body[k] = $('#hr-' + k).value;

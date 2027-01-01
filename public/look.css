@@ -433,3 +433,7 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 .hif.rev b,.hitabs .cnt.rev{min-width:20px;padding:0 7px;border-radius:10px;background:#F3D98B;color:#5C4300;font-size:12px;line-height:20px;text-align:center;white-space:nowrap}
 .hitbl.apps tr.isrev td:first-child{box-shadow:inset 3px 0 0 #D9A21B}
 @media (max-width:760px){.hitbl.apps tr.isrev{box-shadow:inset 3px 0 0 #D9A21B}.hitbl.apps tr.isrev td:first-child{box-shadow:none}}
+.card.hilist{overflow:clip}.hibulk{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;min-height:46px;padding:6px 16px;border-top:1px solid var(--line);background:#fff;font-size:13.5px}.hibulk[hidden]{display:none}.hibulk.on{background:#EAF3EF}
+.hibulk select{width:auto;height:34px}.hiall{display:inline-flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}.hiall input,.hick input{width:17px;height:17px;margin:0;accent-color:var(--green);cursor:pointer}
+.hick{display:inline-flex;align-items:center;margin-right:8px;padding:8px 4px 8px 0;vertical-align:middle;cursor:pointer}.hitbl.apps tr>.hirk,.hitbl.apps thead th:first-child{width:88px;white-space:nowrap}.hitbl.apps tr.sel td{background:#F1F8F5}
+@media (max-width:760px){.hitbl.apps tr>.hirk{width:auto}.hitbl.apps tr.sel{background:#F1F8F5}.hibulk{top:48px}}
