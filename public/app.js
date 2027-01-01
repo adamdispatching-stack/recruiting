@@ -247,8 +247,8 @@ window.App = (() => {
       const r = await fetch('/api/leads/new-count', { credentials: 'same-origin' }); if (!r.ok) return;
       const { n, hire } = await r.json(); const changed = n !== S.newLeads; S.newLeads = n;
       document.querySelectorAll('.newcount:not(.hire)').forEach((b) => { b.textContent = n; b.hidden = !n; });
-      // dispatcher applicants whose messages are unread: the number on Hiring, and the Hiring page hears about it through "hirenews"
-      if (hire) { const news = !S.hire || S.hire.n !== hire.n || S.hire.last !== hire.last; S.hire = hire; document.querySelectorAll('.newcount.hire').forEach((b) => { b.textContent = hire.n; b.hidden = !hire.n; }); if (news) document.dispatchEvent(new Event('hirenews')); }
+      // dispatcher applicants to review or with unread messages: the number on Hiring, and the Hiring page hears about it through "hirenews"
+      if (hire) { const news = !S.hire || S.hire.n !== hire.n || S.hire.last !== hire.last || S.hire.review !== hire.review || S.hire.scored !== hire.scored; S.hire = hire; document.querySelectorAll('.newcount.hire').forEach((b) => { b.textContent = hire.n; b.hidden = !hire.n; }); if (news) document.dispatchEvent(new Event('hirenews')); }
       if (changed) document.dispatchEvent(new Event('newleads'));
     } catch (e) { /* offline: the next beat asks again */ }
   }
@@ -375,7 +375,7 @@ window.App = (() => {
     let shut = admin ? ['Fleet', 'Dispatch team', 'Knowledge', 'Company', 'System'] : disp ? ['Fleet', 'Knowledge'] : ['Drivers']; try { const had = localStorage.getItem('railShut4'); if (had !== null) shut = JSON.parse(had); } catch (e) { /* storage off */ }
     // an icon only on the groups (and the single pages on top); the pages of a group are plain text under it
     const GICON = { 'Driver recruiting': 'team', Recruiting: 'team', Fleet: 'trucks', 'Dispatch team': 'headset', Training: 'school', Drivers: 'active', Knowledge: 'kb', Company: 'companies', System: 'settings' };
-    const count = (key) => (key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : '');
+    const count = (key) => (key === 'leads' ? `<b class="newcount" title="New leads for you" ${S.newLeads ? '' : 'hidden'}>${S.newLeads || 0}</b>` : key === 'hiring' ? `<b class="newcount hire" title="Applicants to review or with new messages" ${S.hire && S.hire.n ? '' : 'hidden'}>${S.hire ? S.hire.n : 0}</b>` : '');
     const section = ([label, list]) => { const here = list.some(([, , k]) => k === active); const closed = label && shut.includes(label) && !here;
       return label ? `<div class="rgroup${closed ? ' shut' : ''}"><button type="button" class="rhead" title="${esc(label)}" data-act="railGroup" data-g="${esc(label)}" aria-expanded="${closed ? 'false' : 'true'}">${icon(GICON[label])}<span class="gl">${esc(label)}</span>${list.map((x) => count(x[2])).join('')}<span class="chev" aria-hidden="true"></span></button><div class="ritems">${list.map((x) => link(x, true)).join('')}</div></div>` : list.map((x) => link(x)).join(''); };
     const link = ([href, label, key, ic], plain) => `<a href="${href}"${key === active ? ' class="on" aria-current="page"' : ''}>${plain === true ? '' : icon(ic || key)}<span>${label}</span>${count(key)}</a>`;

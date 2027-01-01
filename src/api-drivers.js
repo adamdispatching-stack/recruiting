@@ -131,10 +131,11 @@ module.exports = (app) => {
     res.json({ total: rows.rows[0] ? +rows.rows[0].total_n : 0, drivers: rows.rows.map((d) => ({ telegram: tgOf[d.id] || null, ...toClient(d), cold: d.is_cold, dueToday: d.is_today, overdue: d.is_overdue, opens: d.opens, sameName: d.same_name || 0, mixed: d.mixed })), counts: counts.rows, stages: Object.fromEntries(db.STAGES.map((k) => [k, (stages.rows.find((x) => x.stage === k) || { n: 0 }).n])), accounts: accounts.rows.map((r) => r.account) });
   }));
 
-  // The numbers in the menu: new leads for this person, and for an admin the applicants whose messages are unread
-  // (last is the newest of those messages, so an open page knows when another one came)
+  // The numbers in the menu: new leads for this person, and for an admin the applicants who need something: an unread
+  // message, or a finished test to review (each counted once). last, review and scored tell an open page that something came.
   app.get('/api/leads/new-count', needUser, wrap(async (req, res) => {
-    const hire = req.user.role === 'admin' ? (await q(`SELECT count(DISTINCT app_id)::int n, COALESCE(max(id), 0)::int AS last FROM hire_msgs WHERE dir = 'in' AND read_at IS NULL`)).rows[0] : null;
+    const hire = req.user.role === 'admin' ? (await q(`WITH m AS (SELECT app_id, max(id) id FROM hire_msgs WHERE dir = 'in' AND read_at IS NULL GROUP BY app_id), r AS (SELECT id, ai IS NOT NULL scored FROM hire_apps WHERE status = 'Needs review' AND submitted_at IS NOT NULL)
+      SELECT (SELECT count(*) FROM (SELECT app_id FROM m UNION SELECT id FROM r) x)::int n, (SELECT COALESCE(max(id), 0) FROM m)::int AS last, (SELECT count(*) FROM r)::int review, (SELECT count(*) FROM r WHERE scored)::int scored`)).rows[0] : null;
     res.json({ n: (await q(`SELECT count(*)::int n FROM drivers d WHERE d.owner_id = $1 AND ${db.stageSql()} = 'new'`, [req.user.id])).rows[0].n, ...(hire ? { hire } : {}) });
   }));
 

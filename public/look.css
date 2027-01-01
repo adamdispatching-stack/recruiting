@@ -429,3 +429,7 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 .tgkeep,.tgkept{display:block;margin:2px 0 0;font-size:13px}.tgkept{color:var(--green);font-weight:600}.docs li .pick{max-width:100%}
 @media (max-width:640px){.docs li{flex-wrap:wrap}.docs li .grow{flex:1 1 160px;min-width:0}.docs li .grow .mut{overflow-wrap:anywhere}}
 .hcended{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);background:#FDF6E3;font-size:13.5px}
+.hinews.rev{border-color:#E5CF94;background:#FDF8EA}.hinews.rev h3 i{background:#C98A00}.hinews.rev li{border-top-color:#EFE2BD}.hinews.rev .small b{color:var(--ink)}.hinews.rev .small b.hilow{color:var(--red)}
+.hif.rev b,.hitabs .cnt.rev{min-width:20px;padding:0 7px;border-radius:10px;background:#F3D98B;color:#5C4300;font-size:12px;line-height:20px;text-align:center;white-space:nowrap}
+.hitbl.apps tr.isrev td:first-child{box-shadow:inset 3px 0 0 #D9A21B}
+@media (max-width:760px){.hitbl.apps tr.isrev{box-shadow:inset 3px 0 0 #D9A21B}.hitbl.apps tr.isrev td:first-child{box-shadow:none}}

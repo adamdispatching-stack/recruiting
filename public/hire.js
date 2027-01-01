@@ -21,6 +21,10 @@
   const time = (v) => (v ? new Date(v).getTime() : 0);
   const wrote = () => D.apps.filter((a) => a.unread).sort((a, b) => time((b.lastMsg || {}).at) - time((a.lastMsg || {}).at));
 
+  const REVIEW = 'Needs review';
+  // finished the test and waits for a decision: the best score first
+  const toReview = () => D.apps.filter((a) => a.status === REVIEW && a.submittedAt).sort((a, b) => (a.total === null) - (b.total === null) || ((a.below || []).length ? 1 : 0) - ((b.below || []).length ? 1 : 0) || (b.total || 0) - (a.total || 0) || time(a.submittedAt) - time(b.submittedAt));
+
   // ---------- the list of applications ----------
   function appRows() {
     const needle = F.q.trim().toLowerCase();
@@ -41,7 +45,7 @@
       // the score of every part, for who wants it without opening the applicant
       const parts = a.cats ? Object.keys(D.cats).map((k) => `${D.short[k]}: ${a.cats[k] === null ? 'not marked' : a.cats[k]}`).join('\n') : '';
       const flags = [a.closed ? '<div class="small mut">Invitation ended</div>' : '', a.below && a.below.length ? `<div class="small hilow">Low: ${esc(a.below.map((k) => D.short[k]).join(', '))}</div>` : '', a.invented ? '<div class="small hilow">Unconfirmed claim</div>' : ''].join('');
-      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : ''}><td class="hirk">${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
+      return `<tr data-app="${a.id}" tabindex="0"${a.unread ? ' class="isnew"' : a.status === REVIEW ? ' class="isrev"' : ''}><td class="hirk">${rank ? `<span class="hirank${rank <= 3 ? ' top' : ''}" title="Place by score">${rank}</span>` : ''}</td>
         <td class="hiwho"><a class="nml" href="#/hiring?app=${a.id}"><b>${esc(a.name || 'No name yet')}</b></a>${a.unread ? `<span class="hinew">${a.unread} new</span>` : ''}<div class="small mut">${esc([a.telegram, a.city].filter(Boolean).join(' · ') || a.label || a.ref)}</div></td>
         <td class="hista">${stBadge(a.status)}${flags}</td>
         <td class="hiscore" title="${esc(parts)}">${a.submittedAt ? (a.total === null ? `<span class="small mut">${a.aiError ? 'AI could not score' : 'Not scored yet'}</span>` : bar(a.total)) : '<span class="none">–</span>'}</td>
@@ -51,6 +55,12 @@
     return `<table class="mini hitbl apps"><thead><tr><th>#</th><th>Applicant</th><th>Status</th><th title="Stage 1, the phone test">Phone test</th><th class="n" title="Stage 2, the computer test. It has its own score.">PC test</th><th>${F.status === NEW ? 'Message' : 'Summary'}</th><th>Sent</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>`;
   }
   // who wrote and is not read yet, on top of the page: the message itself, and one click to answer
+  function reviewHtml() {
+    const list = toReview(); if (!list.length || F.status === REVIEW || F.status === NEW) return '';
+    const score = (a) => (a.total === null ? (a.aiError || !D.ai ? 'Not scored' : 'Being scored') : `<b class="${(a.below || []).length ? 'hilow' : ''}">${a.total}</b> of 100`);
+    return `<section class="hinews rev" aria-label="Applicants to review"><h3><i aria-hidden="true"></i>${plural(list.length, 'applicant')} to review${list.length > 3 ? `<button type="button" class="linkbtn" data-act="hiFig" data-s="${REVIEW}">Show all ${list.length}</button>` : ''}</h3>
+      <ul>${list.slice(0, 3).map((a) => `<li>${App.avatar(a.name, 'xs')}<a href="#/hiring?app=${a.id}"><b>${esc(a.name || a.ref)}</b><span class="himsgt">${esc(a.summary || 'Finished the phone test')}</span></a><span class="small mut">${score(a)} · ${esc(ago(a.submittedAt))}</span><a class="btn plain sm" href="#/hiring?app=${a.id}">Review</a></li>`).join('')}</ul></section>`;
+  }
   function newsHtml() {
     const list = wrote(); if (!list.length || F.status === NEW) return '';
     return `<section class="hinews" aria-label="New messages"><h3><i aria-hidden="true"></i>New messages from ${plural(list.length, 'applicant')}${list.length > 3 ? `<button type="button" class="linkbtn" data-act="hiFig" data-s="${NEW}">Show all ${list.length}</button>` : ''}</h3>
@@ -59,10 +69,10 @@
   function filtersHtml() {
     const n = (s) => D.apps.filter((a) => a.status === s).length; const nw = wrote().length;
     const b = (s, label, v, cls = '') => `<button type="button" class="hif${cls}${F.status === s ? ' on' : ''}" data-act="hiFig" data-s="${esc(s)}" aria-pressed="${F.status === s}">${label}<b>${v}</b></button>`;
-    return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s))).join('');
+    return b('', 'All', D.apps.length) + b(NEW, 'New messages', nw, nw ? ' new' : '') + D.statuses.map((s) => b(s, esc(s), n(s), s === REVIEW && n(s) ? ' rev' : '')).join('');
   }
   // the parts that follow the filter and new messages, drawn again without touching the search box
-  function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = newsHtml(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml();
+  function drawList() { const w = $('#hi-list'); if (!w) return; $('#hi-news').innerHTML = reviewHtml() + newsHtml(); drawTabNew(); $('#hi-filters').innerHTML = filtersHtml(); w.innerHTML = listHtml();
     document.querySelectorAll('.hisort button').forEach((x) => x.classList.toggle('on', x.dataset.v === F.sort)); $('.hisort').hidden = F.status === NEW; }
   function invHtml() {
     const list = D.invites.filter((i) => !F.inv || i.state === F.inv);
@@ -104,9 +114,9 @@
   function tabsHtml(tab, miss = roleMissing()) {
     const openInv = D.invites.filter((i) => i.state === 'active').length; const nw = wrote().length;
     const t = (k, label, extra = '') => `<a href="#/hiring${k === 'apps' ? '' : '?tab=' + k}"${tab === k ? ' class="on" aria-current="page"' : ''}>${label}${extra}</a>`;
-    return `<nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span>`)}${t('chat', 'Messages', `<span class="cnt new" id="hi-tabnew" title="Applicants with new messages"${nw ? '' : ' hidden'}>${nw}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>`;
+    return `<nav class="fbtabs hitabs" aria-label="Hiring pages">${t('apps', 'Applicants', `<span class="cnt">${D.apps.length}</span><span class="cnt rev" id="hi-tabrev" title="Applicants to review"${toReview().length ? '' : ' hidden'}>${toReview().length} to review</span>`)}${t('chat', 'Messages', `<span class="cnt new" id="hi-tabnew" title="Applicants with new messages"${nw ? '' : ' hidden'}>${nw}</span>`)}${t('invites', 'Invitations', openInv ? `<span class="cnt" title="Not opened yet">${openInv}</span>` : '')}${t('job', 'Job details', miss.length ? '<span class="cnt warn" title="Something is missing">!</span>' : '')}</nav>`;
   }
-  function drawTabNew() { const b = $('#hi-tabnew'); if (b) { const n = wrote().length; b.textContent = n; b.hidden = !n; } }
+  function drawTabNew() { const b = $('#hi-tabnew'); if (b) { const n = wrote().length; b.textContent = n; b.hidden = !n; } const r = $('#hi-tabrev'); if (r) { const n = toReview().length; r.textContent = `${n} to review`; r.hidden = !n; } }
 
   // ---------- messages, as in Telegram: everybody on the left with the last message, the conversation on the right ----------
   const C = { id: 0, q: '', only: false, drafts: {}, busy: false, timer: null }; // the open chat, the search, and what is typed but not sent, per person
@@ -429,7 +439,7 @@ ${esc(b.text)}</p>`
   function redrawApp(next) { const y = window.scrollY; const note = $('#hi-note') ? $('#hi-note').value : ''; const msg = $('#hi-msg') ? $('#hi-msg').value : ''; A = next; $('#hi-app').innerHTML = appHtml(); if ($('#hi-note')) $('#hi-note').value = note; if ($('#hi-msg')) $('#hi-msg').value = msg; const ch = $('.hichat'); if (ch) ch.scrollTop = ch.scrollHeight; window.scrollTo(0, y); }
   const patch = async (body) => redrawApp((await api('/api/hire/apps/' + A.id, { method: 'PATCH', body })).app);
   on('hiMark', async (b) => { await patch({ scores: { [b.dataset.k]: b.dataset.v === '' ? null : +b.dataset.v } }); });
-  onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); toast(A.tell ? `Status: ${el.value}. The bot will tell them in a few minutes` : `Status: ${el.value}`); });
+  onChange('hiSetStatus', async (el) => { await patch({ status: el.value }); document.dispatchEvent(new Event('hireread')); toast(A.tell ? `Status: ${el.value}. The bot will tell them in a few minutes` : `Status: ${el.value}`); });
   on('hiTell', async (b) => { b.disabled = true; const now = b.dataset.now === '1'; try { redrawApp((await api(`/api/hire/apps/${A.id}/tell`, { method: 'POST', body: { now } })).app); toast(now ? 'The bot wrote to them' : 'Not sent'); } catch (e) { toast(e.message, true); b.disabled = false; } });
   onChange('hiS2Where', async (el) => { await patch({ stage2Where: el.value }); toast('Saved'); });
   on('hiTell2', async (b) => { b.disabled = true; try { redrawApp((await api(`/api/hire/apps/${A.id}/tg-stage2`, { method: 'POST' })).app); toast('The bot wrote to them'); } catch (e) { toast(e.message, true); b.disabled = false; } });
