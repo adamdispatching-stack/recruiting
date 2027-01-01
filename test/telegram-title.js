@@ -30,7 +30,9 @@ http.createServer((req, res) => {
     if (method === 'setMessageReaction') { (tg.reactions = tg.reactions || []).push(p); return out(true); }
     if (method === 'getChatMemberCount') return out((tg.counts || {})[p.chat_id] || 3);
     if (method === 'answerCallbackQuery') { tg.answers.push(p); return out(true); }
-    if (method === 'getChatMember') return out({ status: 'administrator', user: BOT });
+    if (method === 'getChatMember') return (tg.outside || new Set()).has(String(p.chat_id)) ? out({ status: 'left', user: BOT }) : out({ status: 'administrator', user: BOT });
+    if (method === 'setChatTitle') { (tg.titles = tg.titles || []).push(p); return out(true); }
+    if (method === 'exportChatInviteLink' && tg.invites) return out('https://t.me/+inv' + String(p.chat_id).slice(-3));
     if (method === 'getFile') return out({ file_id: p.file_id, file_path: 'f/' + p.file_id, file_size: 10 });
     if (method === 'deleteMessage') { (tg.deleted = tg.deleted || []).push(p); return out(true); }
     if (method === 'setMyCommands') { (tg.commands = tg.commands || []).push(p); return out(true); }
@@ -132,7 +134,7 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
 (async () => {
   execSync(`pkill -f "node src/serve[r].js" || true; sleep 0.4; su postgres -c "psql -q -h /tmp -p 5433 -c 'DROP DATABASE IF EXISTS recruiting_test' -c 'CREATE DATABASE recruiting_test'"`, { stdio: 'ignore' });
   const env = { ...process.env, DATABASE_URL: DB, PGSSL: 'off', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'test-password-123', PORT: '3999',
-    TELEGRAM_BOT_TOKEN: '999:test', TG_CASE_MS: '1500', TG_API_BASE: 'http://localhost:4999', TG_POLL_SECONDS: '1', TG_TICK_MS: '1000', TG_NO_QUIET: '1', TG_DIGEST_MS: '1000', TG_DIGEST_SETTLE_MIN: '0.03', TG_PROFILE_MS: '1500', TG_TEAM_MS: '1000', TG_DISP_MIN_MSGS: '2', ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998' };
+    TELEGRAM_BOT_TOKEN: '999:test', TG_CASE_MS: '1500', TG_API_BASE: 'http://localhost:4999', TG_POLL_SECONDS: '1', TG_TICK_MS: '1000', TG_GRP_HOLD_MS: '2000', TG_NO_QUIET: '1', TG_DIGEST_MS: '1000', TG_DIGEST_SETTLE_MIN: '0.03', TG_PROFILE_MS: '1500', TG_TEAM_MS: '1000', TG_DISP_MIN_MSGS: '2', ANTHROPIC_API_KEY: 'test', ANTHROPIC_BASE_URL: 'http://localhost:4998' };
   require('child_process').spawn('node', ['src/server.js'], { cwd: __dirname + '/..', env, stdio: ['ignore', require('fs').openSync('/tmp/server.log', 'w'), require('fs').openSync('/tmp/server.log', 'a')], detached: true }).unref();
   let cookie = '';
   const web = async (path, opts = {}) => { const r = await fetch(BASE + path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', Cookie: opts.cookie || cookie }, body: opts.body ? JSON.stringify(opts.body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc && !opts.cookie) cookie = sc.split(';')[0]; const t = await r.text(); try { return { status: r.status, ...JSON.parse(t) }; } catch (e) { return { status: r.status, text: t }; } };
@@ -206,6 +208,66 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
   const K2 = { id: -100710, type: 'supergroup', title: 'Kim Kane ELD' };
   added(K2, UPD);
   ok(await until(async () => ((await pg.query(`SELECT driver_id, kind FROM tg_chats WHERE chat_id = $1`, [K2.id])).rows[0] || {}).kind === 'eld'), 'from then on, groups they add connect by themselves (by name too)');
+
+  // ---------- "Create group" on the driver's page ----------
+  {
+    tg.counts = tg.counts || {}; tg.invites = true;
+    const row = async (id) => (await pg.query('SELECT title, kind, driver_id, invite_link, active FROM tg_chats WHERE chat_id = $1', [id])).rows[0] || {};
+    const shared = (from, req, chat_id, title) => push({ message: { message_id: mid++, from, chat: { id: from.id, type: 'private' }, date: Math.floor(Date.now() / 1000), chat_shared: { request_id: req, chat_id, title } } });
+    const open = async (from, driver, kind) => {
+      const r = await web(`/api/drivers/${driver}/tg-new-group`, { method: 'POST', body: { kind } }); const code = (/^https:\/\/t\.me\/fleethire_test_bot\?start=(grp_[\w-]{20,64})$/.exec(r.url || '') || [])[1];
+      const k = tg.sent.length; priv(from, '/start ' + code);
+      const m = await until(() => sentSince(k).find((x) => x.chat_id === from.id && x.reply_markup && x.reply_markup.keyboard), 8000, 'the create button');
+      return { code, m, rc: m && m.reply_markup.keyboard[0][0].request_chat };
+    };
+    const gus = (await web('/api/drivers', { method: 'POST', body: { name: 'Gus Green', source: 'Indeed', phone: '6105550177', ownerId: rita } })).id;
+    const gina = (await web('/api/drivers', { method: 'POST', body: { name: 'Gina Gold', source: 'Indeed', phone: '6105550178', ownerId: rita } })).id;
+    let o = await open(RITA, gus, 'dispatch');
+    ok(o.rc && o.rc.chat_is_channel === false && o.rc.chat_is_created === true && o.rc.bot_administrator_rights.can_invite_users && Object.entries(o.rc.bot_administrator_rights).every(([k, v]) => !v || o.rc.user_administrator_rights[k]), 'Create group: the website link opens the bot, with Telegram\'s own create button (the bot goes in as an admin)');
+    // the bot is added first, with a title that says nothing; then Telegram says which group it was
+    const G1 = { id: -100801, type: 'group', title: 'asdf' }; tg.counts[G1.id] = 2; let k = tg.sent.length;
+    added(G1, RITA); await sleep(300); shared(RITA, o.rc.request_id, G1.id, G1.title);
+    const done = await until(() => sentSince(k).find((m) => +m.chat_id === RITA.id && /is ready and connected to Gus Green/.test(m.text)));
+    let g = await row(G1.id);
+    ok(g.driver_id === gus && g.kind === 'dispatch' && g.title === 'Gus Green +1 (610) 555-0177' && tg.titles.some((t) => +t.chat_id === G1.id && t.title === g.title), 'the new group is named after the driver and connected');
+    ok(done && /https:\/\/t\.me\/\+inv801/.test(done.text) && done.reply_markup.remove_keyboard, 'the invite link is handed over in the private chat, the button is gone');
+    await sleep(2300);
+    ok(!inChat(k, G1).length && !(await web('/api/tg/waiting')).waiting.some((w) => +w.chatId === G1.id), 'nothing is written in the group, and nothing waits on the website');
+    const view = (await web(`/api/drivers/${gus}/tg`)).groups.find((x) => x.kind === 'dispatch');
+    ok(view && view.invite === 'https://t.me/+inv801', 'the driver\'s page has the invite link');
+    // Telegram turns it into a supergroup with a new id, and the "added" message for the new id comes first
+    const G1b = { id: -100811, type: 'supergroup', title: g.title };
+    await pg.query('INSERT INTO tg_chats (chat_id, title) VALUES ($1, $2)', [G1b.id, g.title]);
+    push({ message: { message_id: mid++, from: RITA, chat: G1, date: 1, migrate_to_chat_id: G1b.id } });
+    ok(await until(async () => (await row(G1b.id)).driver_id === gus), 'the group gets a new id from Telegram: it stays connected');
+    k = tg.sent.length; priv(RITA, '/start ' + o.code);
+    ok(await until(() => sentSince(k).some((m) => /link has expired/.test(m.text))), 'the link works once');
+    ok(/already has that group/.test((await web(`/api/drivers/${gus}/tg-new-group`, { method: 'POST', body: { kind: 'dispatch' } })).error || ''), 'no second dispatch group for the same driver');
+    // a group that belongs to another driver is left alone; then an existing group with people keeps its name; the bot comes in late
+    o = await open(RITA, gina, 'eld'); k = tg.sent.length; shared(RITA, o.rc.request_id, G1b.id, g.title);
+    ok(await until(() => sentSince(k).some((m) => /already <b>Gus Green<\/b>'s Dispatch group/.test(m.text) && m.reply_markup.keyboard)) && (await row(G1b.id)).driver_id === gus, 'picking another driver\'s group changes nothing, and the button comes back');
+    const G2 = { id: -100802, type: 'supergroup', title: 'Night crew' }; tg.counts[G2.id] = 6; tg.outside = new Set([String(G2.id)]);
+    k = tg.sent.length; shared(RITA, o.rc.request_id, G2.id, G2.title);
+    ok(await until(() => sentSince(k).some((m) => /I am not in that group yet/.test(m.text))) && !(await row(G2.id)).driver_id, 'the bot is not inside yet: it says what to do');
+    tg.outside.clear(); added(G2, RITA);
+    await until(async () => (await row(G2.id)).driver_id === gina); g = await row(G2.id);
+    ok(g.driver_id === gina && g.kind === 'eld' && g.title === 'Night crew' && !tg.titles.some((t) => +t.chat_id === G2.id), 'added a moment later: connected as the ELD group, and a group with people keeps its name');
+    // while a button is open, the bot is added to some other group: that one is still read from its title
+    const hal = (await web('/api/drivers', { method: 'POST', body: { name: 'Hal Hunter', source: 'Indeed', phone: '6105550179', ownerId: rita } })).id;
+    o = await open(RITA, gina, 'accounting'); added({ id: -100893, type: 'supergroup', title: 'Hal Hunter' }, RITA);
+    ok(await until(async () => (await row(-100893)).driver_id === hal), 'another group added meanwhile still connects by its title');
+    // a new Telegram account opening it from the website is connected to that website account; a driver's account is not
+    const NEWT = { id: 810, is_bot: false, first_name: 'New', last_name: 'Phone' };
+    o = await open(NEWT, gina, 'accounting');
+    ok(o.m && /now connected to the website as/.test(o.m.text) && (await pg.query('SELECT user_id, role FROM tg_people WHERE tg_id = 810')).rows[0].role === 'staff', 'the first time, Telegram is connected to the website account too');
+    await pg.query("INSERT INTO tg_people (tg_id, name, role) VALUES (811, 'A Driver', 'driver')");
+    const r2 = await web(`/api/drivers/${gina}/tg-new-group`, { method: 'POST', body: { kind: 'accounting' } }); k = tg.sent.length;
+    priv({ id: 811, is_bot: false, first_name: 'A', last_name: 'Driver' }, '/start ' + r2.url.split('start=')[1]);
+    ok(await until(() => sentSince(k).some((m) => m.chat_id === 811 && /Only our team/.test(m.text))), 'a driver who gets the link cannot use it');
+    await pg.query("UPDATE tg_links SET created_at = now() - interval '31 minutes' WHERE used_at IS NULL"); k = tg.sent.length; shared(NEWT, o.rc.request_id, -100804, 'Late');
+    await sleep(1500); ok(!(await row(-100804)).driver_id, 'after 30 minutes the button does nothing');
+    await pg.query('DELETE FROM tg_people WHERE tg_id IN (810, 811)'); tg.invites = false;
+  }
 
   // the MVR and the drug test, in Paul's group, the bot watching
   n = tg.sent.length;

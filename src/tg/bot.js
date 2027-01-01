@@ -27,7 +27,7 @@ async function call(method, params = {}) {
   try {
     const r = await fetch(`${API()}/bot${TOKEN()}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params), signal: ctl.signal });
     const j = await r.json().catch(() => ({}));
-    if (!j.ok) { const e = new Error(j.description || `Telegram ${method} failed (${r.status})`); e.code = j.error_code; e.retry = j.parameters && j.parameters.retry_after; throw e; }
+    if (!j.ok) { const e = new Error(j.description || `Telegram ${method} failed (${r.status})`); e.code = j.error_code; e.retry = j.parameters && j.parameters.retry_after; e.migrate = j.parameters && j.parameters.migrate_to_chat_id; throw e; }
     return j.result;
   } finally { clearTimeout(t); }
 }
@@ -67,7 +67,7 @@ async function watchOnly(chatId) {
     return ((o && o.mode) || (db.settings.tg || {}).onbMode || 'watch') === 'watch';
   } catch (e) { return false; } // if this cannot be read, the message goes as it always did
 }
-async function send(chatId, html, { buttons, replyTo, forceReply, human } = {}) {
+async function send(chatId, html, { buttons, replyTo, forceReply, human, keyboard } = {}) {
   if (+chatId < 0 && !human && paused()) { await log('paused', `Not sent, the bot is paused: ${clip(html, 140)}`, { chatId }).catch(() => {}); return { message_id: null, paused: true }; }
   if (+chatId < 0 && !human) {
     const now = handling.getStore();
@@ -79,6 +79,7 @@ async function send(chatId, html, { buttons, replyTo, forceReply, human } = {}) 
   const params = { chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true };
   if (buttons) params.reply_markup = { inline_keyboard: buttons.map((row) => row.map(([text, data]) => (/^https?:/.test(data) ? { text, url: data } : { text, callback_data: data }))) };
   if (forceReply) params.reply_markup = { force_reply: true, selective: true };
+  if (keyboard) params.reply_markup = keyboard;
   if (replyTo) params.reply_parameters = { message_id: replyTo, allow_sending_without_reply: true };
   for (let i = 0; i < 3; i++) {
     try {
@@ -435,6 +436,11 @@ async function handleUpdate(u) {
     const joined = c.old_chat_member.status === 'left' || c.old_chat_member.status === 'kicked';
     if (joined) await log('join', `The bot was added to "${clip(c.chat.title, 60)}"${st === 'administrator' ? ' as an admin' : ''}`, { chatId: c.chat.id, who: by });
     else if (st === 'administrator' && c.old_chat_member.status !== 'administrator') await log('join', 'The bot was made an admin', { chatId: c.chat.id, who: by });
+    if (joined && await require('./newgroup').joined(c.chat, by)) { // being made with the "Create group" button: it names and connects the group. Some other group: read from its title a moment later.
+      const ng = require('./newgroup');
+      const t = setTimeout(async () => { try { if (!(await ng.settled(c.chat, by))) await autoRegister(c.chat, by); } catch (e) { console.error('tg group', e.message); } }, ng.HOLD()); if (t.unref) t.unref();
+      return;
+    }
     if (joined) await autoRegister(c.chat, by);
     return;
   }
@@ -469,6 +475,9 @@ async function handleUpdate(u) {
   }
   const m = u.message || u.edited_message || u.channel_post; if (!m) return;
   if (m.migrate_to_chat_id) { // the group became a supergroup: it has a new id
+    // the new id may be known already (the bot's "added" message came first): what the old one was connected to wins
+    const dup = await q(`DELETE FROM tg_chats n USING tg_chats o WHERE n.chat_id = $2 AND o.chat_id = $1 AND n.kind IS NULL AND o.kind IS NOT NULL`, [m.chat.id, m.migrate_to_chat_id]);
+    if (dup.rowCount) await doneWaiting(m.migrate_to_chat_id, null, 'connected');
     for (const t of ['tg_chats', 'tg_messages', 'tg_members', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
     return;
   }
@@ -476,6 +485,7 @@ async function handleUpdate(u) {
     const s4 = /^\/start\s+s4_(\S+)/.exec(m.text || '');
     if (s4) return require('./mvr').privateStart(m, s4[1]);
     if (m.text && await require('./mvr').privateMessage(m)) return; // the last 4 of the SSN: never saved as a message
+    if (await require('./newgroup').privateMessage(m, m.from ? await person(m.from) : null)) return; // the "Create group" button of the website
     if (await require('./join').privateMessage(m, m.from ? await person(m.from) : null)) return; // a dispatcher making his website account (the invitation link): his email is not kept as a message
     if (await require('./hire').privateMessage(m, m.from ? await person(m.from) : null)) return; // a dispatcher candidate registering: their details go to the application, not to the chat history
     // kept, so the Chrome extension (same bot) can read your replies to its alerts through the website
@@ -498,7 +508,7 @@ async function handleUpdate(u) {
   if (who) await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, who.tg_id]);
   for (const nm of m.new_chat_members || []) { if (nm.is_bot) continue; const p = await person(nm); await q(`INSERT INTO tg_members (chat_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [chat.chat_id, p.tg_id]); }
   if (m.left_chat_member && !m.left_chat_member.is_bot) await q(`DELETE FROM tg_members WHERE chat_id = $1 AND tg_id = $2`, [chat.chat_id, m.left_chat_member.id]);
-  if (m.new_chat_title) { await q(`UPDATE tg_chats SET title = $2 WHERE chat_id = $1`, [chat.chat_id, m.new_chat_title]); return autoRegister({ ...m.chat, title: m.new_chat_title }, who, { renamed: true }); }
+  if (m.new_chat_title) { await q(`UPDATE tg_chats SET title = $2 WHERE chat_id = $1`, [chat.chat_id, m.new_chat_title]); if (m.from && state.me && m.from.id === state.me.id) return; /* the bot named it itself */ return autoRegister({ ...m.chat, title: m.new_chat_title }, who, { renamed: true }); }
   if (!m.text && !m.caption && !m.photo && !m.document && !m.location && !m.voice) return;
   await saveMessage(m);
   if (who && m.reply_to_message && m.reply_to_message.from && state.me && m.reply_to_message.from.id === state.me.id && !u.edited_message)

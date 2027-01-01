@@ -590,13 +590,13 @@ module.exports = (app) => {
   // a driver's groups, and a code to link one
   app.get('/api/drivers/:id/tg', needUser, wrap(async (req, res) => {
     const d = await lib.loadGroupDriver(req, res); if (!d) return;
-    const chats = (await q(`SELECT c.chat_id, c.title, c.kind, c.bot_admin, c.last_at, e.steps, e.wait, e.setup_done_at, e.stopped_at FROM tg_chats c LEFT JOIN eld_cases e ON e.chat_id = c.chat_id AND e.driver_id = c.driver_id WHERE c.driver_id = $1 AND c.active`, [d.id])).rows;
+    const chats = (await q(`SELECT c.chat_id, c.title, c.kind, c.bot_admin, c.last_at, c.invite_link, e.steps, e.wait, e.setup_done_at, e.stopped_at FROM tg_chats c LEFT JOIN eld_cases e ON e.chat_id = c.chat_id AND e.driver_id = c.driver_id WHERE c.driver_id = $1 AND c.active`, [d.id])).rows;
     const open = +(await q(`SELECT count(*)::int n FROM tg_questions WHERE driver_id = $1 AND answer IS NULL AND asked_at > now() - interval '7 days'`, [d.id])).rows[0].n;
     const oc = (await q(`SELECT mode, ai_status, ai_status_at FROM onb_cases WHERE driver_id = $1`, [d.id])).rows[0];
     const sugg = (await q(`SELECT s.id, s.label, s.evidence, s.state, s.at, s.decided_by FROM onb_ai_steps s JOIN checklist c ON c.id = s.checklist_id WHERE s.driver_id = $1 AND (s.state = 'suggested' AND NOT c.done OR (s.state = 'auto' AND s.at > now() - interval '7 days')) ORDER BY s.at DESC`, [d.id])).rows;
     const onb = oc ? { mode: oc.mode, status: oc.ai_status, statusAt: oc.ai_status_at, steps: sugg } : null;
     const removed = (await q(`SELECT chat_id::text chat_id, title, kind FROM tg_chats WHERE driver_id = $1 AND NOT active AND kind IS NOT NULL`, [d.id])).rows;
-    res.json({ onb, removed, botOn: bot.on(), bot: bot.state.me ? bot.state.me.username : null, openQuestions: open, groups: chats.map((c) => ({ chatId: c.chat_id, title: c.title, kind: c.kind, botAdmin: c.bot_admin, lastAt: c.last_at, eld: c.kind === 'eld' && c.steps ? eldView(c) : null })) });
+    res.json({ onb, removed, botOn: bot.on(), bot: bot.state.me ? bot.state.me.username : null, openQuestions: open, groups: chats.map((c) => ({ chatId: c.chat_id, title: c.title, kind: c.kind, botAdmin: c.bot_admin, lastAt: c.last_at, invite: c.invite_link || null, eld: c.kind === 'eld' && c.steps ? eldView(c) : null })) });
   }));
   // ---------- the Telegram conversation on the lead page (like the Indeed one), and writing in it from the website ----------
   app.get('/api/drivers/:id/tg-chat', needUser, wrap(async (req, res) => {
@@ -765,6 +765,16 @@ module.exports = (app) => {
     await db.saveSetting('tg', v);
     await lib.act(req.user, 'admin', null, `${b.workMode !== undefined ? `Working drivers' groups start in "${v.workMode}". ` : ''}Onboarding bot: new groups start in "${v.onbMode}"${v.autoTick ? ', the AI ticks steps itself' : ''}`);
     res.json({ ok: true, ...v });
+  }));
+  // "Create group": a link that opens the bot, which shows Telegram's own screen to create the group (src/tg/newgroup.js)
+  app.post('/api/drivers/:id/tg-new-group', needUser, wrap(async (req, res) => {
+    const d = await lib.loadGroupDriver(req, res); if (!d) return;
+    const kind = (req.body || {}).kind;
+    if (!['dispatch', 'eld', 'accounting'].includes(kind)) return res.status(400).json({ error: 'Pick the kind of group' });
+    if ((await q(`SELECT 1 FROM tg_chats WHERE driver_id = $1 AND kind = $2 AND active`, [d.id, kind])).rows[0]) return res.status(409).json({ error: 'This driver already has that group. Reload the page.' });
+    const url = await require('./tg/newgroup').makeLink(d.id, kind, req.user.id);
+    if (!url) return res.status(409).json({ error: 'The Telegram bot is not running. Try again in a minute.' });
+    res.json({ url });
   }));
   app.post('/api/drivers/:id/tg-link', needUser, wrap(async (req, res) => {
     const d = await loadDriver(req, res); if (!d) return;

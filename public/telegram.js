@@ -97,7 +97,7 @@
           <td>${c.kind === 'eld' ? eldLine(c.eld, c.lastCheck, c.openChecks) : c.onb ? onbLine(c.onb) : c.kind === 'accounting' ? `<span class="small">Answering pay questions</span>${c.openQuestions ? ` <span class="latetag">${c.openQuestions} waiting</span>` : ''}` : c.lastUpdate ? `<span class="small">${esc(App.updText(c.lastUpdate))}</span> <span class="small mut">${esc(when(c.lastUpdate.at))}</span>` : c.kind ? '<span class="small">Reading along: truck, notes, alerts</span>' : ''}${c.openAlerts ? ` <span class="latetag">${c.openAlerts} alert${c.openAlerts > 1 ? 's' : ''}</span>` : ''}</td>
           <td class="tgsum">${c.lastSummary ? `<span class="small mut">${esc(dateText(c.lastSummary.day, { month: 'short', day: 'numeric' }))}${MOOD[c.lastSummary.mood] ? ', ' + MOOD[c.lastSummary.mood] : ''}</span><div class="clip2">${esc(c.lastSummary.summary)}</div>${(c.lastSummary.issues || []).length ? `<div class="small latetag">${c.lastSummary.issues.length} open</div>` : ''}` : '<span class="none">None yet</span>'}</td>
           <td class="n">${c.todayMsgs || '<span class="none">0</span>'}</td></tr>`).join('')}</tbody></table></div>`
-        : coHtml ? '' : `<div class="emptycard"><div class="emptyart"><h2>No groups yet.</h2><p>Open a driver in onboarding and use <b>Link a group</b> in the Telegram part of the onboarding card. The bot joins in from there.</p></div></div>`);
+        : coHtml ? '' : `<div class="emptycard"><div class="emptyart"><h2>No groups yet.</h2><p>Open a driver in onboarding and use <b>Create group</b> in the Telegram part of the onboarding card. The bot joins in from there.</p></div></div>`);
     } else if (tab === 'desk' && admin) {
       // the shift desk: shifts and their dispatchers, who can be reached, what the bot asked and what they answered
       const [dk, rt] = await Promise.all([api('/api/tg/desk'), api('/api/tg/routines')]); if (!live()) return; const D = dk.desk; App._dk = dk;
@@ -409,7 +409,7 @@
     host.innerHTML = `<h4>Telegram groups${r.openQuestions ? ` <span class="latetag">${r.openQuestions} question${r.openQuestions > 1 ? 's' : ''} waiting</span>` : ''}</h4><ul class="tglead">${['dispatch', 'eld', 'accounting'].map((k) => {
       const g = has[k];
       const gone = !g && (r.removed || []).find((x) => x.kind === k);
-      return `<li><span class="tgk k-${k}">${KIND[k]}</span>${g ? `<a href="#/telegram/${g.chatId}">${esc(g.title || 'Group')}</a> ${botPill({ ...g, state: g.botAdmin ? 'on' : 'noadmin' }, r.botOn, driverId)} ${g.eld ? eldLine(g.eld) : ''}` : `${gone ? botPill({ ...gone, state: 'removed' }, r.botOn, driverId) + ' ' : ''}<span class="none">Not linked</span> <button type="button" class="linkbtn" data-act="tgLink" data-kind="${k}" data-driver="${driverId}">Link a group</button>`}</li>`;
+      return `<li><span class="tgk k-${k}">${KIND[k]}</span>${g ? `<a href="#/telegram/${g.chatId}">${esc(g.title || 'Group')}</a> ${botPill({ ...g, state: g.botAdmin ? 'on' : 'noadmin' }, r.botOn, driverId)} ${g.eld ? eldLine(g.eld) : ''}${g.invite ? ` <button type="button" class="linkbtn" data-act="tgCopyCode" data-code="${esc(g.invite)}">Copy invite link</button>` : ''}` : `${gone ? botPill({ ...gone, state: 'removed' }, r.botOn, driverId) + ' ' : ''}<span class="none">Not linked</span> ${r.botOn ? `<button type="button" class="btn plain sm" data-act="tgNew" data-kind="${k}" data-driver="${driverId}">Create group</button> ` : ''}<button type="button" class="linkbtn" data-act="tgLink" data-kind="${k}" data-driver="${driverId}">Link existing</button>`}</li>`;
     }).join('')}</ul>${whoBox(driverId, w, r.groups.length)}${r.botOn ? '' : '<p class="hint">The Telegram bot is not turned on yet (see Telegram manager).</p>'}${has.dispatch ? onbPanel(driverId, r.onb, has.dispatch) : ''}`;
   }
   // ---------- which Telegram account is the driver's: picked from the people in the driver's groups, our team left out ----------
@@ -539,6 +539,27 @@
   // a dispatcher has no driver pages: a driver's name opens his profile for dispatchers instead
   App.profileDialog = (id) => { App.dialog(`<div class="dform pdlg"><section class="dprof" id="dprof"><p class="hint">Loading…</p></section><div class="dact"><button type="button" class="btn plain" data-act="closeDialog">Close</button></div></div>`, (d) => profileCard(+id, d.querySelector('#dprof'), true)); };
 
+  // "Create group": Telegram opens, the group is made there; this window sees it arrive and hands over the invite link
+  on('tgNew', async (b) => {
+    const { kind, driver } = b.dataset; b.disabled = true; let r;
+    try { r = await api(`/api/drivers/${driver}/tg-new-group`, { method: 'POST', body: { kind } }); } catch (e) { return fail(e); } finally { b.disabled = false; }
+    dialog(`<div class="dform tgnew"><h2>Create the ${KIND[kind]} group</h2>
+      <ol class="gsteps"><li>In the bot's chat, tap <b>Start</b>, then <b>Create the group</b>.</li><li>Choose to create a new group. Any name is fine.</li></ol>
+      <p class="hint" role="status">Waiting for the group. The bot names it and connects it to this driver.</p>
+      <div class="dact"><button type="button" class="btn plain" data-act="closeDialog">Close</button><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">Open Telegram</a></div></div>`, (d) => {
+      const box = d.querySelector('.tgnew'), end = Date.now() + 30 * 60000;
+      const look = async () => {
+        if (!box.isConnected || (d.tagName === 'DIALOG' && !d.open)) return;
+        const g = ((await api(`/api/drivers/${driver}/tg`).catch(() => null)) || { groups: [] }).groups.find((x) => x.kind === kind);
+        if (!box.isConnected) return;
+        if (!g) { if (Date.now() < end) setTimeout(look, 3000); else box.querySelector('.hint').textContent = 'This link has expired. Close this and press Create group again.'; return; }
+        box.innerHTML = `<h2>The group is ready</h2><p><b>${esc(g.title || 'The group')}</b> is connected to this driver.</p>${g.invite ? `<p>Send this link to ${kind === 'dispatch' ? 'the driver and your team' : 'the people who belong in it'}:</p><div class="gcopy"><pre>${esc(g.invite)}</pre><button type="button" class="btn plain sm" data-act="tgCopyCode" data-code="${esc(g.invite)}">Copy</button></div>` : '<p class="hint">No invite link yet: make the bot an admin of the group.</p>'}
+          <div class="dact"><button type="button" class="btn primary" data-act="closeDialog">Done</button></div>`;
+        d.addEventListener('close', () => App.render(), { once: true }); // a redraw now would close this window
+      };
+      setTimeout(look, 3000);
+    });
+  });
   on('tgLink', async (b) => {
     try {
       const r = await api(`/api/drivers/${b.dataset.driver}/tg-link`, { method: 'POST', body: { kind: b.dataset.kind } });
