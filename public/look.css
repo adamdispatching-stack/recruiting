@@ -426,3 +426,5 @@ main.wl{display:grid;grid-template-columns:minmax(300px,350px) minmax(0,1fr);gap
 
 .tgsay{position:relative}.tagmenu{position:absolute;right:16px;bottom:calc(100% - 4px);left:16px;z-index:5;max-width:360px;max-height:280px;padding:4px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(16,24,40,.14)}
 .tagmenu[hidden]{display:none}.tagmenu p{margin:8px 10px}.tagmenu button{display:flex;gap:10px;justify-content:space-between;width:100%;padding:8px 10px;border:0;border-radius:7px;background:none;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}.tagmenu button.on,.tagmenu button:hover{background:var(--green-t)}.tagmenu span{color:var(--mut);font-size:13px}
+.tgkeep,.tgkept{display:block;margin:2px 0 0;font-size:13px}.tgkept{color:var(--green);font-weight:600}.docs li .pick{max-width:100%}
+@media (max-width:640px){.docs li{flex-wrap:wrap}.docs li .grow{flex:1 1 160px;min-width:0}.docs li .grow .mut{overflow-wrap:anywhere}}

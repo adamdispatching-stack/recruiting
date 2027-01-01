@@ -789,9 +789,18 @@
   const timeOf = (x) => new Date(x).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const fileUrl = (m) => `/api/drivers/${say.driver}/tg-file/${m.chatId}/${m.msgId}`;
   const pic = (m) => (!m.file ? '' : m.file === 'photo' ? `<a class="hcpic" href="${fileUrl(m)}" target="_blank" rel="noopener"><img src="${fileUrl(m)}" alt="Picture from ${esc(m.who)}" loading="lazy"></a>` : `<a class="hcfile" href="${fileUrl(m)}" target="_blank" rel="noopener"><b>${m.file === 'pdf' ? 'PDF' : 'File'}</b><span>Open</span></a>`);
+  // a picture or PDF is kept with the driver's papers in one click
+  const keep = (m) => (!m.file ? '' : m.saved ? '<span class="tgkept">In Papers ✓</span>' : `<button type="button" class="linkbtn tgkeep" data-act="tgKeep" data-chat="${m.chatId}" data-msg="${m.msgId}">Save to Papers</button>`);
+  on('tgKeep', async (b) => {
+    const id = say.driver; b.disabled = true; b.textContent = 'Saving…';
+    try { const r = await api(`/api/drivers/${id}/tg-file/${b.dataset.chat}/${b.dataset.msg}/save`, { method: 'POST' }); toast(r.already ? 'It is in Papers already' : 'Saved to Papers, for admins only'); } catch (e) { b.disabled = false; b.textContent = 'Save to Papers'; return toast(e.message); }
+    const m = say.driver === id && say.r.msgs.find((x) => x.chatId === b.dataset.chat && x.msgId === +b.dataset.msg); if (m) m.saved = true;
+    document.querySelectorAll('.docsbox').forEach((x) => x.removeAttribute('data-ready')); // the Papers tab is read again at the next change on the page, which is the line below
+    if (b.isConnected) b.outerHTML = '<span class="tgkept">In Papers ✓</span>';
+  });
   function talkHtml(msgs) {
     return msgs.map((m, i) => { const p = msgs[i - 1]; const out = m.side === 'team', newDay = !p || dayOf(p.at) !== dayOf(m.at);
-      return `${newDay ? `<div class="hcday"><span>${esc(dayOf(m.at))}</span></div>` : ''}<div class="hcb hcb-${m.side === 'bot' ? 'bot' : out ? 'out' : 'in'}">${m.side !== 'bot' && (newDay || p.who !== m.who || p.side !== m.side) ? `<b class="hcn">${esc(m.who)}${m.side === 'driver' ? ' · driver' : ''}</b>` : ''}${pic(m)}${m.text && !(m.file && /^\[\w+\]$/.test(m.text)) ? `<p>${esc(m.text)}</p>` : ''}${m.note ? `<p class="small mut">${esc(m.note)}</p>` : ''}<time>${esc(timeOf(m.at))}</time></div>`; }).join('');
+      return `${newDay ? `<div class="hcday"><span>${esc(dayOf(m.at))}</span></div>` : ''}<div class="hcb hcb-${m.side === 'bot' ? 'bot' : out ? 'out' : 'in'}">${m.side !== 'bot' && (newDay || p.who !== m.who || p.side !== m.side) ? `<b class="hcn">${esc(m.who)}${m.side === 'driver' ? ' · driver' : ''}</b>` : ''}${pic(m)}${m.text && !(m.file && /^\[\w+\]$/.test(m.text)) ? `<p>${esc(m.text)}</p>` : ''}${m.note ? `<p class="small mut">${esc(m.note)}</p>` : ''}${keep(m)}<time>${esc(timeOf(m.at))}</time></div>`; }).join('');
   }
   const mark = (r) => r.groups.map((g) => g.chatId + g.active).join() + r.canSend + '|' + r.msgs.length + '|' + r.msgs.slice(-3).map((m) => m.chatId + m.msgId + m.text).join();
   const here = () => say.r.groups.find((g) => g.chatId === say.src);

@@ -301,8 +301,10 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     const tapWho = (u) => push({ callback_query: { id: 'w' + u.id, from: u, data: 'who:' + pia, message: { message_id: btnMsg.message_id, chat: G6 } } });
     tapWho(U(842, 'Pia', 'L')); ok(await until(() => tg.answers.some((a) => a.callback_query_id === 'w842' && /for the driver/.test(a.text))), 'our team taps it: nothing is set');
     tapWho(U(843, 'Blue', 'Moon')); ok(await until(() => inChat(k, G6).some((m) => /Welcome/.test(m.text))) && (await pg.query('SELECT driver_id FROM tg_people WHERE tg_id = 843')).rows[0].driver_id === pia, 'the driver taps it: set, and welcomed');
+    // the bot also made him a dispatcher account by itself (no login): still only a guess
+    await pg.query("INSERT INTO users (email, name, pass_hash, role, from_tg) VALUES ('tg842@no-login.fleethire', 'Pia L', 'x', 'dispatcher', 842) ON CONFLICT (email) DO NOTHING"); await pg.query("UPDATE tg_people SET user_id = (SELECT id FROM users WHERE email = 'tg842@no-login.fleethire') WHERE tg_id = 842");
     await web(`/api/drivers/${pia}/tg-people`, { method: 'POST', body: { tgId: '842', is: 'driver' } });
-    ok((await pg.query('SELECT role, driver_id FROM tg_people WHERE tg_id = 842')).rows[0].driver_id === pia, 'a wrong label is put right from the list');
+    ok((await pg.query('SELECT role, driver_id FROM tg_people WHERE tg_id = 842')).rows[0].driver_id === pia && !(await pg.query("SELECT 1 FROM users WHERE email = 'tg842@no-login.fleethire' AND active")).rows[0] && !(await pg.query('SELECT user_id FROM tg_people WHERE tg_id = 842')).rows[0].user_id, 'a wrong label is put right from the list, and the account the bot made for him is closed');
     await pg.query('DELETE FROM tg_people WHERE tg_id BETWEEN 840 AND 843');
     // switched off, and an old group of a working driver
     const ivy = (await web('/api/drivers', { method: 'POST', body: { name: 'Ivy Irons', source: 'Indeed', phone: '6105550170', ownerId: rita } })).id, G4 = { id: -100806, type: 'supergroup', title: 'Ivy Irons' };
@@ -334,6 +336,25 @@ async function until(f, ms = 8000, what = '') { for (let i = 0; i < ms / 100; i+
     const fr = pm && await fetch(`${BASE}/api/drivers/${abe}/tg-file/${A1.id}/${pm.msgId}`, { headers: { cookie } });
     ok(fr && fr.status === 200 && fr.headers.get('content-type') === 'image/jpeg' && /no-store/.test(fr.headers.get('cache-control')) && (await fr.arrayBuffer()).byteLength === 7, 'a picture from the group is shown on the website');
     ok(pm && (await fetch(`${BASE}/api/drivers/${gina}/tg-file/${A1.id}/${pm.msgId}`, { headers: { cookie } })).status === 404, 'not through another driver');
+    // one click keeps it with his papers: for admins only until an admin opens it up
+    const login2 = async (email, password) => ((await fetch(BASE + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) })).headers.get('set-cookie') || '').split(';')[0];
+    await pg.query("INSERT INTO users (name, email, pass_hash, role) SELECT 'Paper Recruiter', 'paperrec@example.com', pass_hash, 'member' FROM users WHERE role = 'admin' ORDER BY id LIMIT 1");
+    const rec = await login2('paperrec@example.com', 'test-password-123'), as = (c, p, method = 'GET', body) => fetch(BASE + p, { method, headers: { cookie: c, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    await pg.query("UPDATE drivers SET owner_id = (SELECT id FROM users WHERE email = 'paperrec@example.com') WHERE id = $1", [abe]);
+    const saveUrl = `/api/drivers/${abe}/tg-file/${A1.id}/${pm.msgId}/save`, docsOf = async (c) => (await (await as(c, '/api/docs?driverId=' + abe)).json()).docs;
+    ok(rec && (await as(rec, saveUrl, 'POST')).status === 403 && (await as('', saveUrl, 'POST')).status === 401 && !(await docsOf(cookie)).length, 'a recruiter cannot save a picture');
+    ok((await as(cookie, `/api/drivers/${gina}/tg-file/${A1.id}/${pm.msgId}/save`, 'POST')).status === 404, 'not into another driver\'s papers');
+    const sv = await Promise.all([1, 2].map(() => as(cookie, saveUrl, 'POST').then((x) => x.json()))); let dl = await docsOf(cookie);
+    ok(sv.every((x) => x.ok) && dl.length === 1 && dl[0].private && dl[0].kind === 'other' && /^Accounting group \w+ \d+\.jpg$/.test(dl[0].name), 'saved once with two clicks, for admins only: ' + (dl[0] || {}).name);
+    const fileOf = (c) => as(c, `/api/docs/${dl[0].id}/file`);
+    ok((await (await fileOf(cookie)).arrayBuffer()).byteLength === 7 && (await docsOf(rec)).length === 0 && (await fileOf(rec)).status === 404 && (await as(rec, '/api/docs/' + dl[0].id, 'DELETE')).status === 404, 'the recruiter does not see it, open it or delete it');
+    ok((await web(`/api/drivers/${abe}/tg-chat`)).msgs.find((m) => m.msgId === pm.msgId).saved === true, 'the chat shows it is in Papers');
+    ok((await as(rec, '/api/docs/' + dl[0].id, 'PATCH', { kind: 'other', private: false })).status === 403, 'a recruiter cannot open it up');
+    await as(cookie, '/api/docs/' + dl[0].id, 'PATCH', { kind: 'cdl', private: true }); dl = await docsOf(rec);
+    ok(dl.length === 1 && dl[0].kind === 'cdl' && (await fileOf(rec)).status === 200, 'marked as his CDL by an admin: the recruiter sees it');
+    await as(cookie, '/api/docs/' + dl[0].id, 'DELETE'); ok(!(await web(`/api/drivers/${abe}/tg-chat`)).msgs.find((m) => m.msgId === pm.msgId).saved, 'deleted from Papers: it can be saved again');
+    tg.files['f/ODD'] = Buffer.from('<html>hello</html>'); await pg.query("UPDATE tg_messages SET file_id = 'ODD' WHERE chat_id = $1 AND msg_id = $2", [A1.id, pm.msgId]);
+    ok((await as(cookie, saveUrl, 'POST')).status === 400 && !(await docsOf(cookie)).length, 'a file that is not a picture or PDF is refused');
     k = tg.sent.length; await web(`/api/drivers/${abe}/tg-chat`, { method: 'POST', body: { text: 'Got it, thanks', kind: 'accounting' } });
     ok(sentSince(k).length === 1 && sentSince(k)[0].chat_id == A1.id && sentSince(k)[0].text === 'Got it, thanks', 'written on the website: the bot sends it to that group only, without the name of who wrote it');
     const shown = await web(`/api/drivers/${abe}/tg-chat`); const mine = shown.msgs.find((m) => m.text === 'Got it, thanks');

@@ -505,7 +505,7 @@ async function handleUpdate(u) {
       await q(`INSERT INTO ${t} (chat_id, ${cols}) SELECT $2::bigint, ${cols} FROM ${t} WHERE chat_id = $1 ON CONFLICT DO NOTHING`, [m.chat.id, m.migrate_to_chat_id]).catch((e) => console.error('tg move', e.message));
       await q(`DELETE FROM ${t} WHERE chat_id = $1`, [m.chat.id]).catch(() => {});
     }
-    for (const t of ['tg_chats', 'tg_messages', 'tg_summaries', 'eld_checks', 'eld_cases']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
+    for (const t of ['tg_chats', 'tg_messages', 'tg_summaries', 'eld_checks', 'eld_cases', 'docs']) await q(`UPDATE ${t} SET chat_id = $2 WHERE chat_id = $1`, [m.chat.id, m.migrate_to_chat_id]).catch(() => {});
     return;
   }
   if (m.chat.type === 'private') {

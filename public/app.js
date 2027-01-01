@@ -525,7 +525,7 @@ window.App = (() => {
     try {
       const r = await api('/api/docs?' + q);
       box.querySelector('.dlist').innerHTML = r.docs.length ? `<ul class="docs">${r.docs.map((d) => `<li data-doc="${d.id}">${/^image\//.test(d.mime) && !/heic|heif/.test(d.mime) ? `<a href="/api/docs/${d.id}/file" target="_blank" rel="noopener"><img src="/api/docs/${d.id}/file" alt="${esc(DOCN[d.kind] || d.kind)}" loading="lazy"></a>` : `<a class="dpdf" href="/api/docs/${d.id}/file" target="_blank" rel="noopener">📄</a>`}
-        <div class="grow"><b>${esc(DOCN[d.kind] || d.kind)}</b><div class="small mut">${esc(d.name)} · ${Math.max(1, Math.round(d.size / 1024))} KB · ${esc(when(d.at))}${d.by ? ' · ' + esc(d.by) : ''}</div></div>
+        <div class="grow">${box.dataset.driver && d.chat && S.me.role === 'admin' ? `<select class="pick" data-ch="docKind" aria-label="What is it, and who sees it">${[['private', 'Other, only admins see it'], ['other', 'Other, recruiter sees it too'], ['cdl', 'CDL'], ['medical', 'Medical card']].map(([v, l]) => `<option value="${v}" ${v === (d.private ? 'private' : d.kind) ? 'selected' : ''}>${l}</option>`).join('')}</select>` : `<b>${esc(DOCN[d.kind] || d.kind)}</b>`}<div class="small mut">${esc(d.name)} · ${Math.max(1, Math.round(d.size / 1024))} KB · ${esc(when(d.at))}${d.by ? ' · ' + esc(d.by) : ''}</div></div>
         <a class="btn plain sm" href="/api/docs/${d.id}/file" target="_blank" rel="noopener">Open</a><button type="button" class="linkbtn danger" data-act="docDel">Delete</button></li>`).join('')}</ul>` : '<p class="hint">Nothing uploaded yet.</p>';
     } catch (e) { box.querySelector('.dlist').innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
     if (box.dataset.driver && App.tgPapers) App.tgPapers(box.dataset.driver, box); // CDL and medical card: there or not, and asking for them in Telegram
@@ -539,6 +539,7 @@ window.App = (() => {
     try { await api('/api/docs', { method: 'POST', body: { [box.dataset.driver ? 'driverId' : 'truckId']: +(box.dataset.driver || box.dataset.truck), kind: box.querySelector('select').value, name: f.name, mime, data } }); toast('Uploaded'); } catch (e) { fail(e); }
     el.value = ''; fillDocs(box);
   });
+  onChange('docKind', async (el) => { const box = el.closest('.docsbox'), v = el.value; try { await api('/api/docs/' + el.closest('[data-doc]').dataset.doc, { method: 'PATCH', body: { kind: v === 'private' ? 'other' : v, private: v === 'private' } }); toast(v === 'private' ? 'Only admins see it' : 'Saved'); } catch (e) { fail(e); } fillDocs(box); });
   on('docDel', async (b) => { if (!confirm('Delete this paper?')) return; const box = b.closest('.docsbox'); try { await api('/api/docs/' + b.closest('[data-doc]').dataset.doc, { method: 'DELETE' }); toast('Deleted'); } catch (e) { fail(e); } fillDocs(box); });
 
   // ---------- a driver dropped out of onboarding: status Rejected, with why (the reports count the reasons) ----------

@@ -543,6 +543,11 @@ async function migrateNow() {
       kind TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BYTEA NOT NULL, uploaded_by INTEGER, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE INDEX IF NOT EXISTS docs_driver ON docs(driver_id);
     CREATE INDEX IF NOT EXISTS docs_truck ON docs(truck_id);
+    -- saved from a picture in the driver's Telegram group: which message, and whether only admins may see it (it can be an SSN card)
+    ALTER TABLE docs ADD COLUMN IF NOT EXISTS private BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE docs ADD COLUMN IF NOT EXISTS chat_id BIGINT;
+    ALTER TABLE docs ADD COLUMN IF NOT EXISTS msg_id BIGINT;
+    CREATE UNIQUE INDEX IF NOT EXISTS docs_tg ON docs(driver_id, chat_id, msg_id) WHERE msg_id IS NOT NULL;
     -- a working driver's group: the load updates seen in the chat (where the driver is with a load)
     CREATE TABLE IF NOT EXISTS tg_updates (id SERIAL PRIMARY KEY, chat_id BIGINT NOT NULL, driver_id INTEGER, msg_id BIGINT, at TIMESTAMPTZ NOT NULL DEFAULT now(),
       status TEXT NOT NULL, place TEXT, eta TEXT, load_ref TEXT, by_role TEXT, text TEXT);

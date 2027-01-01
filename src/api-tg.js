@@ -611,11 +611,12 @@ module.exports = (app) => {
     const rows = (await q(`SELECT m.chat_id::text chat_id, m.msg_id, m.from_name, m.is_bot, m.text, m.media, m.media_note, m.file_id IS NOT NULL has_file, m.at, p.role, p.driver_id, p.user_id, p.name person
       FROM unnest($1::bigint[]) g(id) CROSS JOIN LATERAL (SELECT * FROM tg_messages x WHERE x.chat_id = g.id ORDER BY x.at DESC, x.msg_id DESC LIMIT 200) m LEFT JOIN tg_people p ON p.tg_id = m.from_id ORDER BY m.at DESC, m.msg_id DESC`, [groups.map((g) => g.chat_id)])).rows.reverse();
     const kindOf = Object.fromEntries(groups.map((g) => [g.chat_id, g.kind]));
+    const kept = new Set(req.user.role === 'admin' ? (await q(`SELECT chat_id::text || ':' || msg_id k FROM docs WHERE driver_id = $1 AND msg_id IS NOT NULL`, [d.id])).rows.map((x) => x.k) : []); // already in Papers
     const msgs = rows.map((m) => {
       const by = m.is_bot ? /\n\(([^()\n]+)\)$/.exec(m.text || '') : null; // sent from the website: ends with "(name)"
       const side = by ? 'team' : m.is_bot ? 'bot' : m.role === 'driver' && m.driver_id === d.id ? 'driver' : m.user_id || (m.role && m.role !== 'driver') ? 'team' : 'other';
       return { chatId: m.chat_id, kind: kindOf[m.chat_id], msgId: +m.msg_id, side, who: by ? by[1] : m.is_bot ? 'Bot' : m.person || m.from_name || 'Someone',
-        text: by ? m.text.slice(0, by.index) : m.text || (m.media ? '[' + m.media + ']' : ''), note: m.media_note || null, file: m.has_file && req.user.role === 'admin' ? (m.media === 'photo' || m.media === 'pdf' ? m.media : 'file') : null, at: m.at };
+        text: by ? m.text.slice(0, by.index) : m.text || (m.media ? '[' + m.media + ']' : ''), note: m.media_note || null, file: m.has_file && req.user.role === 'admin' ? (m.media === 'photo' || m.media === 'pdf' ? m.media : 'file') : null, saved: kept.has(m.chat_id + ':' + m.msg_id), at: m.at };
     });
     const to = groups.filter((g) => g.active);
     res.json({ groups: groups.map((g) => ({ chatId: g.chat_id, title: g.title, kind: g.kind, active: g.active })), people: await groupPeople(d.id, groups.map((g) => g.chat_id)), msgs, canSend: bot.on() && !!to.length, botOn: bot.on(), sendTo: to.map((g) => g.kind) });

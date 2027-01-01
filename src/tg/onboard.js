@@ -278,11 +278,11 @@ async function learn(qn, answer, by, kind = 'general') {
 }
 // A CDL or a medical card sent in the driver's group (by him or by one of us) is saved with his papers on the website.
 // The same file is not saved twice. Returns the kind saved ('cdl' | 'medical') or null.
-async function savePaper(driverId, chatId, buf, mime, r, who) {
+async function savePaper(driverId, chatId, buf, mime, r, who, msgId = null) {
   const kind = r && r.kind === 'cdl' ? 'cdl' : r && r.kind === 'medical_card' ? 'medical' : null; if (!kind || !buf || !buf.length) return null;
   if ((await q(`SELECT 1 FROM docs WHERE driver_id = $1 AND kind = $2 AND size = $3`, [driverId, kind, buf.length])).rows[0]) return null; // this very file is there already
   const label = kind === 'cdl' ? 'CDL' : 'Medical card';
-  await q(`INSERT INTO docs (driver_id, kind, name, mime, size, data) VALUES ($1, $2, $3, $4, $5, $6)`, [driverId, kind, `${label} from Telegram.${mime === 'application/pdf' ? 'pdf' : /png/.test(mime) ? 'png' : 'jpg'}`, mime, buf.length, buf]);
+  await q(`INSERT INTO docs (driver_id, kind, name, mime, size, data, chat_id, msg_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (driver_id, chat_id, msg_id) WHERE msg_id IS NOT NULL DO UPDATE SET kind = EXCLUDED.kind, name = EXCLUDED.name, private = false`, [driverId, kind, `${label} from Telegram.${mime === 'application/pdf' ? 'pdf' : /png/.test(mime) ? 'png' : 'jpg'}`, mime, buf.length, buf, msgId ? chatId : null, msgId]);
   await require('../lib').history(driverId, `${label} saved from the Telegram group${who && who.name ? ' (sent by ' + who.name + ')' : ''}`, 'Bot', 'telegram').catch(() => {});
   await bot.log('fact', `${label} saved with the driver's papers`, { chatId, driverId }).catch(() => {});
   return kind;
@@ -291,7 +291,7 @@ async function savePaper(driverId, chatId, buf, mime, r, who) {
 async function quietPaper(chat, m, who, file) {
   let buf, r;
   try { buf = await bot.download(file.id); r = await ai.onbDoc(buf, file.mime); } catch (e) { console.error('tg paper', e.message); return null; }
-  const kind = await savePaper(chat.driver_id, chat.chat_id, buf, file.mime, r, who);
+  const kind = await savePaper(chat.driver_id, chat.chat_id, buf, file.mime, r, who, m.message_id);
   if (!kind) return null;
   await bot.noteMedia(chat.chat_id, m.message_id, `${r.kind}: ${r.note || ''}`).catch(() => {});
   if (r.kind === 'cdl' && r.state) await require('./mvr').setFacts(chat.driver_id, { state: r.state }, 'AI', { onlyEmpty: true }).catch(() => {});
@@ -300,7 +300,7 @@ async function quietPaper(chat, m, who, file) {
 }
 async function readFile(c, m, who, file) {
   let r;
-  try { const buf = await bot.download(file.id); r = await ai.onbDoc(buf, file.mime); await savePaper(c.driver_id, c.chat_id, buf, file.mime, r, who).catch((e) => console.error('tg paper', e.message)); } catch (e) { console.error('tg onb doc', e.message); return; }
+  try { const buf = await bot.download(file.id); r = await ai.onbDoc(buf, file.mime); await savePaper(c.driver_id, c.chat_id, buf, file.mime, r, who, m.message_id).catch((e) => console.error('tg paper', e.message)); } catch (e) { console.error('tg onb doc', e.message); return; }
   await bot.noteMedia(c.chat_id, m.message_id, `${r.kind}${r.result ? ' ' + r.result : ''}: ${r.note}`);
   if (r.kind === 'relay_screen') {
     if (r.relay_stage === 'approved') {

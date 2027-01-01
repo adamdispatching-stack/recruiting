@@ -3,6 +3,7 @@
 // website as "not the driver" of this driver is never linked to them again by the bot's own guesses.
 const { q } = require('../db');
 
+const AUTO = '%@no-login.fleethire'; // the accounts of accounts.js
 const TEAM_GROUPS = 5; // a driver is in one to three groups; someone in this many is almost surely our team
 
 // For each driver id: { linked: [person], people: [person] }, people sorted: linked first, then who wrote most recently.
@@ -26,7 +27,7 @@ async function candidates(driverIds) {
   const tgIds = [...new Set(Object.values(seen).flatMap((x) => Object.keys(x)))].filter((t) => !bots.has(t));
   if (!tgIds.length) return out;
   const tgNums = tgIds.map(Number);
-  const people = (await q(`SELECT tg_id::text tg_id, name, username, role, driver_id, user_id, team_dismissed_at FROM tg_people WHERE tg_id::text = ANY($1::text[])`, [tgIds])).rows;
+  const people = (await q(`SELECT tg_id::text tg_id, name, username, role, driver_id, user_id, team_dismissed_at, EXISTS (SELECT 1 FROM users u WHERE u.id = user_id AND u.email LIKE $2) auto FROM tg_people WHERE tg_id::text = ANY($1::text[])`, [tgIds, AUTO])).rows;
   const otherIds = [...new Set(people.map((p) => p.driver_id).filter(Boolean))];
   const dn = otherIds.length ? Object.fromEntries((await q(`SELECT id, name FROM drivers WHERE id = ANY($1::int[])`, [otherIds])).rows.map((x) => [x.id, x.name])) : {};
   for (const p of people) p.driver_name = dn[p.driver_id] || null;
@@ -36,7 +37,8 @@ async function candidates(driverIds) {
   const came = new Set((await q(`SELECT chat_id, tg_id::text tg_id FROM tg_joins WHERE chat_id = ANY($1::bigint[]) AND at > now() - interval '3 days'`, [chatIds])).rows.map((x) => driverOf[String(x.chat_id)] + ':' + x.tg_id));
   for (const p of people) {
     if (p.user_id || (p.role && p.role !== 'driver')) { // our team, dispatchers, ELD, accounting: listed apart, because the bot can take the driver for one of them
-      for (const d of ids) if (seen[d] && seen[d][p.tg_id]) out[d].team.push({ tgId: p.tg_id, name: p.name || 'No name', username: p.username || null, role: p.user_id ? 'staff' : p.role, messages: seen[d][p.tg_id].n });
+      for (const d of ids) if (seen[d] && seen[d][p.tg_id]) out[d].team.push({ tgId: p.tg_id, name: p.name || 'No name', username: p.username || null, role: p.user_id && !(p.auto && p.role === 'dispatch') ? 'staff' : p.role, // an account the bot made by itself, nobody can sign in with it: may be a wrong guess
+        messages: seen[d][p.tg_id].n });
       continue;
     }
     for (const d of ids) {
@@ -67,6 +69,8 @@ async function answer(driverId, tgId, is) {
     const before = (await q(`SELECT tg_id::text tg_id FROM tg_people WHERE role = 'driver' AND driver_id = $1 AND tg_id <> $2`, [driverId, tgId])).rows;
     for (const b of before) await q(`INSERT INTO tg_not_driver (driver_id, tg_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [driverId, b.tg_id]);
     await q(`UPDATE tg_people SET role = NULL, driver_id = NULL WHERE role = 'driver' AND driver_id = $1 AND tg_id <> $2`, [driverId, tgId]);
+    // the bot had taken him for a dispatcher and made him an account (without a login): that account is closed
+    await q(`WITH u AS (UPDATE users SET active = false WHERE email LIKE $2 AND id = (SELECT user_id FROM tg_people WHERE tg_id = $1) RETURNING id) UPDATE tg_people SET user_id = NULL WHERE tg_id = $1 AND user_id IN (SELECT id FROM u)`, [tgId, AUTO]);
     await q(`UPDATE tg_people SET role = 'driver', driver_id = $2 WHERE tg_id = $1`, [tgId, driverId]);
     await q(`DELETE FROM tg_not_driver WHERE driver_id = $1 AND tg_id = $2`, [driverId, tgId]);
     return before.length;
