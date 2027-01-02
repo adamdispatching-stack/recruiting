@@ -565,6 +565,12 @@ async function migrateNow() {
     ALTER TABLE tg_people ADD COLUMN IF NOT EXISTS profile_at TIMESTAMPTZ;
     ALTER TABLE tg_people ADD COLUMN IF NOT EXISTS profile_msgs INTEGER;
     CREATE UNIQUE INDEX IF NOT EXISTS tg_updates_msg ON tg_updates(chat_id, msg_id, status) WHERE msg_id IS NOT NULL;
+    -- the Telegram page asks each of these once for every group
+    CREATE INDEX IF NOT EXISTS tg_updates_chat ON tg_updates(chat_id, at DESC);
+    CREATE INDEX IF NOT EXISTS tg_alerts_chat ON tg_alerts(chat_id, at DESC);
+    CREATE INDEX IF NOT EXISTS eld_checks_chat ON eld_checks(chat_id, asked_at DESC);
+    CREATE INDEX IF NOT EXISTS tg_questions_chat ON tg_questions(chat_id, asked_at DESC);
+    CREATE INDEX IF NOT EXISTS tg_reports_chat ON tg_reports(chat_id);
     ALTER TABLE tg_chats ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'watch';
     ALTER TABLE onboarding ADD COLUMN IF NOT EXISTS note_by TEXT;
     -- the bot's history: what it did, and how people reacted (buttons, emoji, replies)

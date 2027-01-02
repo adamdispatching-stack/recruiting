@@ -50,7 +50,7 @@ module.exports = (app) => {
     const params = [db.settings.tz]; const vis = visSql(req.user, params);
     const rows = (await q(`SELECT c.*, d.name driver, d.owner_id, d.status driver_status, e.steps, e.wait, e.setup_done_at, e.stopped_at,
         (SELECT row_to_json(s) FROM (SELECT day::text, summary, issues, mood FROM tg_summaries WHERE chat_id = c.chat_id ORDER BY day DESC LIMIT 1) s) last_summary,
-        (SELECT count(*)::int FROM tg_messages m WHERE m.chat_id = c.chat_id AND (m.at AT TIME ZONE $1)::date = (now() AT TIME ZONE $1)::date) today_msgs,
+        (SELECT count(*)::int FROM tg_messages m WHERE m.chat_id = c.chat_id AND m.at >= date_trunc('day', now() AT TIME ZONE $1) AT TIME ZONE $1 AND m.at < (date_trunc('day', now() AT TIME ZONE $1) + interval '1 day') AT TIME ZONE $1) today_msgs,
         (SELECT count(*)::int FROM eld_checks k WHERE k.chat_id = c.chat_id AND ((k.answer = 'problem' AND k.fixed_at IS NULL) OR (k.answer IS NULL AND k.escalated_at IS NOT NULL))) open_checks,
         (SELECT row_to_json(k) FROM (SELECT slot, answer, answered_by FROM eld_checks WHERE chat_id = c.chat_id ORDER BY asked_at DESC LIMIT 1) k) last_check,
         d.amazon_step, (SELECT count(*)::int FROM tg_questions x WHERE x.chat_id = c.chat_id AND x.answer IS NULL AND x.asked_at > now() - interval '7 days') open_questions,
